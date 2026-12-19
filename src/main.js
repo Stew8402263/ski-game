@@ -1,10 +1,15 @@
-// Starts the game: renderer, test slope, skier, camera, screen manager,
-// debug overlay, then the fixed-step loop.
+// Starts the game: Home Screen app setup, renderer, test slope, skier,
+// camera, screen manager, debug overlay, then the fixed-step loop.
 import * as THREE from 'three';
 import { tuning } from './config/tuning.js';
 import { VERSION } from './core/version.js';
 import { startLoop } from './core/loop.js';
 import { createScreen } from './core/screen.js';
+import { needsUpright } from './core/layout.js';
+import { setupAppShell } from './core/app-shell.js';
+import { setupUpdateCheck } from './core/update-check.js';
+import { setupAudioUnlock } from './audio/unlock.js';
+import { createRotatePause } from './ui/rotate-pause.js';
 import { createSlope } from './world/slope.js';
 import { createSkier } from './skier/skier.js';
 import { createFollowCamera } from './camera/follow-camera.js';
@@ -12,6 +17,10 @@ import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
 
 function start() {
+  setupAppShell();
+  setupAudioUnlock();
+  setupUpdateCheck({ version: VERSION });
+
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 
@@ -19,19 +28,29 @@ function start() {
   const slope = createSlope(scene, tuning);
   const skier = createSkier(scene, slope, tuning);
   const follow = createFollowCamera(slope, tuning);
-  const overlay = createDebugOverlay({ version: VERSION, updatesPerSecond: tuning.debug.overlayUpdatesPerSecond });
+  const overlay = createDebugOverlay({
+    version: VERSION,
+    updatesPerSecond: tuning.debug.overlayUpdatesPerSecond,
+    innerMinShortSide: tuning.layout.innerMinShortSide,
+  });
+  const rotatePause = createRotatePause({ version: VERSION });
 
-  const screen = createScreen({ maxPixelRatio: tuning.render.maxPixelRatio });
-  screen.onChange((info) => {
+  const screen = createScreen({ maxPixelRatio: tuning.render.maxPixelRatio, layout: tuning.layout });
+  /** @type {{ setPaused: (p: boolean) => void } | null} */
+  let loop = null;
+  screen.onChange((info, prev) => {
     renderer.setPixelRatio(info.pixelRatio);
     renderer.setSize(info.width, info.height, false);
     follow.resize(info.width, info.height);
-    overlay.cancelTouches();
+    if (!prev || prev.layout !== info.layout) overlay.cancelTouches();
+    overlay.refresh(info);
+    const pause = needsUpright(info.layout);
+    rotatePause.set(pause);
+    loop?.setPaused(pause);
   });
-  screen.emit();
 
   let failed = false;
-  startLoop({
+  loop = startLoop({
     stepsPerSecond: tuning.physics.stepsPerSecond,
     maxStepsPerFrame: tuning.physics.maxStepsPerFrame,
     step(dt) {
@@ -43,10 +62,18 @@ function start() {
         showError(err, 'physics');
       }
     },
-    render(alpha, frameTime) {
+    idle() {
       if (failed) return;
       try {
         screen.update();
+      } catch (err) {
+        failed = true;
+        showError(err, 'screen');
+      }
+    },
+    render(alpha, frameTime) {
+      if (failed) return;
+      try {
         skier.render(alpha);
         follow.update(skier.mesh.position, frameTime);
         renderer.render(scene, follow.camera);
@@ -57,6 +84,7 @@ function start() {
       }
     },
   });
+  screen.emit();
 }
 
 try {

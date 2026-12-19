@@ -27,3 +27,35 @@ describe('planSteps', () => {
     expect(p.steps).toBe(0);
   });
 });
+
+describe('startLoop pause', () => {
+  it('runs no physics or drawing while paused, but keeps the idle check', async () => {
+    const { startLoop } = await import('../src/core/loop.js');
+    /** @type {Array<(t: number) => void>} */
+    let queue = [];
+    const g = /** @type {any} */ (globalThis);
+    g.requestAnimationFrame = (/** @type {(t: number) => void} */ fn) => { queue.push(fn); return queue.length; };
+    g.cancelAnimationFrame = () => {};
+    g.document = { hidden: false, addEventListener() {} };
+    let now = 0;
+    const tick = () => { const q = queue; queue = []; now += 1000 / 60; q.forEach((fn) => fn(now)); };
+
+    let steps = 0, renders = 0, idles = 0;
+    const loop = startLoop({
+      stepsPerSecond: 120, maxStepsPerFrame: 12,
+      step() { steps++; }, render() { renders++; }, idle() { idles++; },
+    });
+    tick(); tick();
+    loop.setPaused(true);
+    const s = steps, r = renders;
+    tick(); tick(); tick();
+    expect(steps).toBe(s);
+    expect(renders).toBe(r);
+    expect(idles).toBe(5);
+    loop.setPaused(false);
+    tick(); // first frame after resume counts no time
+    expect(steps).toBe(s);
+    tick();
+    expect(steps).toBe(s + 2);
+  });
+});
