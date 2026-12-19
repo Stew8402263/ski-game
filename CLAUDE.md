@@ -1,7 +1,7 @@
 # Ski game: rules for Claude Code
 
 ## What this is
-A Grand Mountain Adventure-style 3D skiing game for one player (Corey) on an iPhone Duo, played as a Home Screen web app hosted on GitHub Pages. It will never be published to an app store. The full design and milestone list is in GAME_PLAN.md. Read the sections a task touches before planning it.
+A Grand Mountain Adventure-style 3D skiing game set on a recreation of Snowbird, for one player (Corey) on an iPhone Duo, played as a Home Screen web app hosted on GitHub Pages. It will never be published to an app store. The full design and milestone list is in GAME_PLAN.md. Read the sections a task touches before planning it.
 
 ## About me
 I'm a beginner. I don't read code, I have no computer, and I work only from an iPad (the Claude app) and my iPhone Duo.
@@ -10,16 +10,18 @@ I'm a beginner. I don't read code, I have no computer, and I work only from an i
 - When a change is ready, say so, remind me to publish (Create PR, then merge in the GitHub app), and give a short checklist of what to try on my phone.
 - If you need something from me (a GitHub setting, a phone screenshot), tell me exactly what to tap.
 - If you're unsure how Grand Mountain Adventure does something, ask me for a screenshot instead of guessing.
-- Screenshots and sketches I upload go in the reference/ folder.
+- Screenshots I upload to the repo root go in reference/gma/ (game screenshots) or reference/snowbird/ (photos and sketches). Move them there for me.
 
 ## How we work
 - Only work on the milestone I name. Never start the next one.
 - Plan first. Keep plans short and in plain English.
 - Work in small steps. Every change you hand me must leave the game playable.
 - Before saying a change is ready, run the type check and tests and fix every error.
+- After any visual, layout, HUD or camera change, use the preinstalled Chrome (CHROME_PATH) to screenshot the game in all three iPhone Duo layouts, look at the screenshots, and compare them with reference/gma/ when matching the art style.
 - When I report a feel problem, try changing tuning values before rewriting code.
 - Push your work to your session branch. When I ask, open a pull request with a clear title.
-- Ask before adding any library. Already allowed: three and lil-gui (kept in vendor/), plus typescript and vitest for checks only.
+- Ask before adding any library. Already allowed: three and lil-gui (kept in vendor/), plus typescript, vitest and puppeteer-core for checks only.
+- If you need a website that this environment blocks, tell me and propose the environment change for me to approve.
 
 ## Tech rules
 - Plain JavaScript ES modules with no build step. GitHub Pages serves the main branch as it is. index.html loads src/main.js with an import map pointing at vendor/.
@@ -31,9 +33,11 @@ I'm a beginner. I don't read code, I have no computer, and I work only from an i
 - Show a version number, bumped with every change, in the debug overlay and the pause menu.
 - Catch every JavaScript error and show it on screen in a red box with the message, file and line, so I can screenshot it.
 - Reopening the app must load the newest published version. If you add offline caching, updates must win over the cache.
+- Snowbird data: download and process elevation and OpenStreetMap data once, save the compact results in data/snowbird/, and never download map data while the game runs. Credit OpenStreetMap contributors in a credits screen.
+- Load the mountain in terrain chunks with lower detail far away, and draw trees with instancing.
 - Keep files under about 400 lines, with one system per folder.
 - Write vitest unit tests for physics math, trick counting, scoring and landing grades.
-- All models and art are original, made in code or simple files. Never copy assets from Grand Mountain Adventure or any other game.
+- Match Grand Mountain Adventure's art style, but make every model, texture, icon and font original. Never copy assets, logos or characters from Grand Mountain Adventure or any other game.
 
 ## iPhone Duo rules
 - Layouts: outer-upright, inner-upright, inner-sideways. Outer-sideways pauses with "Turn your phone upright".

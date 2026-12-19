@@ -4,7 +4,7 @@ Dec 18, 2026 · @Corey
 
 ## How to use this plan
 
-You’ll build the game in 12 small milestones using only your iPad and phone. Claude Code writes all the code on its own cloud computer; your job is to paste a prompt, approve its plan, publish, test on your phone, and say what feels wrong.
+You’ll build the game in 13 small milestones using only your iPad and phone. Claude Code writes all the code on its own cloud computer; your job is to paste a prompt, approve its plan, publish, test on your phone, and say what feels wrong.
 
 1. Do the one-time setup in the next section (about 20–30 minutes, all on your iPad).
 2. Put this plan in your GitHub repository as `GAME_PLAN.md` (setup step 4). Claude Code reads it every session, so it always knows the full design.
@@ -123,15 +123,20 @@ Two camera views, switched with a button. The game remembers your choice.
 - **Chase view:** low and behind the skier, looking where you’re going. When you ride switch it stays behind your direction of travel.
 - **Both:** no jitter, smooth through jumps and crashes, and framed to suit each screen shape on the iPhone Duo.
 
-### The mountain
+### The mountain: Snowbird
 
-One hand-built mountain. In Milestone 7 you’ll sketch a top-down map on paper, photograph it, and give it to Claude Code.
+The end goal is a recreation of Snowbird in Little Cottonwood Canyon, built in two stages from real map data. The ground comes from free public elevation data, and the runs and lifts come from OpenStreetMap.
 
-- A summit, 3–4 groomed runs from easy to hard, and a base area with a lodge.
-- A terrain park with small, medium and large jumps, rails and boxes.
-- Tree areas, an open off-piste bowl, and a few cliffs and drops.
-- One chairlift. You can also open the map and jump to any spot you’ve already found.
-- Rails and boxes: jump on to slide, trick off the end. Landing on one crooked knocks you off.
+- **Real terrain:** the ground shape comes from USGS elevation data, from the base (about 7,760 ft) to Hidden Peak (11,000 ft). It’s built at real scale, so Chip’s Run is about 2.5 miles long.
+- **Real runs and lifts:** run lines, run names and lift positions come from OpenStreetMap ski data. The game credits OpenStreetMap contributors.
+- **Stage 1, front side (Milestone 7):** Gad Valley and Peruvian Gulch, the Aerial Tram to Hidden Peak, Peruvian Express, Gad 2, Little Cloud and the base area.
+- **Stage 2, back side (Milestone 12):** the Peruvian Tunnel into Mineral Basin, Mineral Basin Express, Baldy Express, and every remaining lift and run.
+- **Trees and bowls:** trees fill the lower forested slopes, using OpenStreetMap’s forest areas where they exist. The high bowls and ridges stay open.
+- **Terrain park:** the test park from Milestone 6 moves to a good spot on the front side.
+- **Getting around:** ride the tram or any lift, or open the trail map and jump to any spot you’ve already found.
+- **Rails and boxes:** jump on to slide, trick off the end. Landing on one crooked knocks you off.
+- **Staying fast:** a mountain this big loads in chunks, with less detail far away and simple repeated trees, so it stays smooth on the phone.
+- **Your photos help:** pictures you take at Snowbird can go in the repo’s `reference/snowbird/` folder for Claude to match.
 
 ### Screens and HUD
 
@@ -145,9 +150,27 @@ Snowboarding, other skiers, multiplayer, challenges and medals, avalanches, weat
 
 ## Look and vibe
 
-This section is waiting on Corey’s art direction (colors, mood, style). Until then, Claude Code uses plain placeholder shapes and colors, and Milestone 8 is where the real look goes in.
+The game copies Grand Mountain Adventure’s art style as closely as possible, with every model, texture and icon made new in code. Claude Code can’t use GMA’s own files, so it matches the style from screenshots you upload.
 
-Two rules hold whatever the style: all models are original and built in code or simple files, never copied from GMA, and the look must stay fast on the phone (see the performance rules in the next section).
+### What makes up the GMA look
+
+- Clean, bright snow with soft blue shading, so slopes read clearly from high above.
+- Simple stylized low-poly trees, rocks, lift towers and buildings in soft, flat colors.
+- One strong sun with crisp shadows, so terrain shape and jumps are easy to read.
+- A small skier seen from high above, with snow spray and sluff that cast their own shadows.
+- Ski tracks left behind in the snow.
+- A calm mood, with warm light at sunrise and sunset.
+- A minimal, clean HUD with short text popups.
+
+### Reference screenshots
+
+Before Milestone 3 (cameras) and Milestone 8 (art pass), take 8–12 GMA screenshots on your phone. Cover a wide mountain view, the skier turning up close, trees, a jump, a lift, a building, the HUD during a trick, and a sunset. Upload them to the repo on github.com, and Claude moves them into `reference/gma/` and compares its screenshots against them.
+
+### Rules
+
+- Original models, textures, icons and fonts only. Never GMA’s files, logo or characters.
+- The look must stay within the performance rules in the next section.
+- One fixed time of day for now, matched to your favorite GMA screenshot. A time-of-day setting can come later.
 
 ## iPhone Duo requirements
 
@@ -224,16 +247,18 @@ ski-game/
   manifest.webmanifest  Home Screen name, icon, full screen
   icons/                Home Screen icons
   vendor/three/         the Three.js files
-  reference/            screenshots and sketches you upload
+  data/snowbird/        processed Snowbird terrain, runs and lifts
+  reference/gma/        your Grand Mountain Adventure screenshots
+  reference/snowbird/   your Snowbird photos and sketches
   src/
     main.js             starts the game
     core/               game loop, screen manager, saving
     input/              touches become pole actions
     skier/              skier physics, states, switch
     tricks/             trick detection, names, scoring, landings
-    world/              terrain, mountain data, park features, lift
+    world/              terrain chunks, Snowbird data, park, lifts, tram
     camera/             mountain view and chase view
-    ui/                 HUD, menus, debug overlay, error box
+    ui/                 HUD, menus, trail map, debug overlay, error box
     config/tuning.js    every feel number in one place
   tests/                physics and trick tests (not part of the game)
 ```
@@ -246,7 +271,7 @@ Claude Code reads `CLAUDE.md` at the start of every chat, so these rules apply t
 # Ski game: rules for Claude Code
 
 ## What this is
-A Grand Mountain Adventure-style 3D skiing game for one player (Corey) on an iPhone Duo, played as a Home Screen web app hosted on GitHub Pages. It will never be published to an app store. The full design and milestone list is in GAME_PLAN.md. Read the sections a task touches before planning it.
+A Grand Mountain Adventure-style 3D skiing game set on a recreation of Snowbird, for one player (Corey) on an iPhone Duo, played as a Home Screen web app hosted on GitHub Pages. It will never be published to an app store. The full design and milestone list is in GAME_PLAN.md. Read the sections a task touches before planning it.
 
 ## About me
 I'm a beginner. I don't read code, I have no computer, and I work only from an iPad (the Claude app) and my iPhone Duo.
@@ -255,16 +280,18 @@ I'm a beginner. I don't read code, I have no computer, and I work only from an i
 - When a change is ready, say so, remind me to publish (Create PR, then merge in the GitHub app), and give a short checklist of what to try on my phone.
 - If you need something from me (a GitHub setting, a phone screenshot), tell me exactly what to tap.
 - If you're unsure how Grand Mountain Adventure does something, ask me for a screenshot instead of guessing.
-- Screenshots and sketches I upload go in the reference/ folder.
+- Screenshots I upload to the repo root go in reference/gma/ (game screenshots) or reference/snowbird/ (photos and sketches). Move them there for me.
 
 ## How we work
 - Only work on the milestone I name. Never start the next one.
 - Plan first. Keep plans short and in plain English.
 - Work in small steps. Every change you hand me must leave the game playable.
 - Before saying a change is ready, run the type check and tests and fix every error.
+- After any visual, layout, HUD or camera change, use the preinstalled Chrome (CHROME_PATH) to screenshot the game in all three iPhone Duo layouts, look at the screenshots, and compare them with reference/gma/ when matching the art style.
 - When I report a feel problem, try changing tuning values before rewriting code.
 - Push your work to your session branch. When I ask, open a pull request with a clear title.
-- Ask before adding any library. Already allowed: three and lil-gui (kept in vendor/), plus typescript and vitest for checks only.
+- Ask before adding any library. Already allowed: three and lil-gui (kept in vendor/), plus typescript, vitest and puppeteer-core for checks only.
+- If you need a website that this environment blocks, tell me and propose the environment change for me to approve.
 
 ## Tech rules
 - Plain JavaScript ES modules with no build step. GitHub Pages serves the main branch as it is. index.html loads src/main.js with an import map pointing at vendor/.
@@ -276,9 +303,11 @@ I'm a beginner. I don't read code, I have no computer, and I work only from an i
 - Show a version number, bumped with every change, in the debug overlay and the pause menu.
 - Catch every JavaScript error and show it on screen in a red box with the message, file and line, so I can screenshot it.
 - Reopening the app must load the newest published version. If you add offline caching, updates must win over the cache.
+- Snowbird data: download and process elevation and OpenStreetMap data once, save the compact results in data/snowbird/, and never download map data while the game runs. Credit OpenStreetMap contributors in a credits screen.
+- Load the mountain in terrain chunks with lower detail far away, and draw trees with instancing.
 - Keep files under about 400 lines, with one system per folder.
 - Write vitest unit tests for physics math, trick counting, scoring and landing grades.
-- All models and art are original, made in code or simple files. Never copy assets from Grand Mountain Adventure or any other game.
+- Match Grand Mountain Adventure's art style, but make every model, texture, icon and font original. Never copy assets, logos or characters from Grand Mountain Adventure or any other game.
 
 ## iPhone Duo rules
 - Layouts: outer-upright, inner-upright, inner-sideways. Outer-sideways pauses with "Turn your phone upright".
@@ -372,28 +401,29 @@ Do Milestone 6 from GAME_PLAN.md: terrain park features. Build a test park with 
 - [ ] Landing on crooked knocks you off
 - [ ] You can trick off the end and land it
 
-### Milestone 7: The mountain
+### Milestone 7: Snowbird, part 1 (front side)
 
-First sketch your mountain from above on paper: summit, runs, park, chairlift, lodge, trees, bowl and cliffs. Photograph it and share the photo.
+Claude downloads the elevation and map data itself. If it asks to change the environment’s network access, check that it names a map or elevation data site, then approve its card.
 
 ```text
-Do Milestone 7 from GAME_PLAN.md: the hand-built mountain. I've shared a photo of my map sketch. Build the mountain from it as described in "The mountain": runs, the terrain park (move the test features there), trees, the off-piste bowl, cliffs, the lodge and one chairlift. Add a map screen with jump-to-spot for places I've found. Store the layout in a data file so we can move things by name, and stay within the performance rules.
+Do Milestone 7 from GAME_PLAN.md: Snowbird, part 1. Follow "The mountain: Snowbird". Build the terrain at real scale from public elevation data (USGS 3DEP or the AWS Terrain Tiles), covering all of Snowbird so part 2 fits later. Add the front side's runs and lifts from OpenStreetMap ski data: Gad Valley, Peruvian Gulch, the Aerial Tram to Hidden Peak, Peruvian Express, Gad 2, Little Cloud and the base area. Move the test park to a good spot on the front side. Add trees, lift and tram rides, the trail map with jump-to-spot, and OpenStreetMap credits. Load the terrain in chunks with less detail far away to stay within the performance rules. Save the processed data in the repo so the game never downloads it. If you can't reach a data source, propose the environment change I need to approve.
 ```
 
-- [ ] Every run skis well from top to bottom
-- [ ] The chairlift and the map’s jump-to-spot both work
+- [ ] The mountain looks like Snowbird from the tram and from the base
+- [ ] Chip’s Run, or the run you know best, skis like the real one from top to bottom
+- [ ] The tram, the lifts and the trail map’s jump-to-spot all work
 - [ ] Hitting a tree crashes you
-- [ ] The debug overlay shows steady fps everywhere on the mountain
+- [ ] The debug overlay shows steady fps everywhere on the front side
 
 ### Milestone 8: Look and vibe
 
-This needs the Look and vibe section filled in first.
+Upload your GMA reference screenshots first (see Look and vibe).
 
 ```text
-Do Milestone 8 from GAME_PLAN.md: the art pass. Follow the "Look and vibe" section for colors, lighting, sky, the skier model, trees, snow, park features and the UI style. Keep everything original and within the performance rules. Then tell me what to look at on my phone in each layout.
+Do Milestone 8 from GAME_PLAN.md: the art pass. Match the Grand Mountain Adventure style in "Look and vibe", using the screenshots in reference/gma/ as the target: snow, shadows, lighting, sky, the skier model, trees, rocks, lifts, the tram, buildings, snow spray and the UI style. Make every model, texture and icon original. Screenshot the game in all three iPhone Duo layouts with the preinstalled Chrome and compare it with the references until it matches closely. Stay within the performance rules, then tell me what to look at on my phone.
 ```
 
-- [ ] It matches the vibe you described
+- [ ] Side by side with your GMA screenshots, it looks like the same game
 - [ ] Frame rate is still steady on the inner screen
 
 ### Milestone 9: Game feel extras
@@ -426,6 +456,16 @@ Do Milestone 11 from GAME_PLAN.md: the final iPhone Duo pass. Check every rule i
 - [ ] Frame rate is steady on the inner screen
 - [ ] The game opens in airplane mode after it has loaded once
 
+### Milestone 12: Snowbird, part 2 (back side)
+
+```text
+Do Milestone 12 from GAME_PLAN.md: Snowbird, part 2. Add the back side from OpenStreetMap ski data: the Peruvian Tunnel into Mineral Basin, Mineral Basin Express, Baldy Express, and every remaining Snowbird lift and run. Add them to the trail map, stay within the performance rules, and give me a test checklist.
+```
+
+- [ ] The Peruvian Tunnel takes you into Mineral Basin
+- [ ] Every Snowbird lift on the trail map works
+- [ ] Frame rate stays steady in Mineral Basin
+
 ## Feedback and fixing problems
 
 Specific feedback usually gets fixed in one round; vague feedback can take five. Say what you did, what happened, what you expected, and which screen mode you were in, and add a screenshot or your tuning values when you can.
@@ -450,5 +490,7 @@ Specific feedback usually gets fixed in one round; vague feedback can take five.
 ## Sources
 
 - Grand Mountain Adventure touch controls, tricks and scoring: [Level Winner guide](https://www.levelwinner.com/grand-mountain-adventure-guide-tips-tricks-strategies-to-earn-more-medals-and-ski-passes/), [Gamezebo beginner’s guide](https://www.gamezebo.com/walkthroughs/grand-mountain-adventure-beginners-guide-tips-cheats-and-strategies/)
+- Grand Mountain Adventure’s look: [NoobFeed review](https://www.noobfeed.com/reviews/1843/grand-mountain-adventure-wonderlands-pc-review)
+- Snowbird elevations, acreage, tram, tunnel and areas: [Snowbird on Wikipedia](https://en.wikipedia.org/wiki/Snowbird,_UT), [evo Snowbird guide](https://evo.com/travel-guides/ski-snowboard/utah/snowbird)
 - iPhone Duo displays: [Apple iPhone Duo specs](https://www.apple.com/iphone-duo/specs/)
-- Claude Code from an iPad or phone: [Claude Code on mobile](https://code.claude.com/docs/en/mobile.md), [getting started in the cloud](https://code.claude.com/docs/en/web-quickstart.md), [cloud sessions reference](https://code.claude.com/docs/en/claude-code-on-the-web.md)
+- Claude Code from an iPad or phone: [Claude Code on mobile](https://code.claude.com/docs/en/mobile.md), [getting started in the cloud](https://code.claude.com/docs/en/web-quickstart.md), [cloud sessions reference](https://code.claude.com/docs/en/claude-code-on-the-web.md), [cloud environments and network access](https://code.claude.com/docs/en/cloud-environments.md)
