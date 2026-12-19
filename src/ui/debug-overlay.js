@@ -110,6 +110,7 @@ export function createDebugOverlay(opts) {
       `layout   ${info.layout}\n` +
       `short    ${shortSide} (inner ≥ ${opts.innerMinShortSide})\n` +
       `fold     ${info.fold ? info.fold.axis + ' ' + Math.round(info.fold.position) : 'none'}\n` +
+      `turn     ${info.turn}°\n` +
       `app      ${info.standalone ? 'Home Screen' : 'Safari tab'}\n` +
       `safe     T${s.top} R${s.right} B${s.bottom} L${s.left}\n` +
       `fps      ${fps.toFixed(0)}`;
