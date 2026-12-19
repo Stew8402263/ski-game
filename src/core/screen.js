@@ -1,36 +1,41 @@
 // Screen manager: reads the live screen size, safe areas and pixel ratio,
-// and tells the rest of the game when they change (fold, unfold, rotate).
-// Changes are applied on the next frame and never reload the game.
+// picks the layout, and tells the rest of the game when they change (fold,
+// unfold, rotate). Changes are applied on the next frame and never reload.
+import { pickLayout, foldLine } from './layout.js';
 
 /**
  * @typedef {object} ScreenInfo
- * @property {number} width CSS pixels
- * @property {number} height CSS pixels
+ * @property {number} width viewport, CSS pixels
+ * @property {number} height viewport, CSS pixels
+ * @property {number} screenWidth whole device screen as the browser reports it
+ * @property {number} screenHeight
  * @property {number} devicePixelRatio what the browser reports
  * @property {number} pixelRatio what we render at (capped)
- * @property {string} layout placeholder name; real detection is Milestone 1
+ * @property {import('./layout.js').LayoutName} layout
+ * @property {import('./layout.js').FoldLine} fold
+ * @property {boolean} standalone opened from the Home Screen icon
  * @property {{ top: number, right: number, bottom: number, left: number }} safe
  */
 
-/**
- * Picks a layout name from the viewport. Placeholder until Milestone 1.
- * @param {number} width
- * @param {number} height
- */
-export function pickLayout(width, height) {
-  return height >= width ? 'tall' : 'wide';
+/** True when running as a Home Screen app rather than in a Safari tab. */
+function isStandalone() {
+  const nav = /** @type {any} */ (navigator);
+  return nav.standalone === true || window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches;
 }
 
 /**
- * @param {{ maxPixelRatio: number }} opts
+ * @param {{ maxPixelRatio: number, layout: { innerMinShortSide: number } }} opts
  */
 export function createScreen(opts) {
   const probe = /** @type {HTMLElement} */ (document.getElementById('safe-probe'));
+  const root = document.documentElement;
   let dirty = true;
-  /** @type {Array<(info: ScreenInfo) => void>} */
+  /** @type {Array<(info: ScreenInfo, prev: ScreenInfo | null) => void>} */
   const listeners = [];
   /** @type {ScreenInfo} */
   let info = measure();
+  applyToPage(info);
 
   function markDirty() { dirty = true; }
 
@@ -42,12 +47,17 @@ export function createScreen(opts) {
     const dpr = window.devicePixelRatio || 1;
     const cs = getComputedStyle(probe);
     const px = (/** @type {string} */ v) => parseFloat(v) || 0;
+    const layout = pickLayout(width, height, opts.layout);
     return {
       width,
       height,
+      screenWidth: window.screen.width,
+      screenHeight: window.screen.height,
       devicePixelRatio: dpr,
       pixelRatio: Math.min(dpr, opts.maxPixelRatio),
-      layout: pickLayout(width, height),
+      layout,
+      fold: foldLine(layout, width, height),
+      standalone: isStandalone(),
       safe: {
         top: px(cs.paddingTop), right: px(cs.paddingRight),
         bottom: px(cs.paddingBottom), left: px(cs.paddingLeft),
@@ -55,15 +65,20 @@ export function createScreen(opts) {
     };
   }
 
+  /** Lets CSS react to the layout too, e.g. html[data-layout="inner-sideways"]. @param {ScreenInfo} i */
+  function applyToPage(i) {
+    root.dataset.layout = i.layout;
+  }
+
   window.addEventListener('resize', markDirty);
   window.addEventListener('orientationchange', markDirty);
   window.visualViewport?.addEventListener('resize', markDirty);
-  if ('ResizeObserver' in window) new ResizeObserver(markDirty).observe(document.documentElement);
+  if ('ResizeObserver' in window) new ResizeObserver(markDirty).observe(root);
 
   return {
     /** Current screen info. */
     get info() { return info; },
-    /** @param {(info: ScreenInfo) => void} fn called whenever the screen changes */
+    /** @param {(info: ScreenInfo, prev: ScreenInfo | null) => void} fn called whenever the screen changes */
     onChange(fn) { listeners.push(fn); },
     /** Call once per frame. Re-measures if anything changed. */
     update() {
@@ -74,10 +89,14 @@ export function createScreen(opts) {
         next.pixelRatio !== info.pixelRatio || next.layout !== info.layout ||
         next.safe.top !== info.safe.top || next.safe.right !== info.safe.right ||
         next.safe.bottom !== info.safe.bottom || next.safe.left !== info.safe.left;
+      const prev = info;
       info = next;
-      if (changed) for (const fn of listeners) fn(info);
+      if (changed) {
+        applyToPage(info);
+        for (const fn of listeners) fn(info, prev);
+      }
     },
     /** Forces every listener to run once with the current info. */
-    emit() { for (const fn of listeners) fn(info); },
+    emit() { for (const fn of listeners) fn(info, null); },
   };
 }

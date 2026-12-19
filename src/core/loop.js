@@ -27,11 +27,15 @@ export function planSteps(accumulator, frameTime, stepTime, maxSteps) {
  * @property {number} maxStepsPerFrame
  * @property {(dt: number) => void} step one physics step
  * @property {(alpha: number, frameTime: number) => void} render draw a frame
+ * @property {() => void} [idle] cheap check run every frame, even while paused
  */
 
 /**
- * Starts the loop. Drawing stops while the page is hidden.
+ * Starts the loop. Drawing stops while the page is hidden. While paused, no
+ * physics or drawing happens; only the cheap idle check runs, so the game can
+ * notice when to resume.
  * @param {LoopOptions} opts
+ * @returns {{ setPaused: (p: boolean) => void, readonly paused: boolean }}
  */
 export function startLoop(opts) {
   const stepTime = 1 / opts.stepsPerSecond;
@@ -39,10 +43,16 @@ export function startLoop(opts) {
   let last = -1;
   /** @type {number} */
   let rafId = 0;
+  let paused = false;
 
   /** @param {number} now */
   function frame(now) {
     rafId = requestAnimationFrame(frame);
+    if (opts.idle) opts.idle();
+    if (paused) {
+      last = -1; // don't count paused time as physics time
+      return;
+    }
     const frameTime = last < 0 ? 0 : (now - last) / 1000;
     last = now;
     const plan = planSteps(accumulator, frameTime, stepTime, opts.maxStepsPerFrame);
@@ -63,4 +73,12 @@ export function startLoop(opts) {
 
   document.addEventListener('visibilitychange', onVisibility);
   rafId = requestAnimationFrame(frame);
+
+  return {
+    setPaused(p) {
+      paused = p;
+      if (!p) last = -1;
+    },
+    get paused() { return paused; },
+  };
 }

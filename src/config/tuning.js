@@ -44,6 +44,16 @@ export const tuning = {
     fovTall: 70,
     fovWide: 55,
   },
+  layout: {
+    /**
+     * Screens whose short side is at least this many points count as the
+     * inner screen. First guess (outer ≈ 466 pt, inner ≈ 626 pt); set from
+     * real debug-overlay screenshots.
+     */
+    innerMinShortSide: 545,
+    /** Keep buttons and HUD at least this many points away from the fold line. */
+    foldClearance: 24,
+  },
   render: {
     /** Highest pixel ratio used, to keep big screens fast. */
     maxPixelRatio: 2,

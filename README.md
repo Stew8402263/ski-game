@@ -8,5 +8,15 @@ Play: https://stew8402263.github.io/ski-game/
 - Rules for Claude Code: [CLAUDE.md](CLAUDE.md)
 - Three-finger tap shows the debug overlay (D key on a computer).
 
+## Add it to your Home Screen
+
+1. Open the Play link above in Safari.
+2. Tap the Share button (square with an arrow), then **Add to Home Screen**.
+3. Leave **Open as Web App** switched on, then tap **Add**.
+4. Open the game from its new icon: it runs full screen with no Safari bars.
+
+Screen layouts: outer-upright, inner-upright and inner-sideways. The outer screen turned sideways pauses with "Turn your phone upright".
+The layout numbers live in `src/config/tuning.js` under `layout`. `node scripts/make-icons.mjs` redraws the placeholder icons.
+
 The game runs straight from these files with no build step. `package.json` is only for checks:
 `npm run check` (type check), `npm test` (unit tests), `npm run vendor` (refresh `vendor/` from node_modules).

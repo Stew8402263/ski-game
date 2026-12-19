@@ -2,10 +2,11 @@
 // A three-finger tap shows or hides it (the D key does too, on a computer).
 
 /**
- * @param {{ version: string, updatesPerSecond: number }} opts
+ * @param {{ version: string, updatesPerSecond: number, innerMinShortSide: number }} opts
  */
 export function createDebugOverlay(opts) {
   const el = /** @type {HTMLElement} */ (document.getElementById('debug-overlay'));
+  const foldEl = /** @type {HTMLElement} */ (document.getElementById('fold-line'));
   const tag = /** @type {HTMLElement} */ (document.getElementById('version-tag'));
   tag.textContent = 'v' + opts.version;
 
@@ -18,11 +19,27 @@ export function createDebugOverlay(opts) {
   let fpsTime = 0;
   let fps = 0;
   let sinceText = Infinity;
+  /** @type {import('../core/screen.js').ScreenInfo | null} */
+  let lastInfo = null;
 
   function toggle() {
     visible = !visible;
     el.style.display = visible ? 'block' : 'none';
+    if (!visible) foldEl.style.display = 'none';
+    else if (lastInfo) draw(lastInfo); // shows at once, even while paused
     sinceText = Infinity;
+  }
+
+  /** Draws a faint line where the inner screen folds. @param {import('../core/screen.js').ScreenInfo} info */
+  function drawFold(info) {
+    const f = info.fold;
+    if (!f) { foldEl.style.display = 'none'; return; }
+    foldEl.style.display = 'block';
+    if (f.axis === 'x') {
+      Object.assign(foldEl.style, { left: f.position - 1 + 'px', top: '0px', width: '2px', height: '100%' });
+    } else {
+      Object.assign(foldEl.style, { left: '0px', top: f.position - 1 + 'px', width: '100%', height: '2px' });
+    }
   }
 
   window.addEventListener('pointerdown', (e) => {
@@ -66,15 +83,35 @@ export function createDebugOverlay(opts) {
       sinceText += frameTime;
       if (sinceText < 1 / opts.updatesPerSecond) return;
       sinceText = 0;
-      const s = info.safe;
-      el.textContent =
-        `version  ${opts.version}\n` +
-        `screen   ${info.width} × ${info.height} pt\n` +
-        `pixels   ${Math.round(info.width * info.devicePixelRatio)} × ${Math.round(info.height * info.devicePixelRatio)}\n` +
-        `ratio    ${info.devicePixelRatio} (render ${info.pixelRatio})\n` +
-        `layout   ${info.layout}\n` +
-        `safe     T${s.top} R${s.right} B${s.bottom} L${s.left}\n` +
-        `fps      ${fps.toFixed(0)}`;
+      draw(info);
+    },
+    /**
+     * Redraws now, e.g. after the screen changes while the game is paused.
+     * @param {import('../core/screen.js').ScreenInfo} info
+     */
+    refresh(info) {
+      lastInfo = info;
+      if (visible) draw(info);
     },
   };
+
+  /** @param {import('../core/screen.js').ScreenInfo} info */
+  function draw(info) {
+    lastInfo = info;
+    const s = info.safe;
+    const shortSide = Math.min(info.width, info.height);
+    drawFold(info);
+    el.textContent =
+      `version  ${opts.version}\n` +
+      `screen   ${info.width} × ${info.height} pt\n` +
+      `device   ${info.screenWidth} × ${info.screenHeight} pt\n` +
+      `pixels   ${Math.round(info.width * info.devicePixelRatio)} × ${Math.round(info.height * info.devicePixelRatio)}\n` +
+      `ratio    ${info.devicePixelRatio} (render ${info.pixelRatio})\n` +
+      `layout   ${info.layout}\n` +
+      `short    ${shortSide} (inner ≥ ${opts.innerMinShortSide})\n` +
+      `fold     ${info.fold ? info.fold.axis + ' ' + Math.round(info.fold.position) : 'none'}\n` +
+      `app      ${info.standalone ? 'Home Screen' : 'Safari tab'}\n` +
+      `safe     T${s.top} R${s.right} B${s.bottom} L${s.left}\n` +
+      `fps      ${fps.toFixed(0)}`;
+  }
 }
