@@ -1,0 +1,147 @@
+// Turns touches on the game canvas into pole actions. The left half of the
+// screen is the left pole and the right half the right pole (on the inner
+// screen sideways, the halves split at the fold). Two fingers at once work.
+// Arrow keys plus Z / X stand in for touches on a computer.
+import { classifyPole, combinePoles, isTap, createPushRhythm } from './gestures.js';
+
+/** @typedef {import('./gestures.js').Side} Side */
+
+/**
+ * @typedef {object} Finger
+ * @property {Side} side
+ * @property {number} startX
+ * @property {number} startY
+ * @property {number} x
+ * @property {number} y
+ * @property {number} startTime seconds
+ * @property {number} maxMove furthest the finger got from where it started, points
+ */
+
+/**
+ * @param {HTMLElement} el the game canvas
+ * @param {typeof import('../config/tuning.js').tuning} tuning
+ */
+export function createPoles(el, tuning) {
+  /** @type {Map<number, Finger>} */
+  const fingers = new Map();
+  const rhythm = createPushRhythm();
+  let pendingPush = 0;
+  let splitX = window.innerWidth / 2;
+  /** @type {Set<string>} */
+  const keys = new Set();
+  let keyDown = 0; // time the current arrow key went down
+  /** Last gesture names, for the debug overlay. */
+  const status = { left: '–', right: '–' };
+
+  const now = () => performance.now() / 1000;
+
+  /** @param {Side} side @param {number} time */
+  function tap(side, time) {
+    pendingPush += rhythm.tap(side, time, tuning.pushing);
+  }
+
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+    fingers.set(e.pointerId, {
+      side: e.clientX < splitX ? -1 : 1,
+      startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
+      startTime: now(), maxMove: 0,
+    });
+  });
+  el.addEventListener('pointermove', (e) => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    f.x = e.clientX;
+    f.y = e.clientY;
+    f.maxMove = Math.max(f.maxMove, Math.hypot(f.x - f.startX, f.y - f.startY));
+  });
+  const end = (/** @type {PointerEvent} */ e) => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    fingers.delete(e.pointerId);
+    const t = now();
+    if (e.type === 'pointerup' && isTap(t - f.startTime, f.maxMove, tuning.controls)) tap(f.side, t);
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.key === 'Shift') keys.add('Shift');
+    else if (e.key === 'z' || e.key === 'Z') tap(-1, now());
+    else if (e.key === 'x' || e.key === 'X') tap(1, now());
+    else if (e.key.startsWith('Arrow')) {
+      if (!keys.has(e.key)) keyDown = now();
+      keys.add(e.key);
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key));
+  window.addEventListener('blur', () => keys.clear());
+
+  /** @returns {{ actions: import('./gestures.js').PoleAction[], sides: Side[] }} */
+  function gather() {
+    const t = now();
+    const c = tuning.controls;
+    /** @type {import('./gestures.js').PoleAction[]} */
+    const actions = [];
+    /** @type {Side[]} */
+    const sides = [];
+    status.left = '–';
+    status.right = '–';
+    for (const f of fingers.values()) {
+      const a = classifyPole(f.side, f.x - f.startX, f.y - f.startY, t - f.startTime, c);
+      actions.push(a);
+      sides.push(f.side);
+      if (f.side < 0) status.left = a.kind; else status.right = a.kind;
+    }
+    // Keyboard: arrows turn (with Shift = sharp), down arrow brakes.
+    const held = t - keyDown;
+    const sharpKey = keys.has('Shift');
+    if (keys.has('ArrowLeft')) { actions.push(keyAction(-1, held, sharpKey, c)); sides.push(-1); }
+    if (keys.has('ArrowRight')) { actions.push(keyAction(1, held, sharpKey, c)); sides.push(1); }
+    if (keys.has('ArrowDown')) { actions.push({ kind: 'brake', steer: 0, sharp: 0, brake: 1 }); sides.push(1); }
+    return { actions, sides };
+  }
+
+  return {
+    status,
+    /**
+     * Controls for the next physics step. The push from taps is handed out
+     * once, then cleared.
+     * @param {import('../skier/physics.js').SkierInput} out
+     */
+    sample(out) {
+      const { actions, sides } = gather();
+      const c = combinePoles(actions, sides);
+      out.steer = c.steer;
+      out.sharp = c.sharp;
+      out.brake = c.brake;
+      out.brakeTurn = c.brakeTurn;
+      out.push = pendingPush;
+      pendingPush = 0;
+      return out;
+    },
+    /** Where the left and right halves meet, in CSS pixels. @param {number} x */
+    setSplit(x) { splitX = x; },
+    /** Forget every held finger, e.g. when the phone is folded or rotated. */
+    cancelAll() {
+      fingers.clear();
+      keys.clear();
+      pendingPush = 0;
+      rhythm.reset();
+    },
+  };
+}
+
+/**
+ * @param {Side} side @param {number} held @param {boolean} sharp
+ * @param {import('../config/tuning.js').tuning['controls']} c
+ * @returns {import('./gestures.js').PoleAction}
+ */
+function keyAction(side, held, sharp, c) {
+  if (sharp) return { kind: 'sharp', steer: 0, sharp: side, brake: 0 };
+  return classifyPole(side, 0, 0, held, c);
+}

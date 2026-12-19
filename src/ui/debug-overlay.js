@@ -1,8 +1,9 @@
-// Debug overlay: screen size, pixel ratio, layout, safe areas, fps and version.
+// Debug overlay: screen size, pixel ratio, layout, safe areas, fps, version,
+// plus any extra lines the game adds (speed, what each pole is doing).
 // A three-finger tap shows or hides it (the D key does too, on a computer).
 
 /**
- * @param {{ version: string, updatesPerSecond: number, innerMinShortSide: number }} opts
+ * @param {{ version: string, updatesPerSecond: number, innerMinShortSide: number, extra?: () => string }} opts
  */
 export function createDebugOverlay(opts) {
   const el = /** @type {HTMLElement} */ (document.getElementById('debug-overlay'));
@@ -113,6 +114,7 @@ export function createDebugOverlay(opts) {
       `turn     ${info.turn}°\n` +
       `app      ${info.standalone ? 'Home Screen' : 'Safari tab'}\n` +
       `safe     T${s.top} R${s.right} B${s.bottom} L${s.left}\n` +
-      `fps      ${fps.toFixed(0)}`;
+      `fps      ${fps.toFixed(0)}` +
+      (opts.extra ? '\n' + opts.extra() : '');
   }
 }

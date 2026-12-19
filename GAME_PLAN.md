@@ -62,18 +62,20 @@ The game is a free-roam ski game where three things come first: how the skier fe
 
 The left half of the screen is your left ski pole and the right half is your right pole. Every number behind the controls, like turn speed and swipe distance, lives in an on-screen tuning panel so the feel can be matched to GMA.
 
-| Action | Touch |
+| Action | Touch (from GMA’s help screens) |
 | --- | --- |
-| Slight turn | Light tap on one side |
-| Keep turning / harder turn | Hold, or swipe sideways, on one side |
-| Speed up on flat ground | Tap left and right quickly, back and forth |
-| Brake or stop | Drag down on either side |
-| Jump | Tap both sides together. Jumping right at the lip goes farther |
-| Ground 180 (go switch) | Quick flick outward on one side while on the ground (our addition) |
-| Switch camera | Camera button in a top corner |
+| Get speed | Tap left, right, left, right quickly. Finding the rhythm gives quick acceleration |
+| Turn | Press and hold one side. Don’t swipe |
+| Sharp turn | Drag one side outward |
+| Brake | Pull down on either side |
+| Jump | Tap both sides at the same time. Jumping right at the lip goes farther |
+| Switch back to forwards | While skiing backwards, pull either side down |
+| Rewind | Rewind button: jumps back a few seconds, as often as you like |
+| Zoom | Tap the skier to toggle the camera distance |
+| Switch camera view | Camera button in a top corner (our addition) |
 | Pause | Pause button |
 
-Before Milestone 2, take a screenshot of GMA’s in-game controls help screen and give it to Claude Code. If it differs from this table, the screenshot wins.
+These controls come from GMA’s in-game help screens, which go in reference/gma/. If anything here differs from those screenshots, the screenshots win.
 
 ### Tricks
 
@@ -81,26 +83,30 @@ In the air you drag the pole zones to start a trick and hold it as long as you l
 
 | Trick | Gesture in the air |
 | --- | --- |
-| Backflip | Drag both sides up |
-| Frontflip | Drag both sides down |
-| Spin left or right | Drag one side outward (left side drags left = spin left) |
-| Roll (off-axis) | One side up, the other down |
-| Rodeo | One side up, the other to the side |
-| Crunch grab | Drag both sides inward |
-| Spread grab | Drag both sides outward |
+| Flip (back or front) | Drag both sides up or down. Move them inward or outward during the flip for style |
+| Spin | Drag one or both sides to the side. Using both spins faster |
+| Roll | One side up, the other down |
+| Rodeo and Misty | One side outward, the other up or down |
+| Cork spin | While spinning with both sides, move one up or down |
+| Off-axis flip | While flipping, drag one or both sides to the side |
+| Shifty | Drag either side down |
+| Long jump | Drag both sides outward to fly farther, or inward to land sooner |
+| Align landing | Press and hold both sides without dragging; the skier slowly lines up with the landing |
+| Press (advanced) | Just before landing, hold both sides up or down. Lets you chain tricks for big multipliers |
+| Spin tap (advanced) | Clip a tree in the landing with only your ski tip while holding both sides down, for an extra quick spin |
 
 - **Counting:** spins count in 180° steps (180, 360, 540…). Flips and rolls count whole rotations.
 - **Combos:** different tricks chained on one jump add ×0.5 to the multiplier for each extra trick.
 - **Repeats:** doing the same trick on back-to-back jumps scores half.
 - **Names:** a popup names the trick, such as “Switch 540 + Backflip”.
 - **Landing:** skis must land close to flat and lined up with your direction of travel, forwards or backwards. Grades are Perfect, Good, Sketchy and Crash. A Perfect landing gives a small speed boost.
-- **Crashes:** landing sideways, upside down or way off-angle is an “edge cut” or “bad landing”. The skier tumbles, then respawns on the run after about 2 seconds (tap to skip).
+- **Crashes:** landing sideways, upside down or way off-angle is an “edge cut” or “bad landing”. The skier tumbles. Tap Rewind to jump back a few seconds, or wait to respawn on the run.
 
 ### Switch skiing
 
 The skier can ride backwards, and it should feel as natural as riding forwards.
 
-- You go switch by landing a 180, 540 or 900, or by doing a ground 180.
+- You go switch by landing backwards after a 180, 540 or 900. To ski forwards again, pull either side down.
 - Steering always follows the screen, never the way the skier faces. Riding switch never makes the controls feel reversed.
 - The skier model faces backwards and looks over its shoulder.
 - Takeoffs and landings can be switch. Those tricks get “Switch” in the name and a score bonus (×1.25 to start, tunable).
@@ -117,7 +123,7 @@ The physics are “arcade-real”: simple enough to tune by feel, real enough th
 
 ### Cameras
 
-Two camera views, switched with a button. The game remembers your choice.
+Two camera views, switched with a button, plus GMA’s zoom: tap the skier to toggle the camera distance. The game remembers your choices.
 
 - **Mountain view (default, GMA-style):** a high bird’s-eye angle that follows smoothly, turns gently with your direction of travel, and pulls back a bit at high speed.
 - **Chase view:** low and behind the skier, looking where you’re going. When you ride switch it stays behind your direction of travel.
@@ -133,20 +139,21 @@ The end goal is a recreation of Snowbird in Little Cottonwood Canyon, built in t
 - **Stage 2, back side (Milestone 12):** the Peruvian Tunnel into Mineral Basin, Mineral Basin Express, Baldy Express, and every remaining lift and run.
 - **Trees and bowls:** trees fill the lower forested slopes, using OpenStreetMap’s forest areas where they exist. The high bowls and ridges stay open.
 - **Terrain park:** the test park from Milestone 6 moves to a good spot on the front side.
-- **Getting around:** ride the tram or any lift, or open the trail map and jump to any spot you’ve already found.
-- **Rails and boxes:** jump on to slide, trick off the end. Landing on one crooked knocks you off.
+- **Getting around:** ride any lift, or open the piste map and jump to any spot you’ve already found. For now every lift, the tram included, is a GMA-style gondola: cabins on a cable between simple stations. Chairlifts and a proper tram can come later.
+- **Rails and boxes:** jump on to slide, steer left and right to stay balanced, and drag a side outward to spin on the rail. Landing on one crooked knocks you off.
 - **Staying fast:** a mountain this big loads in chunks, with less detail far away and simple repeated trees, so it stays smooth on the phone.
 - **Your photos help:** pictures you take at Snowbird can go in the repo’s `reference/snowbird/` folder for Claude to match.
 
 ### Screens and HUD
 
-- **While skiing:** trick names, combo and score popups, landing grade, and buttons for camera, map and pause.
+- **While skiing:** GMA’s layout, with Rewind top left, the map top right, and see-through ski-pole icons marking the left and right touch zones. Trick and score popups (like “30p +5m Rail”), the landing grade, and our camera and pause buttons.
+- **Piste map:** like GMA’s, a 3D tabletop model of the mountain cut out as a block. Areas you’ve explored show as snow and the rest stays dark rock-brown, with lift lines, lift icons, and your records (highest drop, longest jump) pinned where they happened.
 - **Pause menu:** resume, camera view, control sensitivity, tuning panel on or off, and restart at the top.
 - **Saved on your phone:** settings, discovered spots and best scores.
 
 ### Not in this version
 
-Snowboarding, other skiers, multiplayer, challenges and medals, avalanches, weather and day–night. Any of these can come after the core game feels great.
+Snowboarding, other skiers, multiplayer, challenges and medals, pushing objects, GMA’s gadgets (double jump, zipline, rope swing, parachute, super jump, winch), avalanches, weather and day–night. Any of these can come after the core game feels great.
 
 ## Look and vibe
 
@@ -154,13 +161,14 @@ The game copies Grand Mountain Adventure’s art style as closely as possible, w
 
 ### What makes up the GMA look
 
-- Clean, bright snow with soft blue shading, so slopes read clearly from high above.
-- Simple stylized low-poly trees, rocks, lift towers and buildings in soft, flat colors.
-- One strong sun with crisp shadows, so terrain shape and jumps are easy to read.
-- A small skier seen from high above, with snow spray and sluff that cast their own shadows.
-- Ski tracks left behind in the snow.
-- A calm mood, with warm light at sunrise and sunset.
-- A minimal, clean HUD with short text popups.
+- **Snow:** soft white with a lavender-pink tint in the light and cool blue in the shadows, with fine surface texture, footprints and old ski tracks.
+- **Runs:** groomed runs show corduroy lines; off-piste snow is smooth and wind-rippled.
+- **Trees:** flat-shaded low-poly pines in olive and dark green, casting long, crisp blue shadows.
+- **Light:** one low sun with long shadows. Distant areas fade into a pale gray-green haze.
+- **Camera effects:** soft blur toward the top and edges of the screen (a tilt-shift look), and falling snowflakes with soft out-of-focus discs. Done the cheap way, so they stay fast on the phone.
+- **Skier:** small and simple, throwing up puffy clumps of snow spray when carving or braking and leaving a deep track.
+- **Props:** wooden fences, rocks, signs, blue safety nets, lamp posts, lodges with snowy roofs, a snowcat, a gondola station, cars and buses.
+- **HUD:** minimal see-through white icons; dark see-through rounded tip cards with a yellow serif title; yellow italic score numbers (“30p”) with a white label underneath (“+5m Rail”).
 
 ### Reference screenshots
 
@@ -346,15 +354,15 @@ Do Milestone 1 from GAME_PLAN.md: make the game a proper Home Screen web app and
 
 ### Milestone 2: Core skiing feel
 
-This is the most important milestone. Attach a screenshot of GMA’s in-game controls help screen, or upload it to the `reference` folder first.
+This is the most important milestone. The GMA help screenshots should already be uploaded (see the Look and vibe section).
 
 ```text
-Do Milestone 2 from GAME_PLAN.md: core skiing feel. I've shared a screenshot of Grand Mountain Adventure's controls help screen. Build a long test slope with gentle, medium and steep sections, a flat area and a few bumps. Add the GMA-style pole controls from the Controls table: light turns, harder turns, poling on flats and braking. Add the physics from "How the skiing feels": carving vs skidding, speed from slope, drag and edge catches. Add the lil-gui tuning panel with every feel number. Use a simple chase camera for now, and leave out jumps and tricks.
+Do Milestone 2 from GAME_PLAN.md: core skiing feel. Use the GMA controls help screenshots in reference/gma/ as the source of truth. Build a long test slope with gentle, medium and steep sections, a flat area and a few bumps. Add the ground controls from the Controls table: get speed (rhythmic left-right tapping), turn (press and hold), sharp turn (drag outward) and brake (pull down). Add the physics from "How the skiing feels": carving vs skidding, speed from slope, drag and edge catches. Add the lil-gui tuning panel with every feel number. Use a simple chase camera for now, and leave out jumps and tricks.
 ```
 
-- [ ] A light tap makes a small turn, holding keeps turning, and a swipe turns hard
+- [ ] Pressing and holding a side turns smoothly, and dragging outward turns sharply
 - [ ] Carving at speed keeps your speed; sharp turns skid and slow you down
-- [ ] Braking stops you, and poling gets you across the flat
+- [ ] Pulling down brakes, and quick left-right tapping builds speed like GMA
 - [ ] Sliders tried until it feels like GMA, then “Copy values” pasted to Claude with: “Make these the defaults.”
 
 ### Milestone 3: The two cameras
@@ -362,39 +370,39 @@ Do Milestone 2 from GAME_PLAN.md: core skiing feel. I've shared a screenshot of 
 Share two or three GMA screenshots that show its camera angle.
 
 ```text
-Do Milestone 3 from GAME_PLAN.md: the two cameras. Build Mountain view (GMA-style bird's-eye, the default) and Chase view, add a camera button to switch between them, and remember the choice. I've shared GMA screenshots for the Mountain view angle. Make the framing adapt to all three iPhone Duo layouts, and put every camera number in the tuning panel.
+Do Milestone 3 from GAME_PLAN.md: the cameras. Build Mountain view (GMA-style bird's-eye, the default) and Chase view, add a camera button to switch between them, and add GMA's zoom: tapping the skier toggles the camera distance. Remember both choices. Use the GMA screenshots in reference/gma/ for the Mountain view angle. Make the framing adapt to all three iPhone Duo layouts, and put every camera number in the tuning panel.
 ```
 
 - [ ] The camera button switches views instantly
 - [ ] Neither view jitters during fast turns
 - [ ] Folding or unfolding mid-run keeps the skier well framed in every layout
 
-### Milestone 4: Switch, jumping, landing and crashing
+### Milestone 4: Jumping, landing, crashing and Rewind
 
 ```text
-Do Milestone 4 from GAME_PLAN.md: switch skiing, jumping, landing and crashing. Add small, medium and large jumps to the test slope. Add the jump (tap both sides, with more distance when timed at the lip), airtime, the ground 180, and riding switch with screen-relative steering. Add landing grades (Perfect, Good, Sketchy, Crash) and crashes with a tumble and quick respawn. No air tricks yet. Add unit tests for landing grades.
+Do Milestone 4 from GAME_PLAN.md: jumping, landing, crashing and Rewind. Add small, medium and large jumps to the test slope. Add the jump (tap both sides at the same time, with more distance when timed at the lip) and airtime. Add landing grades (Perfect, Good, Sketchy, Crash), crashes with a tumble, and GMA's Rewind button that jumps back a few seconds as often as I like. No air tricks yet. Add unit tests for landing grades.
 ```
 
-- [ ] Jumping right at the lip goes noticeably farther
-- [ ] The ground 180 puts you switch, and steering still feels normal
-- [ ] Straight landings work forwards and switch; crooked landings crash
-- [ ] Respawn is quick and puts you back on the run
+- [ ] Tapping both sides jumps, and jumping right at the lip goes noticeably farther
+- [ ] Straight landings work; crooked landings crash
+- [ ] Rewind jumps you back a few seconds, as many times as you like
 
-### Milestone 5: Air tricks
+### Milestone 5: Air tricks and switch
 
 ```text
-Do Milestone 5 from GAME_PLAN.md: air tricks. Add every gesture in the Tricks table: flips, spins, roll, rodeo, and crunch and spread grabs. Holding keeps the trick going and letting go sets up the landing. Add rotation counting, trick names, switch takeoffs and landings, combos, the repeat penalty and scoring, with trick-name and score popups. Add unit tests for rotation counting, names and scoring.
+Do Milestone 5 from GAME_PLAN.md: air tricks and switch. Add every trick in the Tricks table, matching the GMA help screenshots in reference/gma/: flips with style, spins, rolls, rodeos and mistys, cork spins, off-axis flips, shifty, long jump, align landing, press and spin tap. Holding keeps a trick going and letting go sets up the landing. Add switch: landing backwards rides switch with screen-relative steering, and pulling a side down switches back. Add rotation counting, trick names, switch takeoffs and landings, combos, the repeat penalty and scoring, with trick-name and score popups. Add unit tests for rotation counting, names and scoring.
 ```
 
 - [ ] Every trick in the table works from its gesture
-- [ ] Holding keeps rotating, and letting go sets up the landing
+- [ ] Long jump stretches or shortens your flight, and align landing saves a messy rotation
+- [ ] Landing backwards rides switch, steering still feels normal, and pulling a side down switches back
 - [ ] Popups name tricks correctly, such as “Switch 540 + Backflip”
 - [ ] Combos score more, and repeating a trick scores half
 
 ### Milestone 6: Terrain park features
 
 ```text
-Do Milestone 6 from GAME_PLAN.md: terrain park features. Build a test park with rails, boxes and jumps in three sizes. Add sliding on rails and boxes: jump on, stay on if lined up, get knocked off if crooked. Add tricks off the end and scoring for slides, with every number in the tuning panel.
+Do Milestone 6 from GAME_PLAN.md: terrain park features. Build a test park with rails, boxes and jumps in three sizes. Add sliding on rails and boxes like GMA: jump on, steer left and right to stay balanced, drag a side outward to spin on the rail, and get knocked off if you land crooked or lose balance. Add tricks off the end and scoring for slides, with every number in the tuning panel.
 ```
 
 - [ ] You can jump onto a rail or box and slide it
@@ -406,12 +414,12 @@ Do Milestone 6 from GAME_PLAN.md: terrain park features. Build a test park with 
 Claude downloads the elevation and map data itself. If it asks to change the environment’s network access, check that it names a map or elevation data site, then approve its card.
 
 ```text
-Do Milestone 7 from GAME_PLAN.md: Snowbird, part 1. Follow "The mountain: Snowbird". Build the terrain at real scale from public elevation data (USGS 3DEP or the AWS Terrain Tiles), covering all of Snowbird so part 2 fits later. Add the front side's runs and lifts from OpenStreetMap ski data: Gad Valley, Peruvian Gulch, the Aerial Tram to Hidden Peak, Peruvian Express, Gad 2, Little Cloud and the base area. Move the test park to a good spot on the front side. Add trees, lift and tram rides, the trail map with jump-to-spot, and OpenStreetMap credits. Load the terrain in chunks with less detail far away to stay within the performance rules. Save the processed data in the repo so the game never downloads it. If you can't reach a data source, propose the environment change I need to approve.
+Do Milestone 7 from GAME_PLAN.md: Snowbird, part 1. Follow "The mountain: Snowbird". Build the terrain at real scale from public elevation data (USGS 3DEP or the AWS Terrain Tiles), covering all of Snowbird so part 2 fits later. Add the front side's runs and lifts from OpenStreetMap ski data: Gad Valley, Peruvian Gulch, the Aerial Tram to Hidden Peak, Peruvian Express, Gad 2, Little Cloud and the base area. Move the test park to a good spot on the front side. Add trees, GMA-style gondola rides on every lift (the tram too, for now), the GMA-style 3D piste map from "Screens and HUD" with jump-to-spot, and OpenStreetMap credits. Load the terrain in chunks with less detail far away to stay within the performance rules. Save the processed data in the repo so the game never downloads it. If you can't reach a data source, propose the environment change I need to approve.
 ```
 
 - [ ] The mountain looks like Snowbird from the tram and from the base
 - [ ] Chip’s Run, or the run you know best, skis like the real one from top to bottom
-- [ ] The tram, the lifts and the trail map’s jump-to-spot all work
+- [ ] Every lift runs as a gondola, and the piste map’s jump-to-spot works
 - [ ] Hitting a tree crashes you
 - [ ] The debug overlay shows steady fps everywhere on the front side
 
