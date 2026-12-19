@@ -1,0 +1,106 @@
+// The tuning panel: a lil-gui slider for every feel number, opened with the
+// sliders button in the top-right corner. Changes apply live, are saved on
+// the phone, and "Copy values" copies the changed numbers to paste to Claude.
+import GUI from 'lil-gui';
+import { getPath, setPath, changedValues, save } from '../config/tuning-store.js';
+
+/**
+ * @param {object} opts
+ * @param {typeof import('../config/tuning.js').tuning} opts.tuning
+ * @param {typeof import('../config/tuning.js').tuning} opts.defaults
+ * @param {Record<string, [number, number, number, string]>} opts.ranges
+ * @param {Record<string, string>} opts.groupLabels
+ * @param {string} opts.version
+ * @param {() => void} opts.onSlopeChange called after a slope number changes
+ * @param {() => void} opts.onBackToTop
+ */
+export function createTuningPanel(opts) {
+  const { tuning, defaults, ranges, groupLabels, version } = opts;
+  const btn = /** @type {HTMLElement} */ (document.getElementById('tune-btn'));
+  const panel = /** @type {HTMLElement} */ (document.getElementById('tune-panel'));
+  const copyBox = /** @type {HTMLElement} */ (document.getElementById('copy-box'));
+  const copyText = /** @type {HTMLTextAreaElement} */ (copyBox.querySelector('textarea'));
+  const copyClose = /** @type {HTMLElement} */ (copyBox.querySelector('button'));
+
+  const gui = new GUI({ container: panel, title: `Tuning  v${version}` });
+
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let slopeTimer;
+  function slopeChanged() {
+    clearTimeout(slopeTimer);
+    slopeTimer = setTimeout(opts.onSlopeChange, 250);
+  }
+  const persist = () => save(changedValues(tuning, defaults, ranges));
+
+  const actions = {
+    copy() { copyValues(); },
+    reset() {
+      for (const path of Object.keys(ranges)) {
+        const v = getPath(defaults, path);
+        if (typeof v === 'number') setPath(tuning, path, v);
+      }
+      for (const c of gui.controllersRecursive()) c.updateDisplay();
+      save({});
+      opts.onSlopeChange();
+    },
+    top() { opts.onBackToTop(); },
+    close() { setOpen(false); },
+  };
+  const copyCtl = gui.add(actions, 'copy').name('📋 Copy values');
+  gui.add(actions, 'top').name('⬆️ Back to top');
+  gui.add(actions, 'reset').name('↩️ Reset to defaults');
+
+  /** @type {Record<string, GUI>} */
+  const folders = {};
+  for (const [path, [min, max, step, label]] of Object.entries(ranges)) {
+    const group = path.split('.')[0];
+    const obj = /** @type {Record<string, any>} */ (tuning)[group];
+    const key = path.split('.')[1];
+    if (!obj || typeof obj[key] !== 'number') continue;
+    if (!folders[group]) {
+      folders[group] = gui.addFolder(groupLabels[group] || group);
+      folders[group].close();
+    }
+    const ctl = folders[group].add(obj, key, min, max, step).name(label);
+    ctl.onChange(persist);
+    if (group === 'slope') ctl.onFinishChange(slopeChanged);
+  }
+  gui.add(actions, 'close').name('✕ Close panel');
+
+  function copyValues() {
+    const text = JSON.stringify({ version, changed: changedValues(tuning, defaults, ranges) }, null, 2);
+    const done = () => {
+      copyCtl.name('✅ Copied!');
+      setTimeout(() => copyCtl.name('📋 Copy values'), 1500);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => showCopyBox(text));
+    } else {
+      showCopyBox(text);
+    }
+  }
+
+  /** Fallback when the clipboard is blocked: show the text to copy by hand. @param {string} text */
+  function showCopyBox(text) {
+    copyText.value = text;
+    copyBox.style.display = 'flex';
+    copyText.focus();
+    copyText.select();
+  }
+  copyClose.addEventListener('click', () => { copyBox.style.display = 'none'; });
+
+  let open = false;
+  /** @param {boolean} o */
+  function setOpen(o) {
+    open = o;
+    panel.style.display = o ? 'block' : 'none';
+    btn.classList.toggle('on', o);
+  }
+  btn.addEventListener('click', () => setOpen(!open));
+  setOpen(false);
+
+  return {
+    get open() { return open; },
+    setOpen,
+  };
+}

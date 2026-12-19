@@ -1,0 +1,226 @@
+// Skier physics, "arcade-real": gravity along the snow, carving vs skidding,
+// friction, air drag, braking, pole pushes and edge catches. Pure maths with
+// no Three.js, so it is easy to test. Runs at a fixed 120 steps per second.
+//
+// Heading is the way the skis point, as an angle around the up axis:
+// 0 = straight down the run (-z), positive = turned toward +x (screen right).
+
+const DEG = Math.PI / 180;
+
+/**
+ * @typedef {object} SkierState
+ * @property {number} x
+ * @property {number} y
+ * @property {number} z
+ * @property {number} vx velocity, metres per second
+ * @property {number} vy
+ * @property {number} vz
+ * @property {number} heading radians
+ * @property {number} fallTimer seconds left lying in the snow after an edge catch
+ * @property {number} speed results of the last step, for drawing and the HUD
+ * @property {number} skid 0 = clean carve, 1 = full skid
+ * @property {number} sideSpeed sideways sliding speed, m/s
+ * @property {number} turnRate radians per second
+ * @property {number} brake 0..1
+ * @property {boolean} edgeCaught true on the step an edge catch happens
+ */
+
+/**
+ * What the controls ask for this step.
+ * @typedef {object} SkierInput
+ * @property {number} steer -1..1 press-and-hold turning (negative = left)
+ * @property {number} sharp -1..1 sharp turning (drag outward)
+ * @property {number} brake 0..1 pull-down braking
+ * @property {number} brakeTurn -1..1 which side is braking
+ * @property {number} push pole-push strength to apply this step (0 = none)
+ */
+
+/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt' | 'normalAt'>} Terrain */
+/** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
+
+/** @returns {SkierInput} */
+export function noInput() {
+  return { steer: 0, sharp: 0, brake: 0, brakeTurn: 0, push: 0 };
+}
+
+/**
+ * A skier standing still at (x, z), facing downhill.
+ * @param {Terrain} terrain
+ * @param {number} x
+ * @param {number} z
+ * @param {number} [speed] starting speed straight downhill
+ * @returns {SkierState}
+ */
+export function createSkierState(terrain, x, z, speed = 0) {
+  return {
+    x, y: terrain.heightAt(x, z), z, vx: 0, vy: 0, vz: -speed, heading: 0, fallTimer: 0,
+    speed, skid: 0, sideSpeed: 0, turnRate: 0, brake: 0, edgeCaught: false,
+  };
+}
+
+/**
+ * Turn rate for the given controls and speed, radians per second.
+ * @param {SkierInput} input
+ * @param {number} speed
+ * @param {Tuning} t
+ */
+export function turnRateFor(input, speed, t) {
+  const want = input.steer * t.turning.turnRate + input.sharp * t.turning.sharpTurnRate +
+    input.brakeTurn * t.braking.turnRate;
+  return want / (1 + speed * t.turning.speedFalloff);
+}
+
+const n = { x: 0, y: 1, z: 0 };
+
+/**
+ * Advances the skier by one fixed step.
+ * @param {SkierState} s
+ * @param {SkierInput} input
+ * @param {Terrain} terrain
+ * @param {Tuning} t
+ * @param {number} dt seconds
+ */
+export function stepSkier(s, input, terrain, t, dt) {
+  const g = t.physics.gravity;
+  s.edgeCaught = false;
+  terrain.normalAt(s.x, s.z, n);
+
+  // Keep the velocity flat along the snow, without losing speed over bumps.
+  let speed = Math.hypot(s.vx, s.vy, s.vz);
+  const vn = s.vx * n.x + s.vy * n.y + s.vz * n.z;
+  s.vx -= vn * n.x; s.vy -= vn * n.y; s.vz -= vn * n.z;
+  rescale(s, speed);
+
+  if (s.fallTimer > 0) {
+    stepFallen(s, terrain, t, dt);
+    return;
+  }
+
+  // Turn the skis.
+  s.turnRate = turnRateFor(input, speed, t);
+  s.heading += s.turnRate * dt;
+
+  // Ski direction, laid flat along the snow.
+  let dx = Math.sin(s.heading);
+  let dz = -Math.cos(s.heading);
+  const fn = dx * n.x + dz * n.z;
+  let dy = -fn * n.y;
+  dx -= fn * n.x; dz -= fn * n.z;
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  dx /= dl; dy /= dl; dz /= dl;
+
+  // Gravity pulls along the snow: steeper = faster, uphill slows you.
+  s.vx += g * n.y * n.x * dt;
+  s.vy += (-g + g * n.y * n.y) * dt;
+  s.vz += g * n.y * n.z * dt;
+  speed = Math.hypot(s.vx, s.vy, s.vz);
+
+  // Carving vs skidding: compare where the skis point with where you're going.
+  s.skid = 0;
+  s.sideSpeed = 0;
+  if (speed > t.speed.minSpeed) {
+    const c = t.carving;
+    let along = s.vx * dx + s.vy * dy + s.vz * dz;
+    let sx = s.vx - along * dx, sy = s.vy - along * dy, sz = s.vz - along * dz;
+    let side = Math.hypot(sx, sy, sz);
+    const slip = Math.atan2(side, Math.abs(along));
+    const limit = c.carveSlipDeg * DEG;
+    s.skid = clamp01((slip - limit) / Math.max(1e-6, c.skidBlendDeg * DEG));
+    // Bend the path toward the skis. A carve does this with no speed lost.
+    const grip = c.carveGrip + (c.skidGrip - c.carveGrip) * s.skid;
+    const keep = Math.exp(-grip * dt);
+    s.vx = along * dx + sx * keep; s.vy = along * dy + sy * keep; s.vz = along * dz + sz * keep;
+    rescale(s, speed);
+    // A skid also scrubs the sideways part of the speed away.
+    if (s.skid > 0) {
+      along = s.vx * dx + s.vy * dy + s.vz * dz;
+      sx = s.vx - along * dx; sy = s.vy - along * dy; sz = s.vz - along * dz;
+      side = Math.hypot(sx, sy, sz);
+      if (side > 1e-9) {
+        const loss = Math.min(side, c.skidFriction * g * n.y * s.skid * dt);
+        const k = (side - loss) / side;
+        s.vx = along * dx + sx * k; s.vy = along * dy + sy * k; s.vz = along * dz + sz * k;
+        side -= loss;
+      }
+    }
+    s.sideSpeed = side;
+  }
+
+  // Snow friction, air drag and braking all slow you down.
+  speed = Math.hypot(s.vx, s.vy, s.vz);
+  s.brake = clamp01(input.brake);
+  const decel = t.speed.friction * g * n.y + t.speed.drag * speed * speed + t.braking.decel * s.brake;
+  rescale(s, Math.max(0, speed - decel * dt));
+
+  // Pole pushes add speed along the skis, fading out as you get faster.
+  if (input.push > 0) {
+    speed = Math.hypot(s.vx, s.vy, s.vz);
+    const fade = clamp01(1 - speed / t.pushing.maxSpeed);
+    const add = input.push * t.pushing.impulse * fade;
+    const back = s.vx * dx + s.vy * dy + s.vz * dz < -0.5 ? -1 : 1;
+    s.vx += dx * add * back; s.vy += dy * add * back; s.vz += dz * add * back;
+  }
+
+  move(s, terrain, dt);
+  s.speed = Math.hypot(s.vx, s.vy, s.vz);
+
+  // Edge catch: skidding hard with the skis across a steep slope.
+  const e = t.edgeCatch;
+  if (e.enabled >= 0.5 && s.skid > 0) {
+    const steep = Math.acos(Math.min(1, n.y)) / DEG;
+    if (steep >= e.minSlopeDeg) {
+      const k = clamp01((steep - e.minSlopeDeg) / Math.max(1e-6, 45 - e.minSlopeDeg));
+      const limit = e.sideSpeed * (1 + (e.steepFactor - 1) * k);
+      const hl = Math.hypot(n.x, n.z) || 1;
+      const sl = Math.hypot(dx, dz) || 1;
+      const downhill = (dx * n.x + dz * n.z) / (hl * sl);
+      if (s.sideSpeed > limit && downhill < e.maxDownhillDot) {
+        s.fallTimer = e.fallDuration;
+        s.edgeCaught = true;
+      }
+    }
+  }
+}
+
+/**
+ * Lying in the snow after an edge catch: slide to a stop, then get up
+ * facing the way you were going (or downhill).
+ * @param {SkierState} s @param {Terrain} terrain @param {Tuning} t @param {number} dt
+ */
+function stepFallen(s, terrain, t, dt) {
+  const speed = Math.hypot(s.vx, s.vy, s.vz);
+  rescale(s, Math.max(0, speed - t.edgeCatch.fallDecel * dt));
+  s.turnRate = 0;
+  s.skid = 0;
+  s.sideSpeed = 0;
+  s.brake = 0;
+  move(s, terrain, dt);
+  s.speed = Math.hypot(s.vx, s.vy, s.vz);
+  s.fallTimer -= dt;
+  if (s.fallTimer <= 0) {
+    s.fallTimer = 0;
+    terrain.normalAt(s.x, s.z, n);
+    if (s.speed > 0.5) s.heading = Math.atan2(s.vx, -s.vz);
+    else if (Math.hypot(n.x, n.z) > 1e-4) s.heading = Math.atan2(n.x, -n.z);
+  }
+}
+
+/** @param {SkierState} s @param {Terrain} terrain @param {number} dt */
+function move(s, terrain, dt) {
+  s.x += s.vx * dt;
+  s.z += s.vz * dt;
+  s.y = terrain.heightAt(s.x, s.z);
+}
+
+/** Sets the speed, keeping the direction. @param {SkierState} s @param {number} speed */
+function rescale(s, speed) {
+  const now = Math.hypot(s.vx, s.vy, s.vz);
+  if (now < 1e-9) return;
+  const k = speed / now;
+  s.vx *= k; s.vy *= k; s.vz *= k;
+}
+
+/** @param {number} v */
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}

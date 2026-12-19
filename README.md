@@ -7,6 +7,15 @@ Play: https://stew8402263.github.io/ski-game/
 - Design and milestones: [GAME_PLAN.md](GAME_PLAN.md)
 - Rules for Claude Code: [CLAUDE.md](CLAUDE.md)
 - Three-finger tap shows the debug overlay (D key on a computer).
+- The sliders button in the top-right corner opens the tuning panel. Changes save on the phone; "Copy values" copies the changed numbers to paste to Claude.
+
+## Controls (from GMA's help screens, in `reference/gma/`)
+
+The left half of the screen is the left ski pole, the right half the right pole.
+- Press and hold a side to turn that way. Drag a side outward for a sharp turn.
+- Pull a side down to brake.
+- Tap left, right, left, right in a rhythm to get speed.
+- On a computer: arrow keys turn (Shift for sharp), down arrow brakes, Z and X are left and right taps.
 
 ## Add it to your Home Screen
 
