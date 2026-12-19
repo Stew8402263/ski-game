@@ -114,6 +114,7 @@ export function createDebugOverlay(opts) {
       `turn     ${info.turn}°\n` +
       `app      ${info.standalone ? 'Home Screen' : 'Safari tab'}\n` +
       `safe     T${s.top} R${s.right} B${s.bottom} L${s.left}\n` +
+      `window   inner ${window.innerWidth}×${window.innerHeight}  outer ${window.outerWidth}×${window.outerHeight}\n` +
       `fps      ${fps.toFixed(0)}` +
       (opts.extra ? '\n' + opts.extra() : '');
   }

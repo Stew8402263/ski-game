@@ -99,7 +99,7 @@ export function createSkier(scene, slope, tuning) {
     mesh.quaternion.setFromRotationMatrix(basis);
 
     // Lean into turns (by sideways pull = speed × turn rate) and tip over when fallen.
-    const k = 1 - Math.exp(-10 * frameTime);
+    const k = 1 - Math.exp(-t.leanRate * frameTime);
     const maxLean = THREE.MathUtils.degToRad(t.maxLeanDeg);
     const wantLean = THREE.MathUtils.clamp(-state.turnRate * state.speed * t.leanFactor, -maxLean, maxLean);
     leanAngle += (wantLean - leanAngle) * k;
