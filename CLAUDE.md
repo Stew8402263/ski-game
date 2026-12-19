@@ -1,0 +1,46 @@
+# Ski game: rules for Claude Code
+
+## What this is
+A Grand Mountain Adventure-style 3D skiing game for one player (Corey) on an iPhone Duo, played as a Home Screen web app hosted on GitHub Pages. It will never be published to an app store. The full design and milestone list is in GAME_PLAN.md. Read the sections a task touches before planning it.
+
+## About me
+I'm a beginner. I don't read code, I have no computer, and I work only from an iPad (the Claude app) and my iPhone Duo.
+- Never ask me to run commands or use a terminal. Do everything yourself.
+- Explain things in plain English, in a few sentences. Explain any jargon you can't avoid.
+- When a change is ready, say so, remind me to publish (Create PR, then merge in the GitHub app), and give a short checklist of what to try on my phone.
+- If you need something from me (a GitHub setting, a phone screenshot), tell me exactly what to tap.
+- If you're unsure how Grand Mountain Adventure does something, ask me for a screenshot instead of guessing.
+- Screenshots and sketches I upload go in the reference/ folder.
+
+## How we work
+- Only work on the milestone I name. Never start the next one.
+- Plan first. Keep plans short and in plain English.
+- Work in small steps. Every change you hand me must leave the game playable.
+- Before saying a change is ready, run the type check and tests and fix every error.
+- When I report a feel problem, try changing tuning values before rewriting code.
+- Push your work to your session branch. When I ask, open a pull request with a clear title.
+- Ask before adding any library. Already allowed: three and lil-gui (kept in vendor/), plus typescript and vitest for checks only.
+
+## Tech rules
+- Plain JavaScript ES modules with no build step. GitHub Pages serves the main branch as it is. index.html loads src/main.js with an import map pointing at vendor/.
+- Add JSDoc types and a jsconfig with checkJs so `tsc --noEmit` catches mistakes. Tests use vitest. package.json is for checks only; the game must never need npm to run.
+- Use relative paths so the game works at https://<username>.github.io/ski-game/.
+- Simulation runs at a fixed 120 Hz; rendering is separate and interpolated.
+- Every feel number (speeds, turn rates, grip, gesture distances, camera offsets, scoring) lives in src/config/tuning.js and appears in the lil-gui tuning panel. No magic numbers in physics code.
+- The tuning panel saves to localStorage and has a "Copy values" button so I can paste values to you.
+- Show a version number, bumped with every change, in the debug overlay and the pause menu.
+- Catch every JavaScript error and show it on screen in a red box with the message, file and line, so I can screenshot it.
+- Reopening the app must load the newest published version. If you add offline caching, updates must win over the cache.
+- Keep files under about 400 lines, with one system per folder.
+- Write vitest unit tests for physics math, trick counting, scoring and landing grades.
+- All models and art are original, made in code or simple files. Never copy assets from Grand Mountain Adventure or any other game.
+
+## iPhone Duo rules
+- Layouts: outer-upright, inner-upright, inner-sideways. Outer-sideways pauses with "Turn your phone upright".
+- Never hardcode screen sizes. Pick the layout from the live viewport on every resize.
+- Folding, unfolding or rotating mid-run resizes everything on the next frame and never resets the game. Cancel active touches when the layout changes.
+- Respect safe areas (Dynamic Island, rounded corners, home bar). Keep buttons and HUD off the fold line through the middle of the inner screen.
+- Use pointer events with touch-action: none and support two touches at once. Disable zoom, text selection, long-press menus, pull-to-refresh and overscroll.
+- Start audio on the first tap.
+- Performance: a steady 60 fps first. Pixel ratio capped at 2 and lowered automatically when fps drops. Under 150 draw calls and 300k triangles. At most one shadow-casting light. Stop rendering when paused or hidden.
+- Keep the debug overlay (screen size, pixel ratio, layout, safe areas, fps, version) behind a three-finger tap.
