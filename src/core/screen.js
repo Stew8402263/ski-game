@@ -58,7 +58,7 @@ export function createScreen(opts) {
       devicePixelRatio: dpr,
       pixelRatio: Math.min(dpr, opts.maxPixelRatio),
       layout,
-      fold: foldLine(layout, width, height, opts.layout),
+      fold: foldLine(layout, width, height, opts.layout, Math.max(screen.width, screen.height)),
       turn: screen.orientation ? screen.orientation.angle : 0,
       standalone: isStandalone(),
       safe: {

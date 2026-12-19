@@ -52,6 +52,17 @@ describe('foldLine', () => {
     expect(f?.axis).toBe('x');
     expect(f?.position).toBeCloseTo(475.5, -1); // half of the full 951 pt screen
   });
+  it('uses the real screen size: same crease as measured when the strip is there', () => {
+    expect(foldLine('inner-upright', 669, 869, opts, 951)?.position).toBeCloseTo(393.5, 1);
+    expect(foldLine('inner-sideways', 867, 669, opts, 951)?.position).toBeCloseTo(475.5, 1);
+  });
+  it('puts the crease in the middle when the game fills the whole screen', () => {
+    expect(foldLine('inner-upright', 669, 951, opts, 951)?.position).toBeCloseTo(475.5, 1);
+    expect(foldLine('inner-sideways', 951, 669, opts, 951)?.position).toBeCloseTo(475.5, 1);
+  });
+  it('falls back to the measured fractions when the screen size makes no sense', () => {
+    expect(foldLine('inner-sideways', 867, 669, opts, 400)?.position).toBeCloseTo(475.5, -1);
+  });
   it('does not exist on the outer screen', () => {
     expect(foldLine('outer-upright', 382, 678, opts)).toBeNull();
     expect(foldLine('outer-sideways', 594, 466, opts)).toBeNull();

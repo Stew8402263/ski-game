@@ -12,7 +12,7 @@ export const tuning = {
   },
   controls: {
     /** Seconds a press takes to reach full turning, so quick taps barely steer. */
-    turnRampTime: 0.25,
+    turnRampTime: 0.06,
     /** Points a finger must drag outward for a sharp turn. */
     sharpDragDist: 40,
     /** Points a finger must pull down to start braking. */
@@ -184,6 +184,8 @@ export const tuning = {
      * below an 82 pt status strip, so (951 / 2 - 82) / 869.
      */
     foldUpright: 0.453,
+    // The two fold fractions above are only a fallback: the fold is normally
+    // worked out from the real screen size (see foldLine in core/layout.js).
     /** Keep buttons and HUD at least this many points away from the fold line. */
     foldClearance: 24,
   },
