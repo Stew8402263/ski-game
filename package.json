@@ -1,0 +1,18 @@
+{
+  "name": "ski-game",
+  "private": true,
+  "description": "Checks and tests only. The game itself never needs npm to run.",
+  "type": "module",
+  "scripts": {
+    "vendor": "node scripts/copy-vendor.mjs",
+    "check": "tsc -p jsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "lil-gui": "0.21.0",
+    "three": "0.187.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}
