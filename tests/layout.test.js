@@ -3,22 +3,24 @@ import { pickLayout, needsUpright, foldLine } from '../src/core/layout.js';
 import { tuning } from '../src/config/tuning.js';
 
 const opts = tuning.layout;
-// Expected iPhone Duo sizes in points (pixels ÷ 3), until real screenshots arrive.
-const OUTER = { w: 466, h: 678 };
-const INNER = { w: 626, h: 890 };
+// Game-area sizes measured on the real phone from debug-overlay screenshots.
+const OUTER_UPRIGHT = { w: 382, h: 678 };
+const OUTER_SIDEWAYS = { w: 594, h: 466 };
+const INNER_UPRIGHT = { w: 669, h: 869 };
+const INNER_SIDEWAYS = { w: 867, h: 669 };
 
 describe('pickLayout', () => {
   it('detects the outer screen upright', () => {
-    expect(pickLayout(OUTER.w, OUTER.h, opts)).toBe('outer-upright');
+    expect(pickLayout(OUTER_UPRIGHT.w, OUTER_UPRIGHT.h, opts)).toBe('outer-upright');
   });
   it('detects the outer screen sideways', () => {
-    expect(pickLayout(OUTER.h, OUTER.w, opts)).toBe('outer-sideways');
+    expect(pickLayout(OUTER_SIDEWAYS.w, OUTER_SIDEWAYS.h, opts)).toBe('outer-sideways');
   });
   it('detects the inner screen upright', () => {
-    expect(pickLayout(INNER.w, INNER.h, opts)).toBe('inner-upright');
+    expect(pickLayout(INNER_UPRIGHT.w, INNER_UPRIGHT.h, opts)).toBe('inner-upright');
   });
   it('detects the inner screen sideways', () => {
-    expect(pickLayout(INNER.h, INNER.w, opts)).toBe('inner-sideways');
+    expect(pickLayout(INNER_SIDEWAYS.w, INNER_SIDEWAYS.h, opts)).toBe('inner-sideways');
   });
   it('uses the short side threshold for outer vs inner', () => {
     const t = opts.innerMinShortSide;
@@ -40,14 +42,18 @@ describe('needsUpright', () => {
 });
 
 describe('foldLine', () => {
-  it('runs down the middle of the inner screen upright', () => {
-    expect(foldLine('inner-upright', 626, 890)).toEqual({ axis: 'x', position: 313 });
+  it('runs side to side on the inner screen upright, at the measured crease', () => {
+    const f = foldLine('inner-upright', 669, 869, opts);
+    expect(f?.axis).toBe('y');
+    expect(f?.position).toBeCloseTo(393.5, -1); // 951 / 2 - 82 pt status strip
   });
-  it('runs across the middle of the inner screen sideways', () => {
-    expect(foldLine('inner-sideways', 890, 626)).toEqual({ axis: 'y', position: 313 });
+  it('runs up and down on the inner screen sideways, at the measured crease', () => {
+    const f = foldLine('inner-sideways', 867, 669, opts);
+    expect(f?.axis).toBe('x');
+    expect(f?.position).toBeCloseTo(475.5, -1); // half of the full 951 pt screen
   });
   it('does not exist on the outer screen', () => {
-    expect(foldLine('outer-upright', 466, 678)).toBeNull();
-    expect(foldLine('outer-sideways', 678, 466)).toBeNull();
+    expect(foldLine('outer-upright', 382, 678, opts)).toBeNull();
+    expect(foldLine('outer-sideways', 594, 466, opts)).toBeNull();
   });
 });

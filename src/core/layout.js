@@ -36,15 +36,19 @@ export function needsUpright(layout) {
 }
 
 /**
- * Where the fold runs on the inner screen: down the middle when upright,
- * across the middle when sideways. The outer screen has no fold.
+ * Where the fold runs on the inner screen. The inner screen opens like a
+ * book, so the crease runs up and down when it is sideways (wider than tall)
+ * and side to side when it is upright. The phone's status strip sits outside
+ * the game area, so the crease is not at the exact middle of the game area:
+ * the tuning fractions say where it is. The outer screen has no fold.
  * @param {LayoutName} layout
  * @param {number} width
  * @param {number} height
+ * @param {{ foldSideways: number, foldUpright: number }} opts
  * @returns {FoldLine}
  */
-export function foldLine(layout, width, height) {
-  if (layout === 'inner-upright') return { axis: 'x', position: width / 2 };
-  if (layout === 'inner-sideways') return { axis: 'y', position: height / 2 };
+export function foldLine(layout, width, height, opts) {
+  if (layout === 'inner-sideways') return { axis: 'x', position: width * opts.foldSideways };
+  if (layout === 'inner-upright') return { axis: 'y', position: height * opts.foldUpright };
   return null;
 }

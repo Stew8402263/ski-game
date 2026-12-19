@@ -47,10 +47,22 @@ export const tuning = {
   layout: {
     /**
      * Screens whose short side is at least this many points count as the
-     * inner screen. First guess (outer ≈ 466 pt, inner ≈ 626 pt); set from
-     * real debug-overlay screenshots.
+     * inner screen. Measured on the phone: outer short side 382 (upright)
+     * or 466 (sideways), inner 669, so this sits between 466 and 669.
      */
-    innerMinShortSide: 545,
+    innerMinShortSide: 565,
+    /**
+     * Inner screen sideways: the crease runs up and down, this fraction of
+     * the game area's width from the left. Measured: game area 867 pt wide,
+     * full screen 951 pt with the status strip on the right, so 475.5 / 867.
+     */
+    foldSideways: 0.548,
+    /**
+     * Inner screen upright: the crease runs side to side, this fraction of
+     * the game area's height from the top. Measured: game area 869 pt tall
+     * below an 82 pt status strip, so (951 / 2 - 82) / 869.
+     */
+    foldUpright: 0.453,
     /** Keep buttons and HUD at least this many points away from the fold line. */
     foldClearance: 24,
   },

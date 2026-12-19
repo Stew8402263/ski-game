@@ -13,6 +13,7 @@ import { pickLayout, foldLine } from './layout.js';
  * @property {number} pixelRatio what we render at (capped)
  * @property {import('./layout.js').LayoutName} layout
  * @property {import('./layout.js').FoldLine} fold
+ * @property {number} turn how far the phone is rotated, in degrees (0, 90, 180, 270)
  * @property {boolean} standalone opened from the Home Screen icon
  * @property {{ top: number, right: number, bottom: number, left: number }} safe
  */
@@ -25,7 +26,7 @@ function isStandalone() {
 }
 
 /**
- * @param {{ maxPixelRatio: number, layout: { innerMinShortSide: number } }} opts
+ * @param {{ maxPixelRatio: number, layout: { innerMinShortSide: number, foldSideways: number, foldUpright: number } }} opts
  */
 export function createScreen(opts) {
   const probe = /** @type {HTMLElement} */ (document.getElementById('safe-probe'));
@@ -47,16 +48,18 @@ export function createScreen(opts) {
     const dpr = window.devicePixelRatio || 1;
     const cs = getComputedStyle(probe);
     const px = (/** @type {string} */ v) => parseFloat(v) || 0;
+    const screen = window.screen;
     const layout = pickLayout(width, height, opts.layout);
     return {
       width,
       height,
-      screenWidth: window.screen.width,
-      screenHeight: window.screen.height,
+      screenWidth: screen.width,
+      screenHeight: screen.height,
       devicePixelRatio: dpr,
       pixelRatio: Math.min(dpr, opts.maxPixelRatio),
       layout,
-      fold: foldLine(layout, width, height),
+      fold: foldLine(layout, width, height, opts.layout),
+      turn: screen.orientation ? screen.orientation.angle : 0,
       standalone: isStandalone(),
       safe: {
         top: px(cs.paddingTop), right: px(cs.paddingRight),
