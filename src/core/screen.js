@@ -50,6 +50,10 @@ export function createScreen(opts) {
     const px = (/** @type {string} */ v) => parseFloat(v) || 0;
     const screen = window.screen;
     const layout = pickLayout(width, height, opts.layout);
+    const safe = {
+      top: px(cs.paddingTop), right: px(cs.paddingRight),
+      bottom: px(cs.paddingBottom), left: px(cs.paddingLeft),
+    };
     return {
       width,
       height,
@@ -58,13 +62,10 @@ export function createScreen(opts) {
       devicePixelRatio: dpr,
       pixelRatio: Math.min(dpr, opts.maxPixelRatio),
       layout,
-      fold: foldLine(layout, width, height, opts.layout, Math.max(screen.width, screen.height)),
+      fold: foldLine(layout, width, height, opts.layout, safe.top),
       turn: screen.orientation ? screen.orientation.angle : 0,
       standalone: isStandalone(),
-      safe: {
-        top: px(cs.paddingTop), right: px(cs.paddingRight),
-        bottom: px(cs.paddingBottom), left: px(cs.paddingLeft),
-      },
+      safe,
     };
   }
 

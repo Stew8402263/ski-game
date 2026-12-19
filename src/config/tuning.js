@@ -12,7 +12,7 @@ export const tuning = {
   },
   controls: {
     /** Seconds a press takes to reach full turning, so quick taps barely steer. */
-    turnRampTime: 0.06,
+    turnRampTime: 0.04,
     /** Points a finger must drag outward for a sharp turn. */
     sharpDragDist: 40,
     /** Points a finger must pull down to start braking. */
@@ -28,21 +28,21 @@ export const tuning = {
   },
   turning: {
     /** Turn rate when pressing and holding, radians per second. */
-    turnRate: 1.6,
+    turnRate: 2.6,
     /** Turn rate for a sharp turn (drag outward), radians per second. */
-    sharpTurnRate: 4,
+    sharpTurnRate: 5.5,
     /** How much turning slows at speed. Rate is divided by (1 + speed × this). */
-    speedFalloff: 0.03,
+    speedFalloff: 0.02,
   },
   carving: {
     /** Skis this many degrees off your travel direction still carve (no speed lost). */
-    carveSlipDeg: 14,
+    carveSlipDeg: 16,
     /** Extra degrees over which a carve blends into a full skid. */
     skidBlendDeg: 10,
     /** How fast a carve bends your path toward the skis (per second). */
-    carveGrip: 6,
+    carveGrip: 10,
     /** How fast a skid still bends your path (per second). */
-    skidGrip: 1.5,
+    skidGrip: 3,
     /** Sideways friction while skidding. Higher = skids scrub more speed. */
     skidFriction: 0.6,
   },
@@ -76,7 +76,7 @@ export const tuning = {
   },
   braking: {
     /** Slowing at full pull-down, metres per second squared. */
-    decel: 7,
+    decel: 9,
     /** Turn toward the braking side, radians per second (0 = none). */
     turnRate: 0.3,
   },
@@ -98,10 +98,12 @@ export const tuning = {
   },
   skier: {
     /** Capsule radius and middle length in metres. */
-    radius: 0.35,
-    bodyLength: 1.0,
+    radius: 0.28,
+    bodyLength: 0.8,
     /** How much the skier leans into turns. */
     leanFactor: 0.04,
+    /** How quickly the body swings into a lean (higher = snappier). */
+    leanRate: 16,
     /** Most lean, degrees. */
     maxLeanDeg: 35,
     /** How far the skis twist sideways at full braking, degrees. */
@@ -150,15 +152,15 @@ export const tuning = {
   },
   camera: {
     /** Distance behind the skier in metres. */
-    behind: 9,
+    behind: 10,
     /** Height above the skier in metres. */
-    above: 4.5,
+    above: 5,
     /** How far ahead of the skier the camera looks, in metres. */
     lookAhead: 6,
     /** How quickly the camera catches up (higher = snappier). */
-    followRate: 6,
+    followRate: 8,
     /** How quickly the camera swings round after a turn (higher = snappier). */
-    turnFollowRate: 2.5,
+    turnFollowRate: 4,
     /** The camera never gets closer to the snow than this, metres. */
     groundClearance: 2,
     /** Field of view in degrees on tall screens and on wide screens. */
@@ -263,6 +265,7 @@ export const ranges = {
 
   'skier.leanFactor': [0, 0.15, 0.005, 'Lean into turns'],
   'skier.maxLeanDeg': [0, 60, 1, 'Max lean (°)'],
+  'skier.leanRate': [1, 40, 0.5, 'Lean speed'],
   'skier.brakeTwistDeg': [0, 90, 1, 'Ski twist when braking (°)'],
 
   'spray.rate': [0, 400, 5, 'Spray amount'],
