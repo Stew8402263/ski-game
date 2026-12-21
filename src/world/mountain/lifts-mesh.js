@@ -124,14 +124,19 @@ export function createLiftsMesh(group, lifts, o) {
   group.add(gondolas);
   const at = { x: 0, y: 0, z: 0 };
 
-  // Your own cabin while riding: tinted floor and roof with glass sides, so
+  // Your own cabin while riding: tinted floor, snowy roof and glass sides, so
   // you can see the skier sitting inside.
   const riderCabin = new THREE.Group();
   const shell = new THREE.MeshLambertMaterial({ color: palette.cabin });
   const floor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.25, 2.6), shell);
   floor.position.y = -3.35;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.35, 2.7), new THREE.MeshLambertMaterial({ color: palette.roofSnow }));
-  top.position.y = -0.95;
+  // The roof is what the camera sees most: a coloured rim, snow on top and the arm to the cable.
+  const top = new THREE.Mesh(mergeParts([
+    { geo: box(2.5, 0.3, 2.9), at: [0, -1.05, 0], color: palette.cabin },
+    { geo: box(1.95, 0.25, 2.35), at: [0, -0.8, 0], color: palette.roofSnow },
+    { geo: box(0.5, 0.2, 0.9), at: [0, -0.62, 0], color: palette.steel },
+    { geo: box(0.14, 0.8, 0.14), at: [0, -0.3, 0], color: palette.steel },
+  ]), mat);
   const glass = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.2, 2.5), new THREE.MeshLambertMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.25, depthWrite: false }));
   glass.position.y = -2.15;
   riderCabin.add(floor, top, glass);

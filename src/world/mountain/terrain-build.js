@@ -17,6 +17,7 @@ import { hash2 } from './masks.js';
  * @property {Float32Array} heights
  * @property {Uint8Array} runMask 1 = part of a run (kept clear of trees and boulders)
  * @property {Uint8Array} groomMask 1 = groomed
+ * @property {Float32Array} runDir the nearest run's direction downhill, radians (from +x towards +z): the corduroy follows it
  * @property {Uint8Array} forestMask 1 = dense trees
  * @property {Float32Array} edge metres outside the nearest run (less than 0 = on it)
  * @property {Float32Array} openEdge the same, leaving out the hidden runs (the piste map keeps those secret)
@@ -53,9 +54,9 @@ function noise(x, z, size, seed) {
 
 /**
  * Where a point is beside one run: how far from its middle, on which side,
- * and the run's height, width and banking there.
+ * and the run's height, width, banking and direction there.
  * @param {RunPath} p @param {number} x @param {number} z
- * @param {{ d: number, side: number, h: number, w: number, bank: number, s: number }} out
+ * @param {{ d: number, side: number, h: number, w: number, bank: number, s: number, dir: number }} out
  */
 export function besideRun(p, x, z, out) {
   let best = Infinity, k = 0;
@@ -73,6 +74,7 @@ export function besideRun(p, x, z, out) {
   out.d = Math.hypot(cx, cz);
   out.side = -mix(p.dz) * cx + mix(p.dx) * cz;
   out.h = mix(p.h); out.w = mix(p.w); out.bank = mix(p.bank); out.s = f * step;
+  out.dir = Math.atan2(p.dz[k], p.dx[k]);
   return out;
 }
 
@@ -167,10 +169,11 @@ export function buildGround(L, T) {
   const grid = { cell, nx, nz, xMin: -L.bounds.right, zMin: -L.bounds.bottom };
   const heights = new Float32Array(nx * nz), edge = new Float32Array(nx * nz), openEdge = new Float32Array(nx * nz);
   const runMask = new Uint8Array(nx * nz), groomMask = new Uint8Array(nx * nz), forestMask = new Uint8Array(nx * nz);
+  const runDir = new Float32Array(nx * nz);
   const paths = L.runs.map((r) => buildRunPath(r, { bankPerCurve: T.bankPerCurve, bankMax: T.bankMax }));
   const peaks = L.peaks.map((p) => ({ ...toWorld(p.at), height: p.height, radius: p.radius }));
   const islands = paths.flatMap((p) => (p.def.islands || []).map((o) => ({ ...pointAlong(p, o.along, o.offset), half: o.length / 2, wide: o.width / 2 })));
-  const at = paths.map(() => ({ d: 0, side: 0, h: 0, w: 1, bank: 0, s: 0 }));
+  const at = paths.map(() => ({ d: 0, side: 0, h: 0, w: 1, bank: 0, s: 0, dir: 0 }));
 
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
@@ -187,7 +190,7 @@ export function buildGround(L, T) {
         rise = Math.min(rise, up);
         outside = Math.min(outside, e);
         if (paths[r].def.kind !== 'hidden') open = Math.min(open, e);
-        if (rr < near) near = rr;
+        if (rr < near) { near = rr; runDir[k] = b.dir; }
         if (e <= 0) { runMask[k] = 1; if (paths[r].def.groomed) groomMask[k] = 1; }
         if (e > T.treeGap && e < T.treeBand && paths[r].def.edge !== 'rock') forest = true;
         if (e > T.treeGap + 14 && e < T.treeBand + 24 && paths[r].def.edge === 'rock') forest = true;
@@ -218,5 +221,5 @@ export function buildGround(L, T) {
   const base = toWorld(L.gondola.bottom);
   const start = Math.round((base.z - grid.zMin) / cell) * nx + Math.round((base.x - grid.xMin) / cell);
   drainTo(grid, heights, start, T.drainSlope);
-  return { grid, heights, runMask, groomMask, forestMask, edge, openEdge, paths, planted };
+  return { grid, heights, runMask, groomMask, runDir, forestMask, edge, openEdge, paths, planted };
 }

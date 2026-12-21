@@ -12,13 +12,14 @@ import { puffCount, shakeStrength } from './feel-math.js';
  * @param {import('three').Scene} o.scene
  * @param {typeof import('../config/tuning.js').tuning} o.tuning
  * @param {(x: number, z: number) => number} o.groundAt
+ * @param {Parameters<typeof createTracks>[2]} o.grooves the ski tracks' material (look/snow.js)
  * @param {{ burst: (x: number, y: number, z: number, count: number, speed: number, scale: number, vx?: number, vz?: number) => void }} o.spray
  * @param {{ kick: (amount: number) => void }} o.camera
  * @param {ReturnType<typeof import('../audio/sounds.js').createSounds>} o.sounds
  */
 export function createFeel(o) {
   const { tuning, spray, camera, sounds } = o;
-  const tracks = createTracks(o.scene, tuning, o.groundAt);
+  const tracks = createTracks(o.scene, o.groundAt, o.grooves);
   let wasAirborne = false;
   let wasOnRail = false;
   let wasDown = false;

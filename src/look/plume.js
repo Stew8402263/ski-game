@@ -3,14 +3,15 @@
 // into a soft, pinkish puff, so the tail ends in a small cloud. All pieces
 // are one draw call. A few faceted snow chunks fly out beside it, land, and
 // lie on the snow for a while (one more draw call, plus its shadow).
+// Landings and crashes throw a ring of the same puffs and chunks (burst).
 import * as THREE from 'three';
 import { castsShadow } from '../world/look/parts.js';
 
-const POOL = 240;
+const POOL = 400;
 const CHUNKS = 48;
 
 const vertexShader = `
-  attribute vec3 aPos; attribute vec3 aDir; attribute vec3 aInfo; // aInfo: age 0..1 (below 0 = unused), seed, strength
+  attribute vec3 aPos; attribute vec3 aDir; attribute vec3 aInfo; attribute float aSize; // aInfo: age 0..1 (below 0 = unused), seed, strength; aSize: puff size ×
   uniform float uStreak; uniform float uWidth; uniform float uPuff;
   varying vec2 vAt; varying vec3 vInfo; varying float vPuff;
   void main() {
@@ -18,7 +19,7 @@ const vertexShader = `
     vInfo = aInfo;
     vPuff = smoothstep(0.3, 0.7, aInfo.x);
     vec3 side = normalize(cross(aDir, cameraPosition - aPos));
-    float puff = uPuff * (0.6 + 0.8 * aInfo.y) * (0.6 + 0.5 * aInfo.x);
+    float puff = uPuff * aSize * (0.6 + 0.8 * aInfo.y) * (0.6 + 0.5 * aInfo.x);
     vec3 p = aPos + aDir * position.x * mix(uStreak, puff, vPuff) + side * position.y * mix(uWidth, puff, vPuff);
     gl_Position = aInfo.x < 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`;
@@ -42,12 +43,13 @@ const fragmentShader = `
   }`;
 
 /**
- * How hard the skis throw snow, 0..1: carving, skidding and braking, on snow only.
- * @param {{ airborne: boolean, rail: number, turnRate: number, speed: number, skid: number, brake: number }} s
+ * How hard the skis throw snow, 0..1: carving, skidding, braking and sliding after a fall, on snow only.
+ * @param {{ airborne: boolean, rail: number, turnRate: number, speed: number, skid: number, brake: number, fallTimer?: number }} s
  * @param {{ carveTurnFull: number, carveSpeedFull: number }} P turn rate and speed for full spray
  */
 export function sprayAmount(s, P) {
   if (s.airborne || s.rail >= 0) return 0;
+  if ((s.fallTimer ?? 0) > 0) return Math.min(1, s.speed / P.carveSpeedFull); // sliding after a fall
   const pace = Math.min(1, s.speed / P.carveSpeedFull);
   return Math.min(1, pace * (Math.min(1, Math.abs(s.turnRate) / P.carveTurnFull) + s.skid + s.brake));
 }
@@ -73,8 +75,12 @@ export function createPlume(scene, tuning, heightAt) {
     return a;
   };
   const pos = attr('aPos'), dir = attr('aDir'), info = attr('aInfo');
+  const size = new THREE.InstancedBufferAttribute(new Float32Array(POOL).fill(1), 1);
+  size.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('aSize', size);
   geo.instanceCount = POOL;
-  const vel = new Float32Array(POOL * 3), life = new Float32Array(POOL);
+  // falls: 1 = thrown up by a burst, so gravity pulls it down and the air slows it.
+  const vel = new Float32Array(POOL * 3), life = new Float32Array(POOL), falls = new Uint8Array(POOL);
   for (let i = 0; i < POOL; i++) info.setX(i, -1);
   const mat = new THREE.ShaderMaterial({
     vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -109,10 +115,47 @@ export function createPlume(scene, tuning, heightAt) {
     pos.setXYZ(i, x, Math.max(at.y, heightAt(x, z)) + 0.12 + 0.15 * rand(), z);
     dir.setXYZ(i, along.x, along.y, along.z);
     info.setXYZ(i, 0, rand(), strength);
+    size.setX(i, 1);
+    falls[i] = 0;
     life[i] = P.lifetime * (0.8 + 0.4 * rand());
     vel[i * 3] = side.x * off * 0.5;
     vel[i * 3 + 1] = 0.5 + 0.6 * rand();
     vel[i * 3 + 2] = side.z * off * 0.5;
+  }
+
+  /**
+   * A ring of soft puffs and a few chunks thrown out low across the snow (landings and crashes).
+   * @param {number} x @param {number} y @param {number} z where
+   * @param {number} count puffs @param {number} speed how fast they spread, m/s
+   * @param {number} scale puff size compared to the tail's puffs
+   * @param {number} vx @param {number} vz the skier's velocity, carried a little
+   */
+  function burst(x, y, z, count, speed, scale, vx = 0, vz = 0) {
+    for (let k = 0; k < count; k++) {
+      const i = next;
+      next = (next + 1) % POOL;
+      const a = rand() * Math.PI * 2, out = speed * (0.4 + 0.8 * rand()), r = 0.15 + 0.35 * rand();
+      pos.setXYZ(i, x + Math.cos(a) * r, y + 0.2 + 0.2 * rand(), z + Math.sin(a) * r);
+      vel[i * 3] = Math.cos(a) * out + vx * 0.35;
+      vel[i * 3 + 1] = speed * (0.5 + 0.6 * rand());
+      vel[i * 3 + 2] = Math.sin(a) * out + vz * 0.35;
+      dir.setXYZ(i, Math.cos(a), 0, Math.sin(a));
+      // Starts part-way to a puff, so the ring reads as a cloud, not as streaks.
+      info.setXYZ(i, 0.45, rand(), 1);
+      size.setX(i, scale * (0.6 + 0.6 * rand()));
+      falls[i] = 1;
+      life[i] = P.lifetime * P.burstLasts * (0.7 + 0.6 * rand());
+    }
+    for (let k = 0; k < Math.round(count * P.burstChunks); k++) {
+      const c = chunks[nextChunk];
+      nextChunk = (nextChunk + 1) % CHUNKS;
+      const a = rand() * Math.PI * 2, out = speed * (0.5 + 0.7 * rand());
+      c.p.set(x, y + 0.2, z);
+      c.v.set(Math.cos(a) * out + vx * 0.3, 1.5 + speed * 0.6 * rand(), Math.sin(a) * out + vz * 0.3);
+      c.q.setFromEuler(e.set(rand() * 6, rand() * 6, rand() * 6));
+      c.size = P.chunkSize * (0.6 + 0.8 * rand());
+      c.left = P.chunkStay * (0.7 + 0.6 * rand());
+    }
   }
 
   /** @param {number} speed */
@@ -130,6 +173,7 @@ export function createPlume(scene, tuning, heightAt) {
   }
 
   return {
+    burst,
     /**
      * @param {THREE.Vector3} skierAt @param {any} s skier state
      * @param {number} frameTime seconds
@@ -148,7 +192,7 @@ export function createPlume(scene, tuning, heightAt) {
       if (dt > 0 && along.lengthSq() > 1e-8) {
         along.normalize();
         side.set(-along.z, 0, along.x).normalize();
-        const amount = sprayAmount(s, P);
+        const amount = P.enabled < 0.5 ? 0 : sprayAmount(s, P);
         owed += amount * P.rate * dt;
         owedChunks += amount * P.chunkRate * dt;
         for (; owed >= 1; owed--) {
@@ -163,9 +207,14 @@ export function createPlume(scene, tuning, heightAt) {
         const age = info.getX(i);
         if (age < 0) continue;
         info.setX(i, age + dt / life[i] >= 1 ? -1 : age + dt / life[i]);
+        if (falls[i]) {
+          const drag = Math.exp(-2.5 * dt);
+          vel[i * 3] *= drag; vel[i * 3 + 2] *= drag;
+          vel[i * 3 + 1] -= tuning.physics.gravity * 0.6 * dt;
+        }
         pos.setXYZ(i, pos.getX(i) + vel[i * 3] * dt, pos.getY(i) + vel[i * 3 + 1] * dt, pos.getZ(i) + vel[i * 3 + 2] * dt);
       }
-      pos.needsUpdate = dir.needsUpdate = info.needsUpdate = true;
+      pos.needsUpdate = dir.needsUpdate = info.needsUpdate = size.needsUpdate = true;
       chunks.forEach((c, i) => {
         c.left = Math.max(0, c.left - dt);
         if (c.left > 0) {

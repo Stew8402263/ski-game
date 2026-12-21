@@ -2,7 +2,8 @@
 // bare near the ground, with tiers of long, flat branch blades that droop
 // away from it. Each blade is folded down its middle and bent at a knee,
 // so its two halves catch the low sun differently (flat shading). The model
-// is 1 m tall; the lab scales each copy to its tree's height.
+// is 1 m tall; each copy is scaled to its tree's height. Two simpler versions
+// (fewer, wider, flat blades) stand in for it further away.
 import * as THREE from 'three';
 
 /**
@@ -68,19 +69,52 @@ function blade(pos, col, b, a, len, droop, tipDroop, width, fold, c) {
 }
 
 /**
+ * How each level of detail simplifies the model: share of the tiers and
+ * blades kept, how much wider the blades get to fill the gaps, triangles per
+ * blade, and sides of the trunk. 0 = full (406 triangles), 1 = a few trees
+ * away (about 76), 2 = far forest (about 30).
+ */
+const DETAIL = [
+  { tiers: 1, blades: 1, wide: 1, tris: 6, sides: 5 },
+  { tiers: 0.64, blades: 0.84, wide: 1.6, tris: 2, sides: 3 },
+  { tiers: 0.45, blades: 0.84, wide: 2.6, tris: 1, sides: 3 },
+];
+
+/**
+ * A simpler blade for trees further away: a flat wedge of one or two triangles.
+ * @param {number[]} pos @param {number[]} col @param {THREE.Vector3} b base on the trunk
+ * @param {number} a direction @param {number} len @param {number} droop radians
+ * @param {number} width @param {number} fold @param {THREE.Color} c @param {number} tris 1 or 2
+ */
+function flatBlade(pos, col, b, a, len, droop, width, fold, c, tris) {
+  const ux = Math.cos(a), uz = Math.sin(a), out = Math.cos(droop) * len, down = Math.sin(droop) * len;
+  const w = width / 2, drop = tris > 1 ? fold * width : 0;
+  const tip = [b.x + ux * out, b.y - down, b.z + uz * out];
+  const l = [b.x + ux * out * 0.9 - uz * w, b.y - down * 0.9 - drop, b.z + uz * out * 0.9 + ux * w];
+  const r = [b.x + ux * out * 0.75 + uz * w, b.y - down * 0.75 - drop, b.z + uz * out * 0.75 - ux * w];
+  const B = [b.x, b.y, b.z];
+  for (const v of tris > 1 ? [B, l, tip, B, tip, r] : [B, l, r]) {
+    pos.push(v[0], v[1], v[2]);
+    col.push(c.r, c.g, c.b);
+  }
+}
+
+/**
  * The pine model, 1 m tall, its trunk's foot at the origin.
  * @param {PineSettings} P
  * @param {number} [seed]
+ * @param {0 | 1 | 2} [detail] 0 = full, 1 and 2 = simpler, for trees further away
  * @returns {THREE.BufferGeometry}
  */
-export function pineGeometry(P, seed = 3) {
+export function pineGeometry(P, seed = 3, detail = 0) {
+  const D = DETAIL[detail];
   const rnd = random(seed);
   /** @type {number[]} */
   const pos = [];
   /** @type {number[]} */
   const col = [];
   const light = new THREE.Color(P.needleLight), dark = new THREE.Color(P.needleDark), c = new THREE.Color();
-  const tiers = Math.max(1, Math.round(P.tiers)), per = Math.max(1, Math.round(P.blades));
+  const tiers = Math.max(1, Math.round(P.tiers * D.tiers)), per = Math.max(1, Math.round(P.blades * D.blades));
   const j = P.jitter;
   const at = new THREE.Vector3();
   const deg = Math.PI / 180;
@@ -94,11 +128,13 @@ export function pineGeometry(P, seed = 3) {
       const l = len * (1 + (rnd() - 0.5) * j);
       const droop = (P.droopDeg + (rnd() - 0.5) * j * 30) * deg;
       c.copy(dark).lerp(light, rnd());
-      blade(pos, col, at.set(0, y + (rnd() - 0.5) * j * 0.04, 0), a, l, droop, P.tipDroopDeg * deg, l * P.bladeWidth, P.fold, c);
+      at.set(0, y + (rnd() - 0.5) * j * 0.04, 0);
+      if (detail === 0) blade(pos, col, at, a, l, droop, P.tipDroopDeg * deg, l * P.bladeWidth, P.fold, c);
+      else flatBlade(pos, col, at, a, l, droop + (P.tipDroopDeg / 2) * deg, l * P.bladeWidth * D.wide, P.fold, c, D.tris);
     }
   }
-  // The trunk: a thin five-sided taper from the snow to the top.
-  const trunk = new THREE.CylinderGeometry(P.trunkWidth * 0.25, P.trunkWidth, 1, 5, 1, true).toNonIndexed();
+  // The trunk: a thin taper from the snow to the top.
+  const trunk = new THREE.CylinderGeometry(P.trunkWidth * 0.25, P.trunkWidth, 1, D.sides, 1, true).toNonIndexed();
   trunk.translate(0, 0.5, 0);
   const tp = trunk.getAttribute('position');
   c.set(P.trunkColor);

@@ -1,6 +1,6 @@
 // Screenshots for the look work, with the preinstalled Chrome (checks only).
 //
-//   node scripts/look/shoot.mjs lab <outdir> [--name=after] [--layouts=all] [--dsf=2] [--tuning=values.json] [--kit=old|new] [--ui] [--fitcam]
+//   node scripts/look/shoot.mjs lab <outdir> [--name=after] [--layouts=all] [--dsf=2] [--tuning=values.json] [--ui] [--fitcam]
 //     The look lab in its reference pose. Default: inner sideways at pixel ratio 2, no lab buttons.
 //     --fitcam places the trees with the tuned camera instead of the default one (for fitting the camera).
 //   node scripts/look/shoot.mjs game <outdir> [--layouts=all]
@@ -47,7 +47,6 @@ async function shootLab(layout, width, height) {
   const dsf = Number(opts.dsf || 2);
   const q = new URLSearchParams({ looklab: '', shot: '', probe: '' });
   if (!opts.ui) q.set('clean', '');
-  if (opts.kit) q.set('kit', opts.kit);
   if (opts.fitcam) q.set('fitcam', '');
   const { page, errors } = await openPage(browser, server.url + 'index.html?' + q.toString().replace(/=(&|$)/g, '$1'), { width, height, dsf, tuning: values });
   await waitFor(page, 'window.__lookLab && window.__lookLab.ready');

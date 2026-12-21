@@ -1,8 +1,8 @@
 // Every feel number lives here. The tuning panel (src/ui/tuning-panel.js)
 // shows each number listed in `ranges` as a slider and edits this object live.
 // Slider ranges and folder names live in tuning-ranges.js and are re-exported here.
-// Effects and sounds are in tuning-fx.js; camera, screen and look in tuning-view.js;
-// the mountain in tuning-mountain.js; the look lab and matched look in tuning-look.js.
+// Effects and sounds are in tuning-fx.js; camera and screen in tuning-view.js;
+// the mountain in tuning-mountain.js; the look and the look lab in tuning-look.js.
 export { ranges, groupLabels } from './tuning-ranges.js';
 import { fxTuning } from './tuning-fx.js';
 import { viewTuning } from './tuning-view.js';

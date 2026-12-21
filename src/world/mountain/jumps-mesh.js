@@ -7,7 +7,7 @@ import { jumpHeight } from './jumps.js';
 /**
  * @param {import('./jumps.js').Jump[]} jumps
  * @param {(x: number, z: number) => number} heightAt ground plus jumps
- * @param {(x: number, z: number, out: THREE.Color) => number} snowAt the ground's colour (and 1 where groomed), which the ramp fades out of
+ * @param {(x: number, z: number, out: THREE.Color) => import('./terrain-mesh.js').Surface} snowAt the ground there, which the ramp fades out of
  * @param {THREE.Color} color of the lip
  * @param {THREE.Material} material the snow's
  */
@@ -28,7 +28,8 @@ export function jumpMesh(jumps, heightAt, snowAt, color, material) {
         const rise = jumpHeight(j, x, z) / k.height;
         // The rim sinks gently under the drawn ground, so no edge shows.
         pos.push(x, heightAt(x, z) - 0.12 + 0.16 * Math.min(1, rise * 12), z);
-        groom.push(snowAt(x, z, c) * (rise > 0 ? 0 : 1));
+        const on = snowAt(x, z, c);
+        groom.push(rise > 0 ? 0 : on.groom, on.dirX, on.dirZ);
         c.lerp(color, Math.min(1, rise * 1.5));
         col.push(c.r, c.g, c.b);
       }
@@ -43,7 +44,7 @@ export function jumpMesh(jumps, heightAt, snowAt, color, material) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setAttribute('groom', new THREE.Float32BufferAttribute(groom, 1));
+  geo.setAttribute('groom', new THREE.Float32BufferAttribute(groom, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, material);

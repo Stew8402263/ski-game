@@ -1,5 +1,5 @@
-// Camera views, framing, screen layouts, performance, the look and the debug
-// overlay. Spread into the main tuning object in tuning.js.
+// Camera views, framing, screen layouts, performance and the debug overlay.
+// Spread into the main tuning object in tuning.js.
 
 export const viewTuning = {
   mountainView: {
@@ -130,46 +130,10 @@ export const viewTuning = {
     /** 1 = when the game is slow, turn off the edge blur before lowering the resolution. 0 = never. */
     dropBlur: 1,
   },
-  look: {
-    /** The low sun: compass direction it shines from (degrees) and height above the horizon (degrees). */
-    sunAzimuthDeg: 235,
-    sunElevationDeg: 27,
-    /** Sunlight and sky-light brightness. */
-    sunIntensity: 3.3,
-    skyIntensity: 1.9,
-    /** Shadows are drawn in a square this many metres either side of the view's centre. */
-    shadowRange: 75,
-    /** Shadow sharpness: texture size in pixels (bigger = crisper but slower). */
-    shadowMapSize: 2048,
-    /** The shadow square sits this many metres ahead of the skier, towards the top of the screen. */
-    shadowAhead: 18,
-    /** Trees within this many metres of the view's centre cast shadows. */
-    treeShadowRadius: 110,
-    /** Snow surface: fine grain, groomed corduroy lines, wind ripples, old ski tracks (0 = off). */
-    grain: 0.06,
-    corduroy: 0.06,
-    corduroySpacing: 0.4,
-    ripples: 0.03,
-    oldTracks: 0.22,
-    /** Falling snow: flakes, their size in points, how fast they fall (m/s). */
-    flakes: 350,
-    flakeSize: 3.5,
-    fallSpeed: 1.2,
-    /** Big soft out-of-focus snowflakes close to the camera. */
-    bokehCount: 18,
-    bokehSize: 70,
-    bokehOpacity: 0.14,
-    /** Tilt-shift: blur at the top and edges of the screen, in points (0 = off), and how much of the middle stays sharp (0 to 1). */
-    tiltShiftBlur: 2.5,
-    tiltShiftClear: 0.55,
-  },
   world: {
-    skyColor: 0x9fd3f5,
     snowColor: 0xf4f8fc,
     bankColor: 0xdfe8f2,
     kickerColor: 0xc9d9f0,
-    fogNear: 60,
-    fogFar: 420,
   },
   debug: {
     /** How many times per second the debug overlay text updates. */

@@ -1,152 +1,119 @@
-// Draws the trees near the camera as one instanced mesh of low-poly pines:
-// a trunk and four tiers of spiky, drooping branches, flat-shaded in dark
-// green with olive tips, each tree a slightly different shade. Only trees
-// within `radius` metres are drawn; farther forest shows as a green tint in
-// the snow colours instead. A second, invisible copy of the nearest trees
-// casts the long blue shadows across the snow.
+// Draws the trees near the camera: the look lab's slender pines
+// (look/pine.js) in full close by, a simpler version a little further off and
+// a very simple one for the far forest, one instanced draw call each. The two
+// nearer kinds also cast the long blue shadows. Beyond `radius` metres forest
+// shows as a green tint in the snow colours instead.
 import * as THREE from 'three';
-import { palette } from '../look/palette.js';
-import { castsShadow, mergeParts, partsMaterial } from '../look/parts.js';
+import { castsShadow } from '../look/parts.js';
+import { PINE_KEYS, pineGeometry, pineMaterial } from '../../look/pine.js';
+import { treeHeight } from './masks.js';
 
 /** @typedef {import('./masks.js').TreeSet} TreeSet */
 
+/** Metres the camera moves before the trees are sorted into near and far again. */
+const REFRESH = 12;
+
 /**
- * One tier of branches: a star-shaped skirt (spikes out and down, notches in
- * and up), so the tree reads as layers of drooping boughs. Open underneath:
- * the camera looks down on it.
- * @param {number} r outer radius @param {number} h tier height @param {number} spikes
- * @param {number} twist rotation so tiers don't line up
+ * Where each tree stands, as one matrix (16 numbers) and one tint (3) per tree.
+ * @param {TreeSet} trees @param {typeof import('../../config/tuning.js').tuning.mountain} T
  */
-function tierGeometry(r, h, spikes, twist) {
-  const pos = [];
-  const ring = [];
-  for (let k = 0; k < spikes * 2; k++) {
-    const a = twist + (k / (spikes * 2)) * Math.PI * 2;
-    const out = k % 2 === 0;
-    const rr = out ? r : r * 0.52;
-    ring.push([Math.cos(a) * rr, out ? -0.12 * h : 0.1 * h, Math.sin(a) * rr]);
+function placeAll(trees, T) {
+  const matrices = new Float32Array(trees.count * 16), tints = new Float32Array(trees.count * 3);
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0), e = new THREE.Euler();
+  for (let t = 0; t < trees.count; t++) {
+    const h = treeHeight(trees.data[t * 4 + 3], T);
+    p.set(trees.data[t * 4], trees.data[t * 4 + 2] - 0.3, trees.data[t * 4 + 1]);
+    // Turned any way, leaning a little, some slimmer and some bushier.
+    const a = (t * 0.618) % 1, b = (t * 0.37) % 1, c = (t * 0.755) % 1;
+    q.setFromAxisAngle(up, (t * 2.399) % (Math.PI * 2));
+    q.premultiply(new THREE.Quaternion().setFromEuler(e.set((a - 0.5) * 0.09, 0, (b - 0.5) * 0.09)));
+    // Small trees are bushy saplings, tall ones slender.
+    const wide = (0.85 + 0.35 * c) * (1 + 0.5 * Math.max(0, 1 - h / 8));
+    s.set(h * wide, h, h * wide);
+    m.compose(p, q, s).toArray(matrices, t * 16);
+    tints.set([0.85 + a * 0.3, 0.9 + b * 0.2, 0.85 + a * 0.15], t * 3);
   }
-  const top = [0, h, 0];
-  for (let k = 0; k < ring.length; k++) {
-    const a = ring[k], b = ring[(k + 1) % ring.length];
-    pos.push(...top, ...b, ...a);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/** A cheap far-away pine: two plain tiers, about a third of the triangles. */
-function farPineGeometry() {
-  return mergeParts([
-    { geo: tierGeometry(1.5, 3.0, 5, 0), at: [0, 0.8, 0], color: palette.pineDark },
-    { geo: tierGeometry(0.9, 2.6, 5, 0.6), at: [0, 2.9, 0], color: palette.pineMid },
-  ]);
-}
-
-/** A pine centred on its base, about 6 m tall at size 1. */
-export function pineGeometry() {
-  const tiers = [
-    { r: 1.6, h: 2.0, y: 0.8, c: palette.pineDark },
-    { r: 1.3, h: 1.9, y: 1.9, c: palette.pineMid },
-    { r: 0.95, h: 1.8, y: 3.0, c: palette.pineDark },
-    { r: 0.6, h: 1.7, y: 4.1, c: palette.pineOlive },
-  ];
-  return mergeParts([
-    { geo: new THREE.CylinderGeometry(0.12, 0.2, 1.4, 5, 1, true), at: [0, 0.7, 0], color: palette.trunk },
-    ...tiers.map((t, i) => ({ geo: tierGeometry(t.r, t.h, 6, i * 0.5), at: /** @type {[number, number, number]} */ ([0, t.y, 0]), color: t.c })),
-  ]);
+  return { matrices, tints };
 }
 
 /**
  * @param {THREE.Group} group
  * @param {TreeSet} trees
- * @param {{ radius: number, detailRadius: number, maxCount: number, refreshDistance: number, shadowRadius: () => number }} o
+ * @param {typeof import('../../config/tuning.js').tuning} tuning
  */
-export function createTreesMesh(group, trees, o) {
-  const geo = pineGeometry();
-  const mat = partsMaterial();
-  // Full-detail trees close by, simpler ones farther away.
-  const mesh = new THREE.InstancedMesh(geo, mat, o.maxCount);
-  const far = new THREE.InstancedMesh(farPineGeometry(), mat, o.maxCount);
-  for (const im of [mesh, far]) {
-    im.count = 0;
-    im.frustumCulled = false; // instances spread far from the mesh's own origin
-    group.add(im);
-  }
-  // Shadow casters: the nearest trees again, drawn only into the sun's shadow.
-  const shadowMax = 1500;
-  const shadows = new THREE.InstancedMesh(geo, mat, shadowMax);
-  shadows.count = 0;
-  shadows.frustumCulled = false;
-  castsShadow(shadows, false);
-  group.add(shadows);
+export function createTreesMesh(group, trees, tuning) {
+  const T = tuning.mountain, P = tuning.lookTrees;
+  const mat = pineMaterial();
+  const { matrices, tints } = placeAll(trees, T);
+  /** Nearest first. */
+  const kinds = [
+    { reach: () => T.treeNearRadius, max: 600 },
+    { reach: () => T.treeDetailRadius, max: 1500 },
+    { reach: () => T.treeDrawRadius, max: T.treeMaxDrawn },
+  ].map((k, detail) => {
+    const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), mat, k.max);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(k.max * 3), 3);
+    mesh.count = 0;
+    mesh.frustumCulled = false; // copies spread far from the mesh's own origin
+    if (detail < 2) castsShadow(mesh);
+    group.add(mesh);
+    return { ...k, mesh, detail: /** @type {0 | 1 | 2} */ (detail) };
+  });
 
-  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-  const yAxis = new THREE.Vector3(0, 1, 0);
-  const tint = new THREE.Color();
+  let key = '';
+  /** (Re)builds the models when a "Trees & rocks" setting has changed. */
+  function buildModels() {
+    const k = PINE_KEYS.map((n) => P[n]).join();
+    if (k === key) return;
+    key = k;
+    for (const kind of kinds) {
+      kind.mesh.geometry.dispose();
+      kind.mesh.geometry = pineGeometry(P, 3, kind.detail);
+    }
+  }
+  buildModels();
+
   /** @type {number[]} */
   const list = [];
-  let lastX = Infinity, lastZ = Infinity, lastSX = Infinity, lastSZ = Infinity;
+  let lastX = Infinity, lastZ = Infinity;
 
-  /** @param {number} t tree index */
-  function place(t) {
-    const size = trees.data[t * 4 + 3];
-    p.set(trees.data[t * 4], trees.data[t * 4 + 2] - 0.3, trees.data[t * 4 + 1]);
-    q.setFromAxisAngle(yAxis, (t * 2.399) % (Math.PI * 2));
-    s.set(size, size * (0.9 + ((t * 7) % 5) * 0.06), size);
-    return m.compose(p, q, s);
-  }
-
-  /**
-   * Fills `target` with the trees within r of (x, z) (and farther than
-   * `inner`); with `outer`, the trees between inner and r go there instead.
-   * @param {THREE.InstancedMesh} target @param {number} x @param {number} z @param {number} r @param {number} max
-   * @param {{ inner: number, outer: THREE.InstancedMesh } | null} split
-   */
-  function fill(target, x, z, r, max, split = null) {
-    trees.near(x, z, r, list);
-    let n = 0, nf = 0;
-    const r2 = r * r, in2 = split ? split.inner * split.inner : Infinity;
+  /** Sorts the trees around (x, z) into the three kinds. @param {number} x @param {number} z */
+  function fill(x, z) {
+    trees.near(x, z, T.treeDrawRadius, list);
+    const r2 = kinds.map((k) => k.reach() ** 2), n = [0, 0, 0];
     for (const t of list) {
-      const tx = trees.data[t * 4], tz = trees.data[t * 4 + 1];
-      const d2 = (tx - x) ** 2 + (tz - z) ** 2;
-      if (d2 > r2) continue;
-      const into = split && d2 > in2 ? split.outer : target;
-      const i = into === target ? n : nf;
-      if (i >= max) continue;
-      into.setMatrixAt(i, place(t));
-      if (split) {
-        // Each tree a touch lighter, darker or more olive than the next.
-        const v = ((t * 0.618) % 1);
-        tint.setRGB(0.85 + v * 0.3, 0.9 + ((t * 0.37) % 1) * 0.2, 0.85 + v * 0.15);
-        into.setColorAt(i, tint);
+      const d2 = (trees.data[t * 4] - x) ** 2 + (trees.data[t * 4 + 1] - z) ** 2;
+      const k = d2 <= r2[0] ? 0 : d2 <= r2[1] ? 1 : d2 <= r2[2] ? 2 : -1;
+      if (k < 0 || n[k] >= kinds[k].max) continue;
+      const { mesh } = kinds[k], i = n[k]++;
+      for (let c = 0; c < 16; c++) mesh.instanceMatrix.array[i * 16 + c] = matrices[t * 16 + c];
+      const colors = /** @type {THREE.InstancedBufferAttribute} */ (mesh.instanceColor);
+      for (let c = 0; c < 3; c++) colors.array[i * 3 + c] = tints[t * 3 + c];
+    }
+    kinds.forEach(({ mesh }, k) => {
+      mesh.count = n[k];
+      for (const a of [mesh.instanceMatrix, /** @type {THREE.InstancedBufferAttribute} */ (mesh.instanceColor)]) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, n[k] * a.itemSize); // only the copies in use
+        a.needsUpdate = true;
       }
-      if (into === target) n++; else nf++;
-    }
-    for (const [im, c] of /** @type {[THREE.InstancedMesh, number][]} */ ([[target, n], ...(split ? [[split.outer, nf]] : [])])) {
-      im.count = c;
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    }
+    });
   }
 
   return {
     /** How many trees are drawn now. */
-    get drawn() { return mesh.count + far.count; },
+    get drawn() { return kinds.reduce((a, k) => a + k.mesh.count, 0); },
+    /** Trees drawn at each level of detail, nearest first (for the performance notes). */
+    get perDetail() { return kinds.map((k) => k.mesh.count); },
     /** @param {number} x @param {number} z the view's centre */
     update(x, z) {
-      if (Math.hypot(x - lastX, z - lastZ) >= o.refreshDistance) {
-        lastX = x; lastZ = z;
-        fill(mesh, x, z, o.radius, o.maxCount, { inner: o.detailRadius, outer: far });
-      }
-      if (Math.hypot(x - lastSX, z - lastSZ) >= 12) {
-        lastSX = x; lastSZ = z;
-        fill(shadows, x, z, o.shadowRadius(), shadowMax);
-      }
+      buildModels();
+      if (Math.hypot(x - lastX, z - lastZ) < REFRESH) return;
+      lastX = x; lastZ = z;
+      fill(x, z);
     },
     /** Forget the last position so the next update redraws. */
-    reset() { lastX = Infinity; lastSX = Infinity; },
+    reset() { lastX = Infinity; },
   };
 }

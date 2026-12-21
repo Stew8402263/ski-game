@@ -1,27 +1,13 @@
-// Draws the props: snow-capped boulders near the camera and the wooden
-// buildings (the lodge, ski school and old cabin), each kind one instanced draw call, all
-// casting shadows. Models are simple coloured boxes and stones made here.
+// Draws the props: the look lab's dark, snow-capped stones and dead twigs
+// (look/rocks.js) near the camera, and the wooden buildings (the lodge, ski
+// school and old cabin), each kind one instanced draw call, all casting shadows.
 import * as THREE from 'three';
 import { palette } from '../look/palette.js';
 import { box, castsShadow, mergeParts, partsMaterial } from '../look/parts.js';
+import { pineMaterial } from '../../look/pine.js';
+import { ROCK_KEYS, rockGeometry, twigGeometry } from '../../look/rocks.js';
 
 /** @typedef {import('./props.js').SpotSet} SpotSet */
-
-/** A lumpy, flat-bottomed boulder with a cap of snow, about 2 m across at size 1. */
-export function rockGeometry() {
-  const stone = new THREE.IcosahedronGeometry(1, 0);
-  const a = stone.getAttribute('position');
-  for (let i = 0; i < a.count; i++) {
-    // Same corner, same push, so the faces stay joined.
-    const k = Math.abs(Math.sin(a.getX(i) * 12.9 + a.getY(i) * 78.2 + a.getZ(i) * 37.7)) * 0.35;
-    a.setXYZ(i, a.getX(i) * (0.85 + k), Math.max(-0.3, a.getY(i)) * (0.75 + k), a.getZ(i) * (0.85 + k));
-  }
-  stone.computeVertexNormals();
-  return mergeParts([
-    { geo: stone, color: palette.rock },
-    { geo: new THREE.IcosahedronGeometry(1, 0), at: [0.05, 0.42, 0], scale: [0.78, 0.32, 0.74], color: palette.roofSnow },
-  ]);
-}
 
 /** A two-storey wooden lodge with a steep snowy roof, front (door) facing +z. */
 function lodgeGeometry() {
@@ -44,30 +30,46 @@ function lodgeGeometry() {
   for (const z of [4.55, -4.55]) {
     for (const x of [-4.2, -1.6, 1.6, 4.2]) {
       if (z > 0 && Math.abs(x) < 1) continue;
-      parts.push({ geo: box(1.3, 1.5, 0.12), at: [x, 3.6, z], color: palette.window });
+      parts.push({ geo: box(1.3, 1.5, 0.12), at: [x, 3.6, z], color: palette.window, glow: 3 });
     }
   }
-  for (const x of [6.05, -6.05]) for (const z of [-2.2, 2.2]) parts.push({ geo: box(0.12, 1.5, 1.3), at: [x, 3.6, z], color: palette.window });
+  for (const x of [6.05, -6.05]) for (const z of [-2.2, 2.2]) parts.push({ geo: box(0.12, 1.5, 1.3), at: [x, 3.6, z], color: palette.window, glow: 3 });
   return mergeParts(parts);
 }
 
 /**
  * @param {THREE.Group} group
- * @param {SpotSet} rocks
- * @param {SpotSet} lodges
- * @param {{ radius: number, maxCount: number }} o
+ * @param {{ rocks: SpotSet, scrub: SpotSet, lodges: SpotSet }} spots
+ * @param {typeof import('../../config/tuning.js').tuning} tuning
  */
-export function createPropsMesh(group, rocks, lodges, o) {
+export function createPropsMesh(group, spots, tuning) {
+  const T = tuning.mountain, R = tuning.lookTrees;
+  const { lodges } = spots;
   const mat = partsMaterial();
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   const yAxis = new THREE.Vector3(0, 1, 0);
 
-  const rockMesh = new THREE.InstancedMesh(rockGeometry(), mat, o.maxCount);
-  rockMesh.count = 0;
-  rockMesh.frustumCulled = false;
-  rockMesh.receiveShadow = true;
-  castsShadow(rockMesh);
-  group.add(rockMesh);
+  /**
+   * One kind of thing shown near the camera.
+   * @param {SpotSet} set @param {THREE.Material} material @param {() => THREE.BufferGeometry} model
+   * @param {() => number} radius metres @param {number} max most copies
+   * @param {[number, number, number]} shape stretch across, up and along
+   * @param {number} sink share of its size pushed into the snow
+   */
+  function scatter(set, material, model, radius, max, shape, sink) {
+    const mesh = new THREE.InstancedMesh(model(), material, max);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    castsShadow(mesh);
+    group.add(mesh);
+    return { set, mesh, model, radius, max, shape, sink };
+  }
+  const near = [
+    scatter(spots.rocks, mat, () => rockGeometry(R), () => T.rockDrawRadius, 1200, [1, 0.8, 1.1], 0.25),
+    scatter(spots.scrub, pineMaterial(), () => twigGeometry(R), () => T.scrubDrawRadius, 400, [1, 1, 1], 0.08),
+  ];
+  const keyOf = () => ROCK_KEYS.map((k) => R[k]).join();
+  let key = keyOf();
 
   const lodgeMesh = new THREE.InstancedMesh(lodgeGeometry(), mat, Math.max(1, lodges.count));
   for (let t = 0; t < lodges.count; t++) {
@@ -78,7 +80,6 @@ export function createPropsMesh(group, rocks, lodges, o) {
     lodgeMesh.setMatrixAt(t, m.compose(p, q, s));
   }
   lodgeMesh.count = lodges.count;
-  lodgeMesh.receiveShadow = true;
   lodgeMesh.computeBoundingSphere();
   castsShadow(lodgeMesh);
   group.add(lodgeMesh);
@@ -87,27 +88,33 @@ export function createPropsMesh(group, rocks, lodges, o) {
   const list = [];
   let lastX = Infinity, lastZ = Infinity;
   return {
-    /** Shows the boulders near (x, z). @param {number} x @param {number} z */
+    /** Shows the stones and twigs near (x, z). @param {number} x @param {number} z */
     update(x, z) {
-      if (Math.hypot(x - lastX, z - lastZ) < 40) return;
-      lastX = x; lastZ = z;
-      rocks.near(x, z, o.radius, list);
-      const d = rocks.data;
-      let n = 0;
-      for (const t of list) {
-        if ((d[t * 5] - x) ** 2 + (d[t * 5 + 1] - z) ** 2 > o.radius * o.radius) continue;
-        const size = d[t * 5 + 3];
-        p.set(d[t * 5], d[t * 5 + 2] - 0.25 * size, d[t * 5 + 1]);
-        q.setFromAxisAngle(yAxis, d[t * 5 + 4]);
-        s.set(size, size * 0.8, size * 1.1);
-        rockMesh.setMatrixAt(n, m.compose(p, q, s));
-        if (++n >= o.maxCount) break;
+      const k = keyOf();
+      if (k !== key) {
+        key = k;
+        for (const n of near) { n.mesh.geometry.dispose(); n.mesh.geometry = n.model(); }
       }
-      rockMesh.count = n;
-      rockMesh.instanceMatrix.needsUpdate = true;
+      if (Math.hypot(x - lastX, z - lastZ) < 25) return;
+      lastX = x; lastZ = z;
+      for (const { set, mesh, radius, max, shape, sink } of near) {
+        const r = radius(), d = set.data;
+        set.near(x, z, r, list);
+        let n = 0;
+        for (const t of list) {
+          if ((d[t * 5] - x) ** 2 + (d[t * 5 + 1] - z) ** 2 > r * r) continue;
+          const size = d[t * 5 + 3];
+          p.set(d[t * 5], d[t * 5 + 2] - sink * size, d[t * 5 + 1]);
+          q.setFromAxisAngle(yAxis, d[t * 5 + 4]);
+          s.set(size * shape[0], size * shape[1], size * shape[2]);
+          mesh.setMatrixAt(n, m.compose(p, q, s));
+          if (++n >= max) break;
+        }
+        mesh.count = n;
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
     reset() { lastX = Infinity; },
-    get rockCount() { return rockMesh.count; },
-    get lodgeCount() { return lodges.count; },
+    get rockCount() { return near[0].mesh.count; },
   };
 }

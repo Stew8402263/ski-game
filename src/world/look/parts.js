@@ -10,6 +10,7 @@ import * as THREE from 'three';
  * @property {[number, number, number]} [at] position
  * @property {[number, number, number]} [rot] rotation in radians (x, y, z)
  * @property {[number, number, number]} [scale]
+ * @property {number} [glow] times brighter than its colour (lit windows, which must show in the shade)
  */
 
 const m = new THREE.Matrix4();
@@ -34,7 +35,7 @@ export function mergeParts(parts) {
     s.set(...(part.scale || [1, 1, 1]));
     g.applyMatrix4(m.compose(p, q, s));
     if (!g.getAttribute('normal')) g.computeVertexNormals();
-    c.set(part.color);
+    c.set(part.color).multiplyScalar(part.glow || 1);
     const a = g.getAttribute('position'), n = g.getAttribute('normal');
     for (let i = 0; i < a.count; i++) {
       pos.push(a.getX(i), a.getY(i), a.getZ(i));

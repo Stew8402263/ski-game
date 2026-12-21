@@ -1,5 +1,5 @@
 // Cleaning up after the look lab: frees everything its scene used on the
-// graphics chip, and puts back any renderer and page settings it changed,
+// graphics chip, and puts back any renderer settings it changed,
 // so the game looks exactly as before once the lab closes.
 import * as THREE from 'three';
 
@@ -25,24 +25,16 @@ export function disposeScene(scene) {
 }
 
 /**
- * Remembers the renderer settings and the CSS edge blur the lab may change,
- * and shows shader errors in the red error box while the lab is open.
+ * Remembers the renderer settings the lab may change.
  * @param {THREE.WebGLRenderer} renderer
- * @param {(err: unknown, where: string) => void} showError
  * @returns {() => void} puts everything back
  */
-export function keepRendererState(renderer, showError) {
-  const tilt = /** @type {HTMLElement} */ (document.getElementById('tilt-shift'));
+export function keepRendererState(renderer) {
   const saved = {
     shadowType: renderer.shadowMap.type, shadows: renderer.shadowMap.enabled,
     toneMapping: renderer.toneMapping, exposure: renderer.toneMappingExposure,
     colorSpace: renderer.outputColorSpace, autoClear: renderer.autoClear, autoReset: renderer.info.autoReset,
-    onShaderError: renderer.debug.onShaderError, tiltCss: tilt.style.cssText,
     clearColor: renderer.getClearColor(new THREE.Color()), clearAlpha: renderer.getClearAlpha(),
-  };
-  renderer.debug.onShaderError = (gl, program, vs, fs) => {
-    const log = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].filter(Boolean).join('\n');
-    showError(new Error(`Shader error: ${log.slice(0, 600)}`), 'look lab');
   };
   return () => {
     renderer.shadowMap.type = saved.shadowType;
@@ -52,9 +44,7 @@ export function keepRendererState(renderer, showError) {
     renderer.outputColorSpace = saved.colorSpace;
     renderer.autoClear = saved.autoClear;
     renderer.info.autoReset = saved.autoReset;
-    renderer.debug.onShaderError = saved.onShaderError;
     renderer.setClearColor(saved.clearColor, saved.clearAlpha);
     renderer.setRenderTarget(null);
-    tilt.style.cssText = saved.tiltCss;
   };
 }

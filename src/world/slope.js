@@ -1,15 +1,15 @@
 // The test slope: one long run with gentle, medium and steep sections, a flat
 // area, rollers and a mogul field, with banks at the edges, marker poles and
-// cone "trees", three kickers (small, medium, large) with orange poles
+// pines, three kickers (small, medium, large) with orange poles
 // at each lip, and the park line of rails and boxes. Rebuilds itself when the slope numbers change in the panel.
 import * as THREE from 'three';
 import { createTerrainShape } from './terrain-shape.js';
 import { kickerHeight } from './kickers.js';
 import { parkFeatures } from './park.js';
 import { buildParkMeshes } from './park-mesh.js';
-import { createSnowMaterial } from './look/snow-material.js';
-import { pineGeometry } from './mountain/trees-mesh.js';
-import { castsShadow, partsMaterial } from './look/parts.js';
+import { asTint } from './look/palette.js';
+import { castsShadow } from './look/parts.js';
+import { pineGeometry, pineMaterial } from '../look/pine.js';
 
 /**
  * What the skier and cameras need from any world (the test slope or the mountain).
@@ -73,20 +73,19 @@ function columnPositions(shape) {
 /**
  * @param {THREE.Scene} scene
  * @param {typeof import('../config/tuning.js').tuning} tuning
+ * @param {THREE.Material} snowMat the matched look's terrain snow (look/snow.js)
  * @returns {Slope}
  */
-export function createSlope(scene, tuning) {
+export function createSlope(scene, tuning, snowMat) {
   const w = tuning.world;
-  // (Sky, haze and the sun come from world/look/lighting.js.)
+  // (Sky, haze and the sun come from look/world-look.js.)
 
   const group = new THREE.Group();
   scene.add(group);
-  const snow = createSnowMaterial(tuning);
-  const snowMat = snow.material;
   const poleMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const treeMat = partsMaterial();
+  const treeMat = pineMaterial();
   const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6);
-  const treeGeo = pineGeometry();
+  const treeGeo = pineGeometry(tuning.lookTrees, 3, 1); // the simpler pine: these are always all drawn
 
   /** @type {Slope} */
   const slope = {
@@ -105,7 +104,7 @@ export function createSlope(scene, tuning) {
       }
       return false;
     },
-    update() { snow.update(); },
+    update() {},
     prepare() {},
   };
 
@@ -119,9 +118,9 @@ export function createSlope(scene, tuning) {
     const nr = rows.length, nc = cols.length;
     const pos = new Float32Array(nr * nc * 3);
     const col = new Float32Array(nr * nc * 3);
-    const run = new THREE.Color(w.snowColor);
-    const bank = new THREE.Color(w.bankColor);
-    const kick = new THREE.Color(w.kickerColor);
+    const run = asTint(new THREE.Color(w.snowColor));
+    const bank = asTint(new THREE.Color(w.bankColor));
+    const kick = asTint(new THREE.Color(w.kickerColor));
     const c = new THREE.Color();
     for (let i = 0; i < nr; i++) {
       for (let j = 0; j < nc; j++) {
@@ -186,7 +185,7 @@ export function createSlope(scene, tuning) {
     });
     group.add(poles);
 
-    // Cone "trees" on the banks (one draw call).
+    // Pines on the banks (one draw call).
     const treeCount = 260;
     // Two small trees beside the large kicker's landing, for spin taps.
     const tapTrees = shape.kickers.filter((k) => k.name === 'large').flatMap((k) => [-1, 1].map((side) => ({
@@ -200,7 +199,7 @@ export function createSlope(scene, tuning) {
       const ground = shape.heightAt(x, z);
       list.push({ x, z, top: ground + 6 * size - 0.3, height: 6 * size, radius: 0.5 * size });
       p.set(x, ground - 0.3, z);
-      scale.set(size, size, size);
+      scale.setScalar(size * 6); // the model is 1 m tall
       m.compose(p, q, scale);
     };
     let seed = 7;

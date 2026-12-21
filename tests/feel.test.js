@@ -85,7 +85,7 @@ describe('trick popups', () => {
 
 describe('effect switches', () => {
   it('every effect has an on/off switch in the panel, on by default', () => {
-    for (const path of ['spray.enabled', 'tracks.enabled', 'puffs.enabled', 'shake.enabled', 'sound.enabled', 'popups.animate']) {
+    for (const path of ['lookSpray.enabled', 'tracks.enabled', 'puffs.enabled', 'shake.enabled', 'sound.enabled', 'popups.animate']) {
       expect(ranges[path], path).toEqual([0, 1, 1, expect.any(String)]);
       const [g, k] = path.split('.');
       expect(/** @type {any} */ (tuningDefaults)[g][k]).toBe(1);

@@ -3,6 +3,8 @@
 // lights one side of every ripple and leaves the other dark, strongly in
 // sunlight and faintly in shade, as in GMA. Ski grooves are drawn with the
 // same light: a bright wall facing the sun and a dark one facing away.
+// The mountain's version (`terrain`) adds corduroy lines on groomed runs and
+// dark, mottled rock with snow caught in it where the ground is steep.
 import * as THREE from 'three';
 import { reliefHeights, packSlopes, grooveNormals } from './snow-maps.js';
 
@@ -16,8 +18,35 @@ const GROOVE = 64;
 /** @type {ReturnType<typeof packSlopes> | null} */
 let relief = null;
 
+// The mountain only: how rocky this spot is, and the rock's colour. The edge
+// between snow and rock is broken up by the relief texture, so it's ragged.
+const rockGlsl = /* glsl */ `
+  {
+    vec2 rp = vSnowPos.xz / uTile;
+    float big = texture2D(uRelief, rp * 0.21 + vec2(0.31, 0.17)).r + texture2D(uRelief, rp.yx * 0.33).g - 1.0;
+    float small = texture2D(uRelief, rp * 0.9).b + texture2D(uRelief, rp.yx * 1.3).a - 1.0;
+    float rocky = min(clamp(-vGroom.x, 0.0, 1.0), 1.0 - uRockSnow);
+    snowRock = smoothstep(0.42, 0.58, rocky + (big + small * 0.6) * 0.75 * smoothstep(0.0, 0.25, rocky));
+    diffuseColor.rgb = mix(diffuseColor.rgb, uRock * (1.0 + big * 0.8 + small * 0.8), snowRock);
+  }`;
+
+// The mountain only: corduroy along the run. Its direction snaps to sixteenths
+// of a turn, so a bend is made of patches of straight lines with a seam between
+// them, like a groomer's passes. It fades out where the lines would be too fine to draw.
+const cordGlsl = /* glsl */ `
+    float groomed = clamp(vGroom.x, 0.0, 1.0);
+    float a0 = floor(atan(vGroom.z, vGroom.y) / 0.3927 + 0.5) * 0.3927;
+    vec2 over = vec2(-sin(a0), cos(a0)); // across the lines
+    float fine = max(length(dFdx(wp)), length(dFdy(wp))) / uCordSpacing;
+    float cord = uCord * groomed * clamp(1.6 - fine * 3.0, 0.0, 1.0);
+    slope = slope * (1.0 - 0.7 * groomed) + bump * uBumps * 0.7 * groomed
+      + cord * over * sin(dot(wp, over) / uCordSpacing * 6.2832);
+    // Rock has the streaks' rough grain, not the wind's ripples.
+    slope = mix(slope, str * uStreaks * uRockRough, snowRock);`;
+
 // Added to the snow's fragment shader just after three.js sets up the normal.
-const reliefGlsl = /* glsl */ `
+/** @param {boolean} terrain the mountain's version */
+const reliefGlsl = (terrain) => /* glsl */ `
   {
     vec2 wp = vSnowPos.xz;
     vec4 a = texture2D(uRelief, wp / uTile);
@@ -32,6 +61,7 @@ const reliefGlsl = /* glsl */ `
     const vec2 k1 = vec2(0.61, 0.37), k2 = vec2(-0.29, 0.53), k3 = vec2(0.17, -0.71);
     vec2 bump = k1 * cos(dot(wp, k1)) + k2 * cos(dot(wp, k2) + 1.3) + k3 * cos(dot(wp, k3) + 2.1);
     vec2 slope = rip * uRipple + str * uStreaks + bump * uBumps;
+    ${terrain ? cordGlsl : ''}
     vec3 n = normalize(vSnowN / max(vSnowN.y, 0.2) - vec3(slope.x, 0.0, slope.y));
     normal = normalize((viewMatrix * vec4(n, 0.0)).xyz);
   }`;
@@ -54,22 +84,41 @@ export function createSnowSurface(tuning) {
 
   const uniforms = {
     uRelief: { value: tex }, uTile: { value: 6 }, uRipple: { value: 0 }, uStreaks: { value: 0 }, uBumps: { value: 0 },
+    uCord: { value: 0 }, uCordSpacing: { value: 1 },
+    uRock: { value: new THREE.Color() }, uRockSnow: { value: 0 }, uRockRough: { value: 0 },
   };
-  const ground = new THREE.MeshLambertMaterial();
-  ground.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSnowPos; varying vec3 vSnowN;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vSnowPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vSnowN = normalize(mat3(modelMatrix) * objectNormal);`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform sampler2D uRelief; uniform float uTile, uRipple, uStreaks, uBumps;
-        varying vec3 vSnowPos; varying vec3 vSnowN;`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl}`);
-  };
-  ground.customProgramCacheKey = () => 'look-snow';
+  /**
+   * A snow material with relief. The mountain's one also takes a colour per
+   * vertex (a tint of the snow's colour) and a `groom` attribute: how groomed
+   * or rocky, and the run's direction (terrain-mesh.js, Surface).
+   * @param {boolean} terrain
+   */
+  function snowMaterial(terrain) {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: terrain });
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vSnowPos; varying vec3 vSnowN;
+          ${terrain ? 'attribute vec3 groom; varying vec3 vGroom;' : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vSnowPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vSnowN = normalize(mat3(modelMatrix) * objectNormal);
+          ${terrain ? 'vGroom = groom;' : ''}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform sampler2D uRelief; uniform float uTile, uRipple, uStreaks, uBumps;
+          varying vec3 vSnowPos; varying vec3 vSnowN;
+          ${terrain ? `uniform float uCord, uCordSpacing, uRockSnow, uRockRough; uniform vec3 uRock;
+          varying vec3 vGroom; float snowRock = 0.0;` : ''}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${terrain ? rockGlsl : ''}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl(terrain)}`);
+    };
+    mat.customProgramCacheKey = () => (terrain ? 'look-snow-terrain' : 'look-snow');
+    return mat;
+  }
+  const ground = snowMaterial(false);
+  const terrain = snowMaterial(true);
 
   const grooveTex = new THREE.DataTexture(grooveNormals(GROOVE), GROOVE, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   grooveTex.magFilter = THREE.LinearFilter;
@@ -77,7 +126,7 @@ export function createSnowSurface(tuning) {
   grooveTex.generateMipmaps = true;
   grooveTex.colorSpace = THREE.NoColorSpace;
   grooveTex.needsUpdate = true;
-  /** @type {{ material: THREE.MeshLambertMaterial, uniforms: { uTime: { value: number }, uFade: { value: number }, uFull: { value: number } }, settings: Tuning['tracks'] }[]} */
+  /** @type {{ material: THREE.MeshLambertMaterial, uniforms: { uTime: { value: number }, uFade: { value: number }, uFull: { value: number } }, settings: Tuning['tracks'] & { width: number, gap: number } }[]} */
   const grooveSets = [];
 
   /**
@@ -113,7 +162,8 @@ export function createSnowSurface(tuning) {
     return set;
   }
 
-  /** Today's track settings, with the matched look's groove size. */
+  /** The ski tracks' settings, with the groove size from Look › Snow & tracks. */
+  /** @type {Tuning['tracks'] & { width: number, gap: number }} */
   const settings = Object.create(tuning.tracks, {
     width: { get: () => S.grooveWidth },
     gap: { get: () => S.grooveGap },
@@ -126,7 +176,13 @@ export function createSnowSurface(tuning) {
     uniforms.uRipple.value = (r.rippleMax * S.rippleHeight) / 100 / tile;
     uniforms.uStreaks.value = (r.streakMax * S.streaks) / 100 / tile;
     uniforms.uBumps.value = S.bumps / 100;
+    uniforms.uCordSpacing.value = Math.max(0.05, S.corduroySpacing);
+    uniforms.uCord.value = (Math.PI * S.corduroy) / 100 / uniforms.uCordSpacing.value;
+    uniforms.uRock.value.setHex(S.cliffColor);
+    uniforms.uRockSnow.value = S.rockSnow;
+    uniforms.uRockRough.value = S.rockRough;
     ground.color.setHex(S.color);
+    terrain.color.setHex(S.color);
     // Normal scale = real steepness: depth per half-width of the groove.
     const steep = (S.grooveDepth / 100) / Math.max(0.02, S.grooveWidth / 2);
     for (const g of grooveSets) {
@@ -138,13 +194,17 @@ export function createSnowSurface(tuning) {
   update();
 
   return {
+    /** The lab's plain snow. */
     ground,
+    /** The mountain's: tints, corduroy and rock. */
+    terrain,
     grooves,
     update,
     dispose() {
       tex.dispose();
       grooveTex.dispose();
       ground.dispose();
+      terrain.dispose();
       for (const g of grooveSets) g.material.dispose();
     },
   };

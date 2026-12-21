@@ -4,6 +4,7 @@
 // head, skis) like today's skier, so createSkier() can animate it.
 import * as THREE from 'three';
 import { cyl, box, mergeParts } from '../world/look/parts.js';
+import { createSkier } from '../skier/skier.js';
 
 /**
  * @typedef {object} FigureSettings
@@ -105,7 +106,8 @@ export function figureGeometry(F) {
  * @param {FigureSettings} F
  */
 export function createFigure(F) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // "Transparent" only so it's drawn after the ski tracks: skis cover their own grooves.
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
   let g = figureGeometry(F);
   const body = new THREE.Mesh(g.body, mat), head = new THREE.Mesh(g.head, mat), skis = new THREE.Mesh(g.skis, mat);
   const keyOf = () => FIGURE_KEYS.map((k) => F[k]).join();
@@ -125,5 +127,26 @@ export function createFigure(F) {
       head.parent?.position.copy(g.headAt);
       skierMesh.scale.setScalar(F.size);
     },
+  };
+}
+
+/**
+ * A skier with this figure, leaning into turns by the matched look's numbers.
+ * @param {THREE.Scene} scene
+ * @param {Parameters<typeof createSkier>[1]} world
+ * @param {typeof import('../config/tuning.js').tuning} tuning
+ */
+export function createLookSkier(scene, world, tuning) {
+  const F = tuning.lookSkier;
+  const figure = createFigure(F);
+  // The other skier settings are still read live from tuning.skier.
+  const skierTuning = { ...tuning, skier: Object.create(tuning.skier, {
+    maxLeanDeg: { get: () => F.maxLeanDeg }, leanFactor: { get: () => F.leanFactor },
+  }) };
+  const skier = createSkier(scene, world, skierTuning, figure.model);
+  return {
+    skier,
+    /** Each frame: rebuilds the figure if a slider moved. */
+    updateFigure() { figure.update(skier.mesh); },
   };
 }

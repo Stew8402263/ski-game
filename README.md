@@ -8,7 +8,7 @@ Play: https://stew8402263.github.io/ski-game/
 - Rules for Claude Code: [CLAUDE.md](CLAUDE.md)
 - Three-finger tap shows the debug overlay (D key on a computer).
 - The sliders button in the top-right corner opens the tuning panel. Changes save on the phone; "Copy values" copies the changed numbers to paste to Claude.
-- Pause → **Look lab** opens a small test scene that copies one GMA screenshot, for matching the art style layer by layer (see [LOOK.md](LOOK.md)). Its settings are in the tuning panel's **Look** folder. `node scripts/look/shoot.mjs` takes the comparison screenshots with the preinstalled Chrome.
+- Pause → **Look lab** opens a small test scene that copies one GMA screenshot, for tuning the art style the whole game uses (see [LOOK.md](LOOK.md)). Its settings are in the tuning panel's **Look** folder. `node scripts/look/shoot.mjs` takes the comparison screenshots with the preinstalled Chrome.
 - The skiing feel defaults were matched to a GMA recording: see [reference/gma/video/measurements.md](reference/gma/video/measurements.md). Adding `?probe` to the address lets test scripts read the skier's state.
 
 ## Controls (from GMA's help screens, in `reference/gma/`)

@@ -9,7 +9,7 @@ import { carveAt, loopTime, groundHeight, groundNormal } from './lab-world.js';
 import { aimLabCamera } from './lab-camera.js';
 import { buildLayout } from './lab-layout.js';
 import { createLabUi } from './lab-ui.js';
-import { createKit, KIT_NAMES } from './lab-kits.js';
+import { createKit } from './lab-kit.js';
 import { labShape } from './lab-ground.js';
 import { createSkierState } from '../skier/physics.js';
 import { disposeScene, keepRendererState } from './lab-dispose.js';
@@ -28,9 +28,7 @@ export function createLookLab(o) {
   const L = o.tuning.lookLab;
   const params = new URLSearchParams(location.search);
   const clean = params.has('clean');
-  /** @type {'old' | 'new'} */
-  let kitName = params.get('kit') === 'old' || !KIT_NAMES.includes('new') ? 'old' : 'new';
-  /** @type {{ scene: THREE.Scene, camera: THREE.PerspectiveCamera, kit: import('./lab-kits.js').Kit, restore: () => void } | null} */
+  /** @type {{ scene: THREE.Scene, camera: THREE.PerspectiveCamera, kit: import('./lab-kit.js').Kit, restore: () => void } | null} */
   let lab = null;
   /** @type {ReturnType<typeof createLabUi> | null} */
   let ui = null;
@@ -74,8 +72,8 @@ export function createLookLab(o) {
     // Placed with the default camera, so moving the camera sliders doesn't move the trees (?fitcam: the live one).
     const layout = buildLayout(params.has('fitcam') ? L : o.defaults.lookLab, (z) => carveAt(-z / Math.max(1, L.speed), L, carve).x,
       { zMin: -L.after * L.speed - 120, zMax: L.before * L.speed + 60 });
-    const restore = keepRendererState(o.renderer, o.showError);
-    const kit = createKit(kitName, { scene, renderer: o.renderer, tuning: o.tuning, layout, camera });
+    const restore = keepRendererState(o.renderer);
+    const kit = createKit({ scene, renderer: o.renderer, tuning: o.tuning, layout, camera });
     lab = { scene, camera, kit, restore };
     resize({ width, height, pixelRatio: ratio });
   }
@@ -99,10 +97,10 @@ export function createLookLab(o) {
     clock = L.before;
     lastT = 0;
     playing = false;
-    ui?.refresh(playing, kitName);
+    ui?.refresh(playing);
   }
 
-  function refreshUi() { ui?.refresh(playing, kitName); }
+  function refreshUi() { ui?.refresh(playing); }
 
   /** @param {{ width: number, height: number, pixelRatio: number }} info */
   function resize(info) {
@@ -125,15 +123,6 @@ export function createLookLab(o) {
       onClose: close,
       onPlay() { playing = !playing; refreshUi(); },
       onPose: settle,
-      onKit: KIT_NAMES.length > 1 ? () => {
-        kitName = KIT_NAMES[(KIT_NAMES.indexOf(kitName) + 1) % KIT_NAMES.length];
-        const t = clock, wasPlaying = playing;
-        teardown();
-        build();
-        settle();
-        if (wasPlaying) { playing = true; clock = t; }
-        refreshUi();
-      } : null,
     });
     ui.show(true, clean);
     refreshUi();
@@ -178,7 +167,7 @@ export function createLookLab(o) {
     const info = o.renderer.info.render;
     return {
       calls: info.calls, tris: info.triangles, size: `${Math.round(width * ratio)}×${Math.round(height * ratio)} px`,
-      kit: kitName, fps: Math.round(fps),
+      fps: Math.round(fps),
     };
   }
 
