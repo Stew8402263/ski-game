@@ -1,12 +1,12 @@
 # Phone test checklist
 
-A full check of the game on the iPhone Duo, updated for the new mountain (version 0.15.0).
+A full check of the game on the iPhone Duo, updated for the new look (version 0.16.0).
 Open the game from its **Home Screen icon** for every test unless a step says otherwise.
 Three fingers tapped at once show or hide the debug overlay, which lists the version, screen, layout, frame rate and more.
 
 ## Before you start
 
-- [ ] The debug overlay (three-finger tap) shows **version 0.15.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
+- [ ] The debug overlay (three-finger tap) shows **version 0.16.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
 - [ ] The overlay says **app Home Screen** (not "Safari tab").
 
 ## Opening and updating
@@ -86,6 +86,17 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 - [ ] The skier never gets stuck turning after a fold
 - [ ] Frame rate is steady on the inner screen
 - [ ] The game opens in airplane mode after it has loaded once
+
+## The new look
+
+- [ ] Snow is lavender in the sun and blue in the shade, with long, crisp tree shadows across the runs.
+- [ ] Homeward and Cat Track have fine corduroy lines; everywhere else has wind ripples.
+- [ ] Cliffs are dark, streaky rock with ragged edges and snow caught in them.
+- [ ] Turning hard throws a white streak with a soft puff behind it. Landings and crashes throw a puff of snow.
+- [ ] Ski tracks stay behind you as two grooves, and the skis always show on top of them.
+- [ ] Both cameras look right: Mountain (looking down) and Chase (sky, haze and far slopes).
+- [ ] Trees don't pop or flicker as you ski towards them.
+- [ ] Lodge windows glow, and riding the gondola you see your cabin's roof with a green rim.
 
 ## Juniper Peak (the mountain)
 

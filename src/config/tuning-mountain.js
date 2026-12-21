@@ -31,14 +31,17 @@ export const mountainTuning = {
     forestDensity: 0.75,
     /** No trees on slopes steeper than this, degrees. */
     treeSlopeDeg: 46,
-    /** Tree sizes (1 ≈ 6 m tall). */
+    /** Tree sizes, the height of a size 1 tree (m), and how much taller big ones grow (1 = in step with size). */
     treeMinSize: 0.8,
     treeMaxSize: 1.6,
+    treeHeight: 6.5,
+    treeHeightCurve: 1.7,
     /** Trees keep this many metres clear of the gondola line. */
     liftClear: 9,
     /** Trees are drawn within this many metres of the camera. */
     treeDrawRadius: 320,
-    /** Trees within this many metres get full detail; farther ones are simpler. */
+    /** Trees within the first distance get full detail and within the second medium (both cast shadows); farther ones are very simple. */
+    treeNearRadius: 45,
     treeDetailRadius: 110,
     /** Most trees drawn at once. */
     treeMaxDrawn: 4000,
@@ -48,9 +51,6 @@ export const mountainTuning = {
     lod1: 180,
     lod2: 450,
     lod3: 1200,
-    /** Haze: starts and is complete at these distances, metres. */
-    fogNear: 500,
-    fogFar: 5000,
     /** Riding the gondola: metres per second (fast, so rides stay short). */
     rideSpeed: 35,
     /** The other cabins move at this speed, metres per second. */
@@ -70,6 +70,10 @@ export const mountainTuning = {
     cliffRocks: 0.35,
     openRocks: 0.03,
     /** Boulders are drawn within this many metres of the camera. */
-    rockDrawRadius: 320,
+    rockDrawRadius: 200,
+    /** Dead twigs: metres between possible spots beside the runs, the chance of a clump, and how far off they're drawn. */
+    scrubSpacing: 9,
+    scrubChance: 0.14,
+    scrubDrawRadius: 110,
   },
 };

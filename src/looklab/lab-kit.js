@@ -1,4 +1,5 @@
-// The matched GMA look in the lab, built up one layer at a time:
+// Fills the lab scene with the game's look, which was matched here one layer
+// at a time before it went onto the mountain:
 // colour and light, shadows, the snow's relief and ski grooves, and
 // haze and tilt-shift blur, pines, rocks and scrub, and the skier, spray and
 // falling snow (src/look/: light.js, shadow-fit.js, post.js, snow.js, blur.js,
@@ -7,20 +8,40 @@ import * as THREE from 'three';
 import { createLookLight } from '../look/light.js';
 import { createPost } from '../look/post.js';
 import { createSnowSurface } from '../look/snow.js';
-import { createFigure } from '../look/skier-figure.js';
+import { createLookSkier } from '../look/skier-figure.js';
 import { createPlume } from '../look/plume.js';
 import { createFlakes } from '../look/flakes.js';
 import { palette } from '../world/look/palette.js';
-import { createSkier } from '../skier/skier.js';
 import { createTracks } from '../fx/tracks.js';
 import { groundGeometry, labShape } from './lab-ground.js';
 import { feedTrack } from './lab-props.js';
 import { createLookProps } from './props-new.js';
 
-/** @typedef {import('./lab-kits.js').KitInput} KitInput */
+/**
+ * @typedef {object} KitInput
+ * @property {import('three').Scene} scene
+ * @property {import('three').WebGLRenderer} renderer
+ * @property {typeof import('../config/tuning.js').tuning} tuning
+ * @property {ReturnType<typeof import('./lab-layout.js').buildLayout>} layout
+ * @property {import('three').PerspectiveCamera} camera
+ */
 
-/** @param {KitInput} o @returns {import('./lab-kits.js').Kit} */
-export function createNewKit(o) {
+/**
+ * @typedef {object} Kit
+ * @property {{ mesh: import('three').Object3D, restore: (s: import('../skier/physics.js').SkierState) => void, render: (alpha: number, frameTime: number) => void }} skier
+ * @property {(s: import('../skier/physics.js').SkierState, frameTime: number, pixelRatio: number, heightPx: number) => void} update
+ *   after the skier is posed and the camera aimed: spray, tracks, light, snowfall
+ * @property {() => void} render draws the frame
+ * @property {(width: number, height: number, pixelRatio: number) => void} resize
+ * @property {() => void} clearTracks
+ * @property {() => void} afterSettle after many updates without drawing
+ * @property {boolean} blurOn
+ * @property {(v: boolean) => void} setBlurAllowed
+ * @property {() => void} dispose anything the scene doesn't hold
+ */
+
+/** @param {KitInput} o @returns {Kit} */
+export function createKit(o) {
   const { scene, tuning, layout, renderer } = o;
   const light = createLookLight(scene, renderer, tuning, labShape.heightAt);
   const post = createPost(renderer, tuning);
@@ -30,35 +51,25 @@ export function createNewKit(o) {
   const ground = new THREE.Mesh(groundGeometry(palette.offPiste), snow.ground);
   scene.add(ground);
   const props = createLookProps(scene, tuning, layout);
-  const oldTrack = createTracks(scene, tuning, labShape.heightAt, snow.grooves());
+  const oldTrack = createTracks(scene, labShape.heightAt, snow.grooves());
   feedTrack(oldTrack, layout.track);
 
   // The rounded skier, leaning harder into turns; the comet-tail spray; soft falling snow.
-  const F = tuning.lookSkier;
-  const figure = createFigure(F);
-  const skierTuning = { ...tuning, skier: Object.create(tuning.skier, {
-    maxLeanDeg: { get: () => F.maxLeanDeg }, leanFactor: { get: () => F.leanFactor },
-  }) };
-  const skier = createSkier(scene, { shape: labShape, start: { x: 0, z: 0, heading: 0 }, keepInside: () => false }, skierTuning, figure.model);
+  const { skier, updateFigure } = createLookSkier(scene, { shape: labShape, start: { x: 0, z: 0, heading: 0 }, keepInside: () => false }, tuning);
   const spray = createPlume(scene, tuning, labShape.heightAt);
-  const tracks = createTracks(scene, tuning, labShape.heightAt, snow.grooves());
+  const tracks = createTracks(scene, labShape.heightAt, snow.grooves());
   const snowfall = createFlakes(scene, tuning);
-  // Everything lit catches the sun's shadows (as in today's look).
+  // Everything lit catches the sun's shadows.
   scene.traverse((obj) => {
     if (obj instanceof THREE.Mesh && !(obj.material instanceof THREE.ShaderMaterial)) obj.receiveShadow = true;
   });
 
-  // The picture blurs itself (post.js), so today's CSS edge blur is hidden
-  // (the lab puts it back when it closes).
-  /** @type {HTMLElement} */ (document.getElementById('tilt-shift')).style.display = 'none';
-
   return {
-    name: 'new',
     skier,
     update(s, frameTime, pixelRatio) {
       snow.update();
       props.update();
-      figure.update(skier.mesh);
+      updateFigure();
       spray.update(skier.mesh.position, s, frameTime);
       tracks.update(skier.mesh.position, s, frameTime, true);
       light.update(o.camera, skier.mesh.position);

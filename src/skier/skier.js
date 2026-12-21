@@ -1,10 +1,9 @@
-// The skier: physics state plus the low-poly model (skier-model.js)
+// The skier: physics state plus the figure (look/skier-figure.js)
 // that leans into turns, twists the skis when braking, flies off jumps,
 // wobbles after a Sketchy landing, tumbles in a crash and tips over after an
 // edge catch. Drawing blends between the last two physics steps.
 import * as THREE from 'three';
 import { createSkierState, stepSkier, noInput } from './physics.js';
-import { buildSkierModel, HEAD_HEIGHT } from './skier-model.js';
 import { castsShadow } from '../world/look/parts.js';
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
@@ -18,9 +17,9 @@ const smoothstep = (v) => v * v * (3 - 2 * v);
  * @param {{ shape: import('../world/slope.js').WorldShape, start: { x: number, z: number, heading: number }, keepInside: (s: import('./physics.js').SkierState) => boolean }} slope
  *   the world (test slope or the mountain)
  * @param {Tuning} tuning
- * @param {{ body: THREE.Mesh, head: THREE.Mesh, skis: THREE.Mesh, headAt?: THREE.Vector3 }} [model] another figure (the look lab's)
+ * @param {{ body: THREE.Mesh, head: THREE.Mesh, skis: THREE.Mesh, headAt: THREE.Vector3 }} model the figure; `headAt` is where the head turns
  */
-export function createSkier(scene, slope, tuning, model = buildSkierModel()) {
+export function createSkier(scene, slope, tuning, model) {
   const t = tuning.skier;
   const mesh = new THREE.Group();
   const turn = new THREE.Group(); // swings round when switching back to forwards
@@ -33,8 +32,7 @@ export function createSkier(scene, slope, tuning, model = buildSkierModel()) {
   // (twist for shifties and braking).
   lean.add(model.body);
   const head = new THREE.Group();
-  if (model.headAt) head.position.copy(model.headAt);
-  else head.position.set(0, HEAD_HEIGHT, -0.12);
+  head.position.copy(model.headAt);
   head.add(model.head);
   lean.add(head);
   const skis = new THREE.Group();

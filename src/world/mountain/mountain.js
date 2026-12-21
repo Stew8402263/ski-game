@@ -7,65 +7,88 @@ import { buildMountain } from './mountain-build.js';
 import { createTerrainMesh } from './terrain-mesh.js';
 import { createTreesMesh } from './trees-mesh.js';
 import { createLiftsMesh } from './lifts-mesh.js';
-import { placeRocks, spotSet } from './props.js';
+import { placeRocks, placeScrub, spotSet } from './props.js';
 import { createPropsMesh } from './props-mesh.js';
 import { buildingSpot } from './jumps.js';
 import { jumpMesh } from './jumps-mesh.js';
-import { createSnowMaterial } from '../look/snow-material.js';
-import { palette } from '../look/palette.js';
+import { asTint, palette } from '../look/palette.js';
 import { buildParkMeshes } from '../park-mesh.js';
 
 /** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
+/** @typedef {import('./terrain-mesh.js').Surface} Surface */
 
 /**
  * @param {THREE.Scene} scene
  * @param {Tuning} tuning
+ * @param {THREE.Material} snowMaterial the matched look's terrain snow (look/snow.js)
  */
-export function createMountain(scene, tuning) {
+export function createMountain(scene, tuning, snowMaterial) {
   const T = tuning.mountain;
   const M = buildMountain(tuning);
   const { hf, lift, trees, shape } = M;
-  const { runMask, groomMask, forestMask } = M.ground;
+  const { runMask, groomMask, runDir, forestMask } = M.ground;
 
-  // Snow colours: groomed runs bright, wild snow a touch lavender, rock on
-  // cliffs, a green tint where forest stands (seen from far away). (Sky,
-  // haze and the sun are set up by world/look/lighting.js.)
   const snow = new THREE.Color(palette.groomed);
   const offPiste = new THREE.Color(palette.offPiste);
   const rock = new THREE.Color(palette.rock);
   const forestCol = new THREE.Color(palette.forestFar);
-  const kickCol = new THREE.Color(palette.kicker);
   const cosRock = Math.cos((T.rockDeg * Math.PI) / 180);
   const cosRock2 = Math.cos(((T.rockDeg + 10) * Math.PI) / 180);
-  /** @param {number} i @param {number} j @param {THREE.Color} out @returns {number} 1 on groomed runs */
-  function colorAt(i, j, out) {
+  /** How rocky a grid point is, 0 (snow) to 1 (cliff), from its steepness. @param {number} i @param {number} j */
+  function rockAt(i, j) {
+    const dx = (hf.sample(i + 1, j) - hf.sample(i - 1, j)) / (2 * hf.cell);
+    const dz = (hf.sample(i, j + 1) - hf.sample(i, j - 1)) / (2 * hf.cell);
+    return Math.min(1, Math.max(0, (cosRock - 1 / Math.hypot(dx, 1, dz)) / Math.max(1e-3, cosRock - cosRock2)));
+  }
+  /**
+   * Snow colours before rock: groomed runs bright, wild snow a touch
+   * lavender, a green tint where forest stands (seen from far away).
+   * @param {number} i @param {number} j @param {THREE.Color} out @returns {number} the grid point's index
+   */
+  function snowAt(i, j, out) {
     const k = Math.max(0, Math.min(hf.nz - 1, j)) * hf.nx + Math.max(0, Math.min(hf.nx - 1, i));
     out.copy(runMask[k] ? snow : offPiste);
     if (forestMask[k]) out.lerp(forestCol, T.forestTint);
-    const dx = (hf.sample(i + 1, j) - hf.sample(i - 1, j)) / (2 * hf.cell);
-    const dz = (hf.sample(i, j + 1) - hf.sample(i, j - 1)) / (2 * hf.cell);
-    const ny = 1 / Math.hypot(dx, 1, dz);
-    if (ny < cosRock) out.lerp(rock, Math.min(1, (cosRock - ny) / Math.max(1e-3, cosRock - cosRock2)));
-    return groomMask[k] && ny >= cosRock ? 1 : 0;
+    return k;
+  }
+  /** The piste map's colour at a grid point. @param {number} i @param {number} j @param {THREE.Color} out */
+  function colorAt(i, j, out) {
+    snowAt(i, j, out);
+    out.lerp(rock, rockAt(i, j));
+  }
+  /** @type {Surface} */
+  const surface = { groom: 0, dirX: 0, dirZ: -1 };
+  /**
+   * The drawn ground at a grid point: `out` tints the snow, and the snow
+   * material paints the rock itself (so its edges are ragged, not in steps).
+   * @param {number} i @param {number} j @param {THREE.Color} out
+   * @returns {Surface} the same object each time
+   */
+  function surfaceAt(i, j, out) {
+    const k = snowAt(i, j, out);
+    surface.dirX = Math.cos(runDir[k]);
+    surface.dirZ = Math.sin(runDir[k]);
+    asTint(out);
+    const rocky = rockAt(i, j);
+    surface.groom = rocky > 0 ? -rocky : groomMask[k];
+    return surface;
   }
 
   const group = new THREE.Group();
   scene.add(group);
-  const snowMat = createSnowMaterial(tuning);
-  const terrain = createTerrainMesh(group, hf, colorAt, { chunkCells: 48, lodDistances: [T.lod1, T.lod2, T.lod3], skirt: 20 }, snowMat.material);
-  const treesMesh = createTreesMesh(group, trees, {
-    radius: T.treeDrawRadius, detailRadius: T.treeDetailRadius, maxCount: T.treeMaxDrawn, refreshDistance: 40, shadowRadius: () => tuning.look.treeShadowRadius,
-  });
+  const terrain = createTerrainMesh(group, hf, surfaceAt, { chunkCells: 48, lodDistances: [T.lod1, T.lod2, T.lod3], skirt: 20 }, snowMaterial);
+  const treesMesh = createTreesMesh(group, trees, tuning);
   const rocks = placeRocks(hf, runMask, { spacing: T.rockSpacing, rockDeg: T.rockDeg, cliffChance: T.cliffRocks, openChance: T.openRocks });
-  const buildings = spotSet(M.layout.buildings.flatMap((b) => {
+  const scrub = placeScrub(hf, runMask, M.ground.edge, { spacing: T.scrubSpacing, chance: T.scrubChance, rockDeg: T.rockDeg });
+  const lodges = spotSet(M.layout.buildings.flatMap((b) => {
     const at = buildingSpot(b);
     return [at.x, at.z, hf.heightAt(at.x, at.z), b.size, at.yaw];
   }));
-  const propsMesh = createPropsMesh(group, rocks, buildings, { radius: T.rockDrawRadius, maxCount: 3000 });
+  const propsMesh = createPropsMesh(group, { rocks, scrub, lodges }, tuning);
   const liftsMesh = createLiftsMesh(group, [lift], { cabinSpacing: T.cabinSpacing, cabinSpeed: T.cabinSpeed });
   buildParkMeshes(group, M.rails, shape.heightAt);
   group.add(jumpMesh(M.jumps, shape.heightAt,
-    (x, z, out) => colorAt(Math.round((x - hf.xMin) / hf.cell), Math.round((z - hf.zMin) / hf.cell), out), kickCol, snowMat.material));
+    (x, z, out) => surfaceAt(Math.round((x - hf.xMin) / hf.cell), Math.round((z - hf.zMin) / hf.cell), out), asTint(new THREE.Color(palette.kicker)), snowMaterial));
 
   return {
     kind: 'mountain',
@@ -94,7 +117,6 @@ export function createMountain(scene, tuning) {
       treesMesh.update(x, z);
       propsMesh.update(x, z);
       liftsMesh.update(dt);
-      snowMat.update();
     },
     /** Builds every chunk around (x, z) at once (start-up, teleports). @param {number} x @param {number} z */
     prepare(x, z) {

@@ -1,7 +1,6 @@
-// The look lab and the matched GMA look: every number and colour shown in
-// the tuning panel's "Look" section. Spread into the main tuning object in
+// The game's look (matched to GMA in the look lab) and the lab itself: every
+// number and colour shown in the tuning panel's "Look" section. Spread into the main tuning object in
 // tuning.js. Colours are numbers like 0xffd2a1 (a colour picker in the panel).
-// Today's look on the mountain still uses the `look` group in tuning-view.js.
 
 export const lookTuning = {
   lookLight: {
@@ -44,6 +43,13 @@ export const lookTuning = {
     streaks: 0.5,
     /** Broad, gentle bumps several metres across, height in cm. */
     bumps: 5,
+    /** Corduroy on groomed runs: height of the ridges (cm) and metres between them. */
+    corduroy: 1.2,
+    corduroySpacing: 0.25,
+    /** Cliffs: the rock's colour, how much snow is caught in it (0 = none), and how rough the rock's surface is (× the snow's). */
+    cliffColor: 0x786a70,
+    rockSnow: 0.3,
+    rockRough: 5,
     /** Ski grooves: how deep (cm), how wide each one is, and how far apart the two are (m, centre to centre). */
     grooveDepth: 10,
     grooveWidth: 0.4,
@@ -54,6 +60,17 @@ export const lookTuning = {
     color: 0xa3a6c4,
     near: 30,
     far: 220,
+  },
+  lookSky: {
+    /** The sky where it meets the mountains (also the far haze's colour) and overhead. */
+    horizon: 0x96a4ab,
+    top: 0x8499a6,
+    /** Haze when the camera looks out across the mountain (Chase view, the gondola): where it starts and is solid (m). */
+    near: 40,
+    far: 1100,
+    /** The camera counts as looking down (the haze above) past this many degrees, and as looking out below this many. */
+    downDeg: 48,
+    outDeg: 26,
   },
   lookBlur: {
     /** Tilt-shift blur: how strong (0 = off) and how big, in screen points. */
@@ -119,6 +136,8 @@ export const lookTuning = {
     leanFactor: 0.06,
   },
   lookSpray: {
+    /** Snow spray on (1) or off (0). */
+    enabled: 1,
     /** Pieces per second at full spray, and seconds each one lasts. */
     rate: 170,
     lifetime: 0.5,
@@ -138,6 +157,9 @@ export const lookTuning = {
     chunkRate: 9,
     chunkSize: 0.3,
     chunkStay: 1.2,
+    /** Landing and crash puffs (how many: Landing puffs): how much longer they last than the tail, and chunks per puff. */
+    burstLasts: 2.2,
+    burstChunks: 0.2,
   },
   lookFlakes: {
     /** How many flakes, the smallest and biggest soft disc (screen points), and the share that are small and sharp. */
@@ -224,12 +246,23 @@ export const lookRanges = {
   'lookSnow.rippleHeight': [0, 5, 0.05, 'Wind ripple height (cm)'],
   'lookSnow.streaks': [0, 2, 0.01, 'Fine wind streaks height (cm)'],
   'lookSnow.bumps': [0, 30, 0.5, 'Broad bumps height (cm)'],
+  'lookSnow.corduroy': [0, 8, 0.1, 'Corduroy height (cm)'],
+  'lookSnow.corduroySpacing': [0.2, 2, 0.05, 'Corduroy spacing (m)'],
+  'lookSnow.cliffColor': [0, 0xffffff, 0, 'Cliff rock colour'],
+  'lookSnow.rockSnow': [0, 0.6, 0.01, 'Snow caught on cliffs'],
+  'lookSnow.rockRough': [0, 12, 0.5, 'Cliff roughness'],
   'lookSnow.grooveDepth': [0, 20, 0.5, 'Ski groove depth (cm)'],
   'lookSnow.grooveWidth': [0.05, 0.6, 0.01, 'Ski groove width (m)'],
   'lookSnow.grooveGap': [0.1, 0.8, 0.01, 'Gap between the two grooves (m)'],
   'lookHaze.color': [0, 0xffffff, 0, 'Haze colour'],
   'lookHaze.near': [0, 200, 1, 'Haze starts (m)'],
   'lookHaze.far': [20, 2000, 10, 'Haze is solid at (m)'],
+  'lookSky.horizon': [0, 0xffffff, 0, 'Sky at the horizon, and far haze'],
+  'lookSky.top': [0, 0xffffff, 0, 'Sky overhead'],
+  'lookSky.near': [0, 500, 5, 'Looking out: haze starts (m)'],
+  'lookSky.far': [100, 5000, 50, 'Looking out: haze is solid at (m)'],
+  'lookSky.downDeg': [20, 90, 1, 'Counts as looking down past (°)'],
+  'lookSky.outDeg': [0, 60, 1, 'Counts as looking out below (°)'],
   'lookBlur.amount': [0, 1, 0.01, 'Tilt-shift blur (0 = off)'],
   'lookBlur.size': [0.5, 12, 0.1, 'Blur size (points)'],
   'lookBlur.focusY': [0, 1, 0.01, 'Sharp band position (0 = top)'],
@@ -269,6 +302,7 @@ export const lookRanges = {
   'lookSkier.size': [0.5, 2, 0.01, 'Skier: size'],
   'lookSkier.maxLeanDeg': [0, 80, 1, 'Skier: most lean in a turn (°)'],
   'lookSkier.leanFactor': [0, 0.2, 0.005, 'Skier: lean per speed and turn'],
+  'lookSpray.enabled': [0, 1, 1, 'Spray on (1) / off (0)'],
   'lookSpray.rate': [0, 400, 5, 'Spray: pieces per second'],
   'lookSpray.lifetime': [0.1, 2, 0.05, 'Spray: lasts (s)'],
   'lookSpray.width': [0, 3, 0.05, 'Spray: tail width (m)'],
@@ -283,6 +317,8 @@ export const lookRanges = {
   'lookSpray.chunkRate': [0, 30, 0.5, 'Snow chunks per second'],
   'lookSpray.chunkSize': [0.02, 1, 0.01, 'Snow chunk size (m)'],
   'lookSpray.chunkStay': [0.2, 10, 0.1, 'Snow chunks stay (s)'],
+  'lookSpray.burstLasts': [0.5, 6, 0.1, 'Landing puffs last (× the tail)'],
+  'lookSpray.burstChunks': [0, 1, 0.05, 'Snow chunks per landing puff'],
   'lookFlakes.count': [0, 600, 10, 'Falling snow: flakes'],
   'lookFlakes.smallest': [1, 20, 0.5, 'Falling snow: smallest disc (points)'],
   'lookFlakes.biggest': [2, 60, 1, 'Falling snow: biggest disc (points)'],
@@ -326,6 +362,7 @@ export const lookLabels = {
   lookShadow: 'Look › Shadows',
   lookSnow: 'Look › Snow & tracks',
   lookHaze: 'Look › Haze & blur',
+  lookSky: 'Look › Haze & blur',
   lookBlur: 'Look › Haze & blur',
   lookTrees: 'Look › Trees & rocks',
   lookSkier: 'Look › Skier, spray & snowfall',

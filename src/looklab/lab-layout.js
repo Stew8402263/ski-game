@@ -42,16 +42,8 @@ const SHADE_COLUMNS = /** @type {[number, number, number, number, number, number
   [1.58, 0.98, 1.5, 0.05, 19, 22],
 ]);
 
-/** Rocks and dark scrub: on screen [x, y] and size in metres. */
-const REF_ROCKS = /** @type {[number, number, number][]} */ ([
-  [0.93, 0.03, 1.4], [0.965, 0.05, 1.0], [0.9, 0.01, 0.8], // the dark patch top right
-  [0.04, 0.30, 0.5], [0.07, 0.31, 0.4], // scrub at the left
-  [0.39, 0.012, 0.5],
-]);
-
 /**
- * The matched look's rocks and dead scrub (today's look keeps REF_ROCKS):
- * single spots [x, y, size], and the dark band of rocks and twigs in the top
+ * Rocks and dead scrub: single spots [x, y, size], and the dark band of rocks and twigs in the top
  * right, scattered along a line from one point to another.
  */
 const REF_STONES = /** @type {[number, number, number][]} */ ([[0.075, 0.295, 1]]);
@@ -129,8 +121,8 @@ export function buildLayout(c, pathX, span) {
       trees.push({ ...at, height: h0 + rndShade() * (h1 - h0), turn: rndShade() * Math.PI * 2, shade: true });
     }
   }
-  /** @type {RockSpot[]} */
-  const rocks = REF_ROCKS.map(([sx, sy, size]) => ({ ...onGround(camera, sx, sy), size, turn: rnd() * Math.PI * 2 }));
+  // Skipped numbers, so the trees further along stay where they were when the look was matched.
+  for (let i = 0; i < 6; i++) rnd();
   const track = REF_TRACK.map(([sx, sy]) => onGround(camera, sx, sy));
   const rndBand = random(11);
   /** @type {RockSpot[]} */
@@ -163,5 +155,5 @@ export function buildLayout(c, pathX, span) {
       trees.push({ x, y, z: zz, height, turn: rnd() * Math.PI * 2 });
     }
   }
-  return { trees, rocks, track, stones, twigs };
+  return { trees, track, stones, twigs };
 }

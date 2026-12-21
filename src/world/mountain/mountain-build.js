@@ -4,7 +4,7 @@
 import { layout, toWorld } from './layout.js';
 import { buildGround } from './terrain-build.js';
 import { createHeightfield } from './heightfield.js';
-import { maskAt, placeTrees } from './masks.js';
+import { maskAt, placeTrees, treeHeight } from './masks.js';
 import { buildLiftLine } from './lift-line.js';
 import { buildJumps, buildObstacles, jumpHeight } from './jumps.js';
 import { parkFeatures } from '../park.js';
@@ -68,8 +68,8 @@ export function buildMountain(tuning, L = layout) {
       for (const t of near) {
         const tx = trees.data[t * 4], tz = trees.data[t * 4 + 1];
         if (Math.hypot(tx - x, tz - z) > r) continue;
-        const size = trees.data[t * 4 + 3], g = trees.data[t * 4 + 2];
-        out.push({ x: tx, z: tz, top: g + 5.8 * size, height: 5.8 * size, radius: 0.6 * size, trunk: T.treeHitRadius * size });
+        const size = trees.data[t * 4 + 3], g = trees.data[t * 4 + 2], h = treeHeight(size, T) - 0.3; // drawn sunk 0.3 m
+        out.push({ x: tx, z: tz, top: g + h, height: h, radius: 0.6 * size, trunk: T.treeHitRadius * size });
       }
       for (const o of obstacles) if (Math.hypot(o.x - x, o.z - z) < r + o.radius) out.push(o);
       return out;

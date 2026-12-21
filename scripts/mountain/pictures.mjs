@@ -1,7 +1,7 @@
 // Pictures of the mountain in Chrome, in all three iPhone Duo layouts
 // (checks only): named places, the piste map before and after exploring, and
 // a view of the whole mountain.
-//   node scripts/mountain/pictures.mjs <outdir> [--layouts=outer-upright] [--only=map,places] [--dsf=1]
+//   node scripts/mountain/pictures.mjs <outdir> [--layouts=outer-upright] [--only=map,places] [--places=cliff,lodge] [--dsf=1]
 import fs from 'node:fs';
 import path from 'node:path';
 import { LAYOUTS, serveRepo, launch, openPage, waitFor, advance, flags } from '../look/browser.mjs';
@@ -12,6 +12,7 @@ const outDir = rest[0] || 'out';
 fs.mkdirSync(outDir, { recursive: true });
 const layouts = /** @type {(keyof typeof LAYOUTS)[]} */ (opts.layouts ? opts.layouts.split(',') : Object.keys(LAYOUTS));
 const kinds = (opts.only || 'map,places').split(',');
+const wanted = opts.places ? opts.places.split(',') : null;
 
 /** Where to stand: [across, down], then which camera. @type {[string, number[], 'mountain' | 'chase'][]} */
 const PLACES = [
@@ -59,7 +60,7 @@ async function shoot(name) {
     await map('map-skied');
   }
   if (kinds.includes('places')) {
-    for (const [what, at, view] of PLACES) {
+    for (const [what, at, view] of PLACES.filter((p) => !wanted || wanted.includes(p[0]))) {
       await page.evaluate((x, z, v) => {
         const w = /** @type {any} */ (window);
         const cam = /** @type {HTMLElement} */ (document.getElementById('cam-btn'));

@@ -2,7 +2,7 @@
 // (Juniper Peak, or the test slope with ?testslope), gondola and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
 // landing popup, game feel extras (tracks, puffs, shake, sounds; fx/feel.js),
 // tuning panel, menus and saving (start screen, pause menu, HUD, bests; game/menus.js),
-// screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/;
+// screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snow, trees, falling snow, blur) is in look/;
 // the look lab (pause menu → Look lab, or ?looklab) is in looklab/.
 import * as THREE from 'three';
 import { tuning, tuningDefaults, ranges, groupLabels } from './config/tuning.js';
@@ -18,8 +18,9 @@ import { createRotatePause } from './ui/rotate-pause.js';
 import { createSlope } from './world/slope.js';
 import { createMountain } from './world/mountain/mountain.js';
 import { setupMountainPlay } from './game/mountain-play.js';
-import { createSkier } from './skier/skier.js';
-import { createSpray } from './skier/spray.js';
+import { createLookSkier } from './look/skier-figure.js';
+import { createPlume } from './look/plume.js';
+import { createSnowSurface } from './look/snow.js';
 import { createFeel } from './fx/feel.js';
 import { createSounds } from './audio/sounds.js';
 import { noInput } from './skier/physics.js';
@@ -34,7 +35,7 @@ import { createTrickTracker } from './tricks/tracker.js';
 import { createTuningPanel } from './ui/tuning-panel.js';
 import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
-import { createLook } from './world/look/look.js';
+import { createWorldLook } from './look/world-look.js';
 import { createQualityGovernor } from './core/quality.js';
 import { setupMenus } from './game/menus.js';
 import { createLookLab } from './looklab/look-lab.js';
@@ -42,15 +43,16 @@ import { createLookLab } from './looklab/look-lab.js';
 /**
  * The mountain, unless the address has ?testslope or building it fails.
  * @param {THREE.Scene} scene
+ * @param {THREE.Material} snow the ground's material
  */
-function createWorld(scene) {
-  if (new URLSearchParams(location.search).has('testslope')) return { slope: createSlope(scene, tuning), mountain: null };
+function createWorld(scene, snow) {
+  if (new URLSearchParams(location.search).has('testslope')) return { slope: createSlope(scene, tuning, snow), mountain: null };
   try {
-    const mountain = createMountain(scene, tuning);
+    const mountain = createMountain(scene, tuning, snow);
     return { slope: mountain, mountain };
   } catch (err) {
     showError(err, 'the mountain (using the test slope instead)');
-    return { slope: createSlope(scene, tuning), mountain: null };
+    return { slope: createSlope(scene, tuning, snow), mountain: null };
   }
 }
 
@@ -63,14 +65,22 @@ function start() {
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 
+  // A broken shader would otherwise just draw nothing: show it in the red box.
+  renderer.debug.onShaderError = (gl, program, vs, fs) => {
+    const log = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].filter(Boolean).join('\n');
+    showError(new Error(`Shader error: ${log.slice(0, 600)}`), 'graphics');
+  };
+
   const scene = new THREE.Scene();
-  const { slope, mountain } = createWorld(scene);
+  const snow = createSnowSurface(tuning);
+  const { slope, mountain } = createWorld(scene, snow.terrain);
+  const groundAt = (/** @type {number} */ x, /** @type {number} */ z) => slope.shape.heightAt(x, z);
   slope.prepare(slope.start.x, slope.start.z);
-  const skier = createSkier(scene, slope, tuning);
+  const { skier, updateFigure } = createLookSkier(scene, slope, tuning);
   // Opt-in measuring hook (add ?probe to the address): lets test scripts read the skier's state.
   if (new URLSearchParams(location.search).has('probe')) {
     /** @type {any} */ (window).__probe = () => skier.state;
-    /** @type {any} */ (window).__probeGround = (/** @type {number} */ x, /** @type {number} */ z) => slope.shape.heightAt(x, z);
+    /** @type {any} */ (window).__probeGround = groundAt;
     /** @type {any} */ (window).__probeCam = () => cam.camera;
     /** @type {any} */ (window).__probeDraws = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
     /** @type {any} */ (window).__probePoles = () => ({ ...poles.status, held: poles.held });
@@ -78,26 +88,23 @@ function start() {
     /** @type {any} */ (window).__lifts = mountain?.lifts;
     /** @type {any} */ (window).__probeQuality = () => ({ fpsCap: quality.fpsCap, cap: quality.cap, blur: look.blurOn, ratio: renderer.getPixelRatio() });
   }
-  const spray = createSpray(scene, tuning);
+  const spray = createPlume(scene, tuning, groundAt);
   const poles = createPoles(canvas, tuning);
   const cam = createCameraRig(slope, tuning, loadCameraPrefs());
   if (mountain) {
     cam.camera.far = tuning.mountain.viewDistance;
     cam.camera.updateProjectionMatrix();
   }
-  // Light, sky, shadows, falling snow and the edge blur.
-  const look = createLook({
-    scene, renderer, tuning, far: cam.camera.far,
-    fogNear: mountain ? tuning.mountain.fogNear : tuning.world.fogNear,
-    fogFar: mountain ? tuning.mountain.fogFar : tuning.world.fogFar,
-  });
+  // Light, sky, shadows, haze, falling snow, the edge blur and the colour grade.
+  const look = createWorldLook({ scene, renderer, tuning, heightAt: groundAt, far: cam.camera.far });
+  look.receiveShadows();
   const quality = createQualityGovernor(tuning.render);
   // The look lab: its own little scene for matching GMA's art style.
   const lab = createLookLab({ renderer, tuning, defaults: tuningDefaults, showError });
   // Ski tracks, landing puffs, camera shake and sounds.
   const feel = createFeel({
     scene, tuning, spray, camera: cam, sounds: createSounds(tuning),
-    groundAt: (x, z) => slope.shape.heightAt(x, z),
+    groundAt, grooves: snow.grooves(),
   });
   if (new URLSearchParams(location.search).has('probe')) /** @type {any} */ (window).__probeFeel = feel;
   const controls = noInput();
@@ -184,6 +191,7 @@ function start() {
     tracker.cancel();
     feel.reset();
     feel.clearTracks();
+    spray.clear();
     menus.keeper.resetRun();
     cam.snap();
   }
@@ -327,6 +335,7 @@ function start() {
           return;
         }
         if (play && mapOpen) {
+          renderer.info.reset(); // the look counts its passes by hand
           play.map.render(renderer, screen.info.width, screen.info.height);
           overlay.update(frameTime, screen.info);
           return;
@@ -334,14 +343,16 @@ function start() {
         if (playback.length) stepPlayback(frameTime);
         skier.render(alpha, frameTime);
         play?.render();
-        spray.update(skier.mesh.position, skier.state, frameTime, screen.info.height * screen.info.pixelRatio);
+        updateFigure();
+        snow.update();
+        spray.update(skier.mesh.position, skier.state, frameTime);
         // In a cabin the camera looks up at it from below, like GMA's gondola rides.
         const camState = play?.inCabin ? Object.assign(rideView, skier.state, { heading: skier.state.heading + Math.PI }) : skier.state;
         cam.update(skier.mesh.position, camState, frameTime);
         feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift, playback: playback.length > 0 });
         slope.update(cam.camera.position.x, cam.camera.position.z, frameTime);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
-        renderer.render(scene, cam.camera);
+        look.render(cam.camera);
         const change = quality.sample(frameTime, screen.info.pixelRatio, look.blurOn);
         if (change === 'ratio') screen.setPixelCap(quality.cap);
         if (change === 'blur') look.setBlurAllowed(false);

@@ -25,6 +25,16 @@ export function hash2(a, b, seed = 0) {
 }
 
 /**
+ * A tree's height in metres from its size: small ones stay saplings and big
+ * ones grow tall. Drawing, crashing and tree-top taps all use this.
+ * @param {number} size
+ * @param {{ treeHeight: number, treeHeightCurve: number }} T
+ */
+export function treeHeight(size, T) {
+  return T.treeHeight * size ** T.treeHeightCurve;
+}
+
+/**
  * @typedef {object} TreeOptions
  * @property {number} spacing metres between candidate spots
  * @property {number} forestDensity chance of a tree in a forest area (0 to 1)
