@@ -34,6 +34,10 @@ function start() {
   const scene = new THREE.Scene();
   const slope = createSlope(scene, tuning);
   const skier = createSkier(scene, slope, tuning);
+  // Opt-in measuring hook (add ?probe to the address): lets test scripts read the skier's state.
+  if (new URLSearchParams(location.search).has('probe')) {
+    /** @type {any} */ (window).__probe = () => skier.state;
+  }
   const spray = createSpray(scene, tuning);
   const poles = createPoles(canvas, tuning);
   const follow = createFollowCamera(slope, tuning);

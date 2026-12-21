@@ -78,6 +78,17 @@ describe('carving and skidding', () => {
     const terrain = planeTerrain(0);
     const s = run(createSkierState(terrain, 0, 0, 15), { steer: 1 }, 1, terrain, t);
     expect(Math.abs(s.heading)).toBeGreaterThan(0.5); // actually turned
+    // Like GMA, a hard held turn may skid a little at its peak (that throws spray),
+    // but it keeps nearly all its speed.
+    expect(s.speed).toBeGreaterThan(15 * 0.95);
+  });
+
+  it('a gentle turn is a pure carve', () => {
+    const t = tun();
+    t.speed.friction = 0;
+    t.speed.drag = 0;
+    const terrain = planeTerrain(0);
+    const s = run(createSkierState(terrain, 0, 0, 15), { steer: 0.4 }, 1, terrain, t);
     expect(s.skid).toBe(0);
     expect(s.speed).toBeGreaterThan(14.9);
   });
@@ -94,7 +105,8 @@ describe('carving and skidding', () => {
       maxSkid = Math.max(maxSkid, s.skid);
     }
     expect(maxSkid).toBeGreaterThan(0.5);
-    expect(s.speed).toBeLessThan(13);
+    const held = run(createSkierState(terrain, 0, 0, 15), { steer: 1 }, 1, terrain, t);
+    expect(s.speed).toBeLessThan(held.speed - 0.5);
   });
 
   it('turning is slower at high speed', () => {
@@ -173,6 +185,21 @@ describe('edge catches', () => {
     for (let i = 0; i < 240; i++) {
       stepSkier(s, { ...noInput(), steer: 0.3 }, terrain, t, DT);
       expect(s.edgeCaught).toBe(false);
+    }
+  });
+
+  it('linked full-strength turns on a steep slope never catch an edge', () => {
+    const t = tun();
+    for (const deg of [22, 30, 38]) {
+      const terrain = planeTerrain(deg);
+      const s = createSkierState(terrain, 0, 0, 16);
+      // GMA-style rhythm: hold one side about a second, then the other.
+      for (let i = 0; i < 120 * 10; i++) {
+        const side = Math.floor(i / 132) % 2 ? 1 : -1;
+        const held = (i % 132) / 120;
+        stepSkier(s, { ...noInput(), steer: side * Math.min(1, held / t.controls.turnRampTime) }, terrain, t, DT);
+        expect(s.edgeCaught).toBe(false);
+      }
     }
   });
 
