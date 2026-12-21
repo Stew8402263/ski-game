@@ -16,7 +16,7 @@ const smoothstep = (v) => v * v * (3 - 2 * v);
 /**
  * @param {THREE.Scene} scene
  * @param {{ shape: import('../world/slope.js').WorldShape, start: { x: number, z: number, heading: number }, keepInside: (s: import('./physics.js').SkierState) => boolean }} slope
- *   the world (test slope or Snowbird)
+ *   the world (test slope or the mountain)
  * @param {Tuning} tuning
  * @param {{ body: THREE.Mesh, head: THREE.Mesh, skis: THREE.Mesh, headAt?: THREE.Vector3 }} [model] another figure (the look lab's)
  */

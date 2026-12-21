@@ -4,7 +4,7 @@
 //     The look lab in its reference pose. Default: inner sideways at pixel ratio 2, no lab buttons.
 //     --fitcam places the trees with the tuned camera instead of the default one (for fitting the camera).
 //   node scripts/look/shoot.mjs game <outdir> [--layouts=all]
-//     Snowbird and the test slope after a few seconds of skiing on a fixed clock,
+//     the mountain and the test slope after a few seconds of skiing on a fixed clock,
 //     version numbers hidden: run before and after a change to prove they didn't change.
 //   node scripts/look/shoot.mjs pause <outdir>
 //     The pause menu (with the Look lab button) in all three layouts.
@@ -64,7 +64,7 @@ async function shootLab(layout, width, height) {
 
 /** @param {string} layout @param {number} width @param {number} height */
 async function shootGame(layout, width, height) {
-  for (const [name, query] of [['snowbird', '?probe'], ['testslope', '?probe&testslope']]) {
+  for (const [name, query] of [['mountain', '?probe'], ['testslope', '?probe&testslope']]) {
     const { page, errors } = await openPage(browser, server.url + 'index.html' + query, { width, height, dsf: 1, hideVersion: true });
     await waitFor(page, 'window.__probe');
     await advance(page, 1500, 1000 / 30);

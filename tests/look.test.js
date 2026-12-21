@@ -1,20 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { createHeightfield } from '../src/world/snowbird/heightfield.js';
-import { placeRocks, placeLodges, spotSet } from '../src/world/snowbird/props.js';
+import { createHeightfield } from '../src/world/mountain/heightfield.js';
+import { placeRocks, spotSet } from '../src/world/mountain/props.js';
 
 /** A test heightfield: flat for x < 0, a 50° cliff for x >= 0. */
 function field() {
   const nx = 41, nz = 41, cell = 8;
-  const meta = { cell, nx, nz, xMin: -160, zMin: -160, base: 2000, scale: 0.1, origin: { lat: 0, lon: 0 }, metresPerDegree: { lat: 1, lon: 1 } };
-  const data = new Uint16Array(nx * nz);
+  const data = new Float32Array(nx * nz);
   const steep = Math.tan((50 * Math.PI) / 180);
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
-      const x = meta.xMin + i * cell;
-      data[j * nx + i] = Math.round((100 + Math.max(0, x) * steep) / meta.scale);
+      data[j * nx + i] = 100 + Math.max(0, -160 + i * cell) * steep;
     }
   }
-  return createHeightfield(meta, data, 2000);
+  return createHeightfield({ cell, nx, nz, xMin: -160, zMin: -160 }, data);
 }
 
 describe('props', () => {
@@ -31,18 +29,6 @@ describe('props', () => {
     const allRun = new Uint8Array(hf.nx * hf.nz).fill(1);
     const onRuns = placeRocks(hf, allRun, { spacing: 10, rockDeg: 40, cliffChance: 1, openChance: 1 });
     for (let t = 0; t < onRuns.count; t++) expect(Math.abs(onRuns.data[t * 5]) > 150 || Math.abs(onRuns.data[t * 5 + 1]) > 150).toBe(true); // only right at the map edge
-  });
-
-  it('builds lodges on flat ground near the lowest station, apart from each other', () => {
-    const lift = { bottom: { x: -100, y: 100, z: 0 }, top: { x: -100, z: -150 } };
-    const lodges = placeLodges(hf, none, [lift], { baseRise: 50, perStation: 3 });
-    expect(lodges.count).toBe(3);
-    for (let t = 0; t < lodges.count; t++) {
-      const x = lodges.data[t * 5], z = lodges.data[t * 5 + 1];
-      expect(x).toBeLessThan(0);
-      expect(Math.hypot(x + 100, z)).toBeLessThan(110);
-      for (let u = 0; u < t; u++) expect(Math.hypot(x - lodges.data[u * 5], z - lodges.data[u * 5 + 1])).toBeGreaterThanOrEqual(24);
-    }
   });
 
   it('finds spots near a point', () => {

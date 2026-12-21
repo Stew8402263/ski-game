@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { createExplored, recordJump } from '../src/world/snowbird/explore.js';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { createExplored, recordJump, loadSecrets, saveSecrets } from '../src/world/mountain/explore.js';
 import { treeHit, crashIntoTree, treesAround } from '../src/skier/obstacles.js';
 import { createSkierState } from '../src/skier/physics.js';
 import { planeTerrain } from '../src/world/terrain-shape.js';
@@ -32,6 +32,15 @@ describe('exploring', () => {
     b.load(a.save());
     expect([...b.cells]).toEqual([...a.cells]);
   });
+  it('counts only the spots that matter towards the share found', () => {
+    const e = createExplored(bounds, 50, [{ x: 0, z: 0 }, { x: 5, z: 5 }, { x: 300, z: 300 }]);
+    e.mark(-400, -400, 60);
+    expect(e.fraction()).toBe(0);
+    e.mark(0, 0, 10);
+    expect(e.fraction()).toBe(0.5); // two spots share a cell
+    e.mark(300, 300, 10);
+    expect(e.fraction()).toBe(1);
+  });
   it('ignores broken saves', () => {
     const e = createExplored(bounds, 50);
     e.load('nonsense,1,2');
@@ -39,9 +48,23 @@ describe('exploring', () => {
   });
 });
 
+describe('hidden spots', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('remembers the ones you found, and copes with a broken save', () => {
+    /** @type {Record<string, string>} */
+    const store = {};
+    vi.stubGlobal('localStorage', { getItem: (/** @type {string} */ k) => store[k] ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => { store[k] = v; } });
+    expect(loadSecrets().size).toBe(0);
+    saveSecrets(new Set(['hollow']));
+    expect([...loadSecrets()]).toEqual(['hollow']);
+    for (const k of Object.keys(store)) store[k] = '{broken';
+    expect(loadSecrets().size).toBe(0);
+  });
+});
+
 describe('records', () => {
   it('keeps the longest jump and highest drop', () => {
-    /** @type {import('../src/world/snowbird/explore.js').Records} */
+    /** @type {import('../src/world/mountain/explore.js').Records} */
     const r = { jump: null, drop: null };
     expect(recordJump(r, { x: 0, y: 10, z: 0 }, { x: 30, y: 2, z: 40 })).toBe(true);
     expect(r.jump?.value).toBeCloseTo(50);

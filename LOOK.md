@@ -1,6 +1,6 @@
 # Matching Grand Mountain Adventure's look
 
-This file tracks the work to make the game look like Grand Mountain Adventure (GMA). It's done one layer at a time in a small test scene, the **look lab**. Each step is compared with one GMA screenshot. Snowbird and the test slope keep today's look until a later session applies the matched look to them (see "Next session" at the end).
+This file tracks the work to make the game look like Grand Mountain Adventure (GMA). It's done one layer at a time in a small test scene, the **look lab**. Each step is compared with one GMA screenshot. The mountain (Juniper Peak) and the test slope keep today's look until a later session applies the matched look to them (see "Next session" at the end).
 
 ## The reference shot
 
@@ -25,7 +25,7 @@ These run in the cloud with the preinstalled Chrome. Corey never needs them.
 ```
 node scripts/look/shoot.mjs lab <folder> [--kit=old|new] [--layouts=all]   # the lab, repeatable, at pixel ratio 2
 node scripts/look/compare.mjs --before=a.png --after=b.png --out=reference/look/NN-name.jpg --title="…"
-node scripts/look/shoot.mjs game <folder>     # Snowbird and the test slope, to check they haven't changed
+node scripts/look/shoot.mjs game <folder>     # the mountain and the test slope, to check they haven't changed
 ```
 
 `compare.mjs` puts Before | After | GMA side by side and measures the colour patches in `scripts/look/patches.json`. A difference score (ΔE) of about 2 is barely visible and 10 is clearly different.
@@ -172,14 +172,16 @@ Budget: under 150 draw calls and 300k triangles, one shadow-casting light, pixel
 
 The cloud computer has no graphics chip, so its timings say nothing about the phone. Corey reads the fps from the lab's stats line on the inner screen.
 
-## Next session: applying the look to Snowbird
+## Next session: applying the look to the mountain
 
-The matched look lives in `src/look/` and its settings in `src/config/tuning-look.js`, separate from today's Snowbird look (`src/world/look/`). Suggested order, checking the fps on the phone after each step:
+This waits until Corey asks for it. The mountain it was waiting for (Juniper Peak, `src/world/mountain/`) is now in place.
+
+The matched look lives in `src/look/` and its settings in `src/config/tuning-look.js`, separate from today's look (`src/world/look/`). Suggested order, checking the fps on the phone after each step:
 
 1. **Fps first.** Read the lab's fps on the inner screen. If it's under 60, try edge smoothing at 2 (**Look › Colour grade**), then a 1024 shadow map.
-2. **Light, colour grade, haze and shadows** (`light.js`, `post.js`, `shadow-fit.js`). Snowbird's camera sees much further, so the haze distances and the shadow area need new numbers. Check the sun's direction against Snowbird's real slopes.
-3. **Snow** (`snow.js`). Snowbird's ground already colours pistes and off-piste, so the relief has to work with those colours. Groomed runs may want corduroy lines instead of ripples.
-4. **Pines** (`pine.js`). A pine is 406 triangles, and Snowbird has far more trees than the lab, so it needs a simpler model for distant ones to stay under 300k triangles. Two or three shapes (a tall bare trunk, a dense sapling) would break up the sameness.
+2. **Light, colour grade, haze and shadows** (`light.js`, `post.js`, `shadow-fit.js`). The mountain's cameras see much further, so the haze distances and the shadow area need new numbers. Check the sun's direction against the runs' slopes.
+3. **Snow** (`snow.js`). The mountain's ground (`terrain-mesh.js`) already colours pistes and off-piste, so the relief has to work with those colours. Groomed runs (Homeward, Cat Track) may want corduroy lines instead of ripples.
+4. **Pines** (`pine.js`). A pine is 406 triangles, and the mountain has far more trees than the lab, so it needs a simpler model for distant ones to stay under 300k triangles. Two or three shapes (a tall bare trunk, a dense sapling) would break up the sameness.
 5. **Rocks and scrub** (`rocks.js`).
 6. **Skier, spray and falling snow** (`skier-figure.js`, `plume.js`, `flakes.js`). The spray also needs landing and crash bursts, which the lab doesn't have, and the skier should be checked in flips, on rails and riding switch.
 7. **Remove** today's look and its settings once nothing uses them.

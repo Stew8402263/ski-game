@@ -1,9 +1,7 @@
-// Draws the lifts: stations on concrete legs with a wooden deck and a navy
+// Draws the gondola: stations on concrete legs with a wooden deck and a navy
 // roof with a yellow trim under thick snow, steel towers with a crossarm,
-// the cables, mint-green gondola cabins gliding round each loop, and two big
-// red cabins shuttling on the Aerial Tram. Each kind of part is one
-// instanced draw call; all cables are one line mesh. Only cable lifts are
-// drawn here; carpets and the tunnel are in carpets-mesh.js.
+// the cables, and mint-green cabins gliding round the loop. Each kind of
+// part is one instanced draw call; all cables are one line mesh.
 import * as THREE from 'three';
 import { cablePoint } from './lift-line.js';
 import { palette } from '../look/palette.js';
@@ -38,17 +36,6 @@ function cabinGeometry() {
   ]);
 }
 
-/** A big tram cabin hanging below its carriage. */
-function tramGeometry() {
-  return mergeParts([
-    { geo: box(1, 0.6, 3.4), at: [0, 0, 0], color: palette.steel },
-    { geo: box(0.3, 2.4, 0.3), at: [0, -1.5, 0], color: palette.steel },
-    { geo: box(4, 0.5, 6.6), at: [0, -2.9, 0], color: palette.concrete },
-    { geo: box(4.4, 1.3, 7.4), at: [0, -3.8, 0], color: palette.cabinGlass },
-    { geo: box(4.36, 1.9, 7.36), at: [0, -5.4, 0], color: palette.tram },
-  ]);
-}
-
 /** A tower crossarm with a sheave at each cable (cables 2.5 m either side). */
 function crossarmGeometry() {
   return mergeParts([
@@ -60,21 +47,19 @@ function crossarmGeometry() {
 
 /**
  * @param {THREE.Group} group
- * @param {LiftLine[]} allLifts
+ * @param {LiftLine[]} lifts
  * @param {{ cabinSpacing: number, cabinSpeed: number }} o
  */
-export function createLiftsMesh(group, allLifts, o) {
-  const lifts = allLifts.filter((l) => l.style === 'cable');
+export function createLiftsMesh(group, lifts, o) {
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   const yAxis = new THREE.Vector3(0, 1, 0);
   const mat = partsMaterial();
-  const isTram = (/** @type {LiftLine} */ l) => l.kind === 'cable_car';
   const yawOf = (/** @type {LiftLine} */ l) => Math.atan2(l.top.x - l.bottom.x, l.top.z - l.bottom.z);
 
   const stations = new THREE.InstancedMesh(stationGeometry(), mat, Math.max(1, lifts.length * 2));
   lifts.forEach((l, i) => {
     q.setFromAxisAngle(yAxis, yawOf(l));
-    s.setScalar(isTram(l) ? 1.35 : 1);
+    s.setScalar(1);
     [l.bottom, l.top].forEach((st, k) => {
       p.set(st.x, st.y - 0.4, st.z);
       stations.setMatrixAt(i * 2 + k, m.compose(p, q, s));
@@ -125,28 +110,18 @@ export function createLiftsMesh(group, allLifts, o) {
   cableGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   group.add(new THREE.LineSegments(cableGeo, new THREE.LineBasicMaterial({ color: palette.cable })));
 
-  // Cabins: evenly spaced round each loop. The tram has just two, so one goes
-  // up while the other comes down.
-  /** @type {{ lift: LiftLine, d: number, mesh: THREE.InstancedMesh, i: number }[]} */
+  // Cabins: evenly spaced round each loop.
+  /** @type {{ lift: LiftLine, d: number }[]} */
   const cabins = [];
-  const gondolaCount = lifts.filter((l) => !isTram(l)).reduce((a, l) => a + Math.max(2, Math.floor((l.length * 2) / o.cabinSpacing)), 0);
-  const gondolas = new THREE.InstancedMesh(cabinGeometry(), mat, Math.max(1, gondolaCount));
-  const trams = new THREE.InstancedMesh(tramGeometry(), mat, Math.max(1, lifts.filter(isTram).length * 2));
-  let gi = 0, ti = 0;
   for (const l of lifts) {
-    const count = isTram(l) ? 2 : Math.max(2, Math.floor((l.length * 2) / o.cabinSpacing));
-    for (let c = 0; c < count; c++) {
-      const mesh = isTram(l) ? trams : gondolas;
-      cabins.push({ lift: l, d: (c / count) * l.length * 2, mesh, i: isTram(l) ? ti++ : gi++ });
-    }
+    const count = Math.max(2, Math.floor((l.length * 2) / o.cabinSpacing));
+    for (let c = 0; c < count; c++) cabins.push({ lift: l, d: (c / count) * l.length * 2 });
   }
-  gondolas.count = gi;
-  trams.count = ti;
-  for (const mesh of [gondolas, trams]) {
-    mesh.frustumCulled = false;
-    castsShadow(mesh);
-    group.add(mesh);
-  }
+  const gondolas = new THREE.InstancedMesh(cabinGeometry(), mat, Math.max(1, cabins.length));
+  gondolas.count = cabins.length;
+  gondolas.frustumCulled = false;
+  castsShadow(gondolas);
+  group.add(gondolas);
   const at = { x: 0, y: 0, z: 0 };
 
   // Your own cabin while riding: tinted floor and roof with glass sides, so
@@ -175,7 +150,7 @@ export function createLiftsMesh(group, allLifts, o) {
     },
     /** Moves the cabins along. @param {number} dt */
     update(dt) {
-      for (const c of cabins) {
+      cabins.forEach((c, i) => {
         const l = c.lift;
         c.d = (c.d + o.cabinSpeed * dt) % (l.length * 2);
         const up = c.d < l.length;
@@ -186,10 +161,9 @@ export function createLiftsMesh(group, allLifts, o) {
         p.set(at.x + (-dz / L) * 2.5 * side, at.y, at.z + (dx / L) * 2.5 * side);
         q.setFromAxisAngle(yAxis, Math.atan2(dx, dz));
         s.set(1, 1, 1);
-        c.mesh.setMatrixAt(c.i, m.compose(p, q, s));
-      }
+        gondolas.setMatrixAt(i, m.compose(p, q, s));
+      });
       gondolas.instanceMatrix.needsUpdate = true;
-      trams.instanceMatrix.needsUpdate = true;
     },
   };
 }

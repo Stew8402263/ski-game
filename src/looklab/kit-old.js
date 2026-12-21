@@ -1,14 +1,14 @@
 // Today's look in the lab (the "before" picture): the game's own light, sky,
 // shadows, snow, pines, rocks, skier, spray, tracks, falling snow and CSS
-// edge blur, used exactly as Snowbird uses them. The matched look
+// edge blur, used exactly as the mountain uses them. The matched look
 // (kit-new.js) replaces these layer by layer.
 import * as THREE from 'three';
 import { createLook } from '../world/look/look.js';
 import { createSnowMaterial } from '../world/look/snow-material.js';
 import { palette } from '../world/look/palette.js';
 import { castsShadow, partsMaterial } from '../world/look/parts.js';
-import { pineGeometry } from '../world/snowbird/trees-mesh.js';
-import { rockGeometry } from '../world/snowbird/props-mesh.js';
+import { pineGeometry } from '../world/mountain/trees-mesh.js';
+import { rockGeometry } from '../world/mountain/props-mesh.js';
 import { createSkier } from '../skier/skier.js';
 import { createSpray } from '../skier/spray.js';
 import { createTracks } from '../fx/tracks.js';
@@ -42,10 +42,10 @@ export function createOldKit(o) {
   const spray = createSpray(scene, tuning);
   const tracks = createTracks(scene, tuning, labShape.heightAt);
 
-  // Light, sky, shadows, falling snow and the CSS edge blur, with Snowbird's haze distances.
+  // Light, sky, shadows, falling snow and the CSS edge blur, with the mountain's haze distances.
   const look = createLook({
     scene, renderer: o.renderer, tuning, far: o.camera.far,
-    fogNear: tuning.snowbird.fogNear, fogFar: tuning.snowbird.fogFar,
+    fogNear: tuning.mountain.fogNear, fogFar: tuning.mountain.fogFar,
   });
 
   return {

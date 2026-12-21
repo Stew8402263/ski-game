@@ -1,5 +1,5 @@
-// Draws Snowbird's props: snow-capped boulders near the camera and the
-// wooden lodges round the base, each kind one instanced draw call, all
+// Draws the props: snow-capped boulders near the camera and the wooden
+// buildings (the lodge, ski school and old cabin), each kind one instanced draw call, all
 // casting shadows. Models are simple coloured boxes and stones made here.
 import * as THREE from 'three';
 import { palette } from '../look/palette.js';

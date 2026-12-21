@@ -1,7 +1,7 @@
 // Best scores saved on the phone: best run, best combo, best single trick,
 // longest air time and top speed. Pure apart from load and save, so it's unit
 // tested. (Longest jump and highest drop, with where they happened, are kept
-// by the piste map in world/snowbird/explore.js.)
+// by the piste map in world/mountain/explore.js.)
 import { defaultStorage, readJSON, writeJSON, cleanNumber } from './storage.js';
 
 export const BESTS_KEY = 'ski-game.bests.v1';

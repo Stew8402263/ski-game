@@ -36,7 +36,6 @@ export const palette = {
   cable: 0x2b2f38,
   cabin: 0xa9dcc7,
   cabinGlass: 0x2f4b57,
-  tram: 0xd8463a,
   chairSeat: 0x2f3a4f,
   // Skier
   jacket: 0x2e8b7a,
