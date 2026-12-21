@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { sunDirection } from '../src/look/light.js';
 import { srgbToLinear, hexToLinear, hexToSrgb, tintFactor } from '../src/look/composite.js';
 import { lightBasis, fitShadowBox, groundCorners } from '../src/look/shadow-fit.js';
+import { tileNoise, reliefHeights, packSlopes, grooveNormals } from '../src/look/snow-maps.js';
 
 describe('the matched look: sun', () => {
   it('points the way the azimuth and height say', () => {
@@ -98,5 +99,61 @@ describe('the matched look: shadow box', () => {
     expect(out[2].x).toBeCloseTo(cam.position.x + ray.x * 150, 6);
     expect(out[2].z).toBeCloseTo(cam.position.z + ray.z * 150, 6);
     expect(out[2].y).toBe(0);
+  });
+});
+
+describe('the matched look: snow relief', () => {
+  it('noise repeats seamlessly across the tile', () => {
+    const n = tileNoise(8, 3);
+    for (const [x, y] of [[0.1, 0.2], [0.55, 0.9], [0.99, 0.01]]) {
+      expect(n(x + 1, y)).toBeCloseTo(n(x, y), 9);
+      expect(n(x, y + 1)).toBeCloseTo(n(x, y), 9);
+      expect(n(x, y)).toBeGreaterThanOrEqual(0);
+      expect(n(x, y)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('ripples and grain wrap at the tile edges, so the snow shows no seams', () => {
+    const size = 64;
+    const { ripple, grain } = reliefHeights(size);
+    // The step across the wrap is no bigger than the biggest step inside the tile.
+    for (const g of [ripple, grain]) {
+      let inside = 0, wrap = 0;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size - 1; x++) inside = Math.max(inside, Math.abs(g[y * size + x + 1] - g[y * size + x]));
+        wrap = Math.max(wrap, Math.abs(g[y * size] - g[y * size + size - 1]));
+      }
+      expect(wrap).toBeLessThanOrEqual(inside + 1e-9);
+    }
+  });
+
+  it('packs slopes into bytes centred on flat, with the steepest slope filling the byte', () => {
+    const size = 32;
+    const { data, rippleMax, grainMax } = packSlopes(reliefHeights(size), size);
+    expect(data.length).toBe(size * size * 4);
+    expect(rippleMax).toBeGreaterThan(0);
+    expect(grainMax).toBeGreaterThan(0);
+    for (const pair of [[0, 1], [2, 3]]) {
+      let lo = 255, hi = 0, sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        for (const c of pair) { lo = Math.min(lo, data[i + c]); hi = Math.max(hi, data[i + c]); sum += data[i + c]; }
+      }
+      expect(lo === 0 || hi === 255).toBe(true);
+      expect(sum / (size * size * 2)).toBeCloseTo(127.5, -1); // slopes over a whole tile average out to flat
+    }
+  });
+
+  it('a ski groove dips in the middle and is flat at both edges', () => {
+    const n = 64;
+    const px = grooveNormals(n);
+    const tilt = (/** @type {number} */ i) => (px[i * 4] - 127.5) / 127.5; // + = normal leans right
+    expect(Math.abs(tilt(0))).toBeLessThan(0.02); // flat edges melt into the snow
+    expect(Math.abs(tilt(n - 1))).toBeLessThan(0.02);
+    expect(tilt(n / 4)).toBeGreaterThan(0.5); // left wall faces right, into the groove
+    expect(tilt((3 * n) / 4)).toBeLessThan(-0.5); // right wall faces left
+    for (let i = 0; i < n; i++) {
+      expect(px[i * 4 + 2]).toBeGreaterThan(127); // always facing up
+      expect(tilt(i)).toBeCloseTo(-tilt(n - 1 - i), 1); // the same both sides
+    }
   });
 });

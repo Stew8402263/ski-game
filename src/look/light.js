@@ -59,6 +59,10 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
       hemi.groundColor.setHex(T.bounceColor);
       hemi.intensity = T.skyIntensity;
       sunDirection(T.sunAzimuthDeg, Math.min(T.sunElevationDeg, 89), dir);
+      // The sky is brightest towards the sun: leaning the sky light that way
+      // lets ripples and grooves show faintly in the shade too.
+      const tilt = (T.skyTiltDeg * Math.PI) / 180, flat = Math.hypot(dir.x, dir.z) || 1;
+      hemi.position.set((Math.sin(tilt) * dir.x) / flat, Math.cos(tilt), (Math.sin(tilt) * dir.z) / flat);
 
       const size = Math.round(S.mapSize);
       if (size !== mapSize) {

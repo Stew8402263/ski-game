@@ -10,13 +10,15 @@ export const lookTuning = {
     /** The sun's height above the horizon, degrees (low = long shadows). */
     sunElevationDeg: 26,
     /** Sunlight colour and brightness. */
-    sunColor: 0xffdbce,
-    sunIntensity: 1.8,
+    sunColor: 0xffdecf,
+    sunIntensity: 1.77,
     /** Light from the blue sky, which colours the shade, and its brightness. */
-    skyColor: 0x63abff,
-    skyIntensity: 1.04,
+    skyColor: 0x66acff,
+    skyIntensity: 1.24,
+    /** Leans the sky light towards the sun, degrees (0 = straight down): shows relief in the shade. */
+    skyTiltDeg: 50,
     /** Light bounced back up from the snow (lights things from below). */
-    bounceColor: 0x9a9cc0,
+    bounceColor: 0x303040,
   },
   lookShadow: {
     /** Shadow map size in pixels: bigger = sharper shadows but slower. */
@@ -31,6 +33,21 @@ export const lookTuning = {
     /** Extra metres around the ground the camera sees, and the furthest ground that gets shadows (m). */
     margin: 8,
     maxDistance: 150,
+  },
+  lookSnow: {
+    /** The snow's own colour (the light colours it further). */
+    color: 0xf3f0fb,
+    /** Wind ripples: the size of one repeat of the pattern (about 12 ripples across), and their height (cm). */
+    rippleSize: 7.5,
+    rippleHeight: 1.8,
+    /** Fine grain in the snow's surface, height in cm. */
+    grainHeight: 0.1,
+    /** Broad, gentle bumps several metres across, height in cm. */
+    bumps: 5,
+    /** Ski grooves: how deep (cm), how wide each one is, and how far apart the two are (m, centre to centre). */
+    grooveDepth: 10,
+    grooveWidth: 0.4,
+    grooveGap: 0.4,
   },
   lookGrade: {
     /** Overall brightness (1 = as drawn). */
@@ -91,6 +108,7 @@ export const lookRanges = {
   'lookLight.sunIntensity': [0, 8, 0.05, 'Sun brightness'],
   'lookLight.skyColor': [0, 0xffffff, 0, 'Sky light colour'],
   'lookLight.skyIntensity': [0, 5, 0.05, 'Sky light brightness'],
+  'lookLight.skyTiltDeg': [0, 80, 1, 'Sky light leans to the sun (°)'],
   'lookLight.bounceColor': [0, 0xffffff, 0, 'Light bounced up from the snow'],
   'lookShadow.mapSize': [1024, 4096, 1024, 'Shadow sharpness (map px)'],
   'lookShadow.softness': [0, 6, 0.1, 'Shadow edge softness'],
@@ -99,6 +117,14 @@ export const lookRanges = {
   'lookShadow.darkness': [0, 1, 0.01, 'Shadow darkness'],
   'lookShadow.margin': [0, 40, 1, 'Shadow area margin (m)'],
   'lookShadow.maxDistance': [40, 400, 10, 'Shadows reach (m)'],
+  'lookSnow.color': [0, 0xffffff, 0, 'Snow colour'],
+  'lookSnow.rippleSize': [1, 20, 0.5, 'Wind ripple pattern size (m)'],
+  'lookSnow.rippleHeight': [0, 5, 0.05, 'Wind ripple height (cm)'],
+  'lookSnow.grainHeight': [0, 1, 0.01, 'Snow grain height (cm)'],
+  'lookSnow.bumps': [0, 30, 0.5, 'Broad bumps height (cm)'],
+  'lookSnow.grooveDepth': [0, 20, 0.5, 'Ski groove depth (cm)'],
+  'lookSnow.grooveWidth': [0.05, 0.6, 0.01, 'Ski groove width (m)'],
+  'lookSnow.grooveGap': [0.1, 0.8, 0.01, 'Gap between the two grooves (m)'],
   'lookGrade.exposure': [0, 2, 0.01, 'Brightness'],
   'lookGrade.contrast': [0.5, 1.5, 0.01, 'Contrast'],
   'lookGrade.saturation': [0, 2, 0.01, 'Colour strength'],
@@ -132,5 +158,6 @@ export const lookLabels = {
   lookLight: 'Look › Colour & light',
   lookGrade: 'Look › Colour grade',
   lookShadow: 'Look › Shadows',
+  lookSnow: 'Look › Snow & tracks',
   lookLab: 'Look › Lab camera & skier',
 };

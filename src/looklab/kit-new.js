@@ -1,11 +1,12 @@
 // The matched GMA look in the lab, built up one layer at a time. Done so
-// far: colour and light, and shadows (src/look/light.js, shadow-fit.js,
-// post.js). Still today's pieces until their layer: snow and tracks, trees
-// and rocks, skier, spray, falling snow and the CSS edge blur.
+// far: colour and light, shadows, and the snow's relief and ski grooves
+// (src/look/light.js, shadow-fit.js, post.js, snow.js). Still today's
+// pieces until their layer: trees and rocks, skier, spray, falling snow
+// and the CSS edge blur.
 import * as THREE from 'three';
 import { createLookLight } from '../look/light.js';
 import { createPost } from '../look/post.js';
-import { createSnowMaterial } from '../world/look/snow-material.js';
+import { createSnowSurface } from '../look/snow.js';
 import { createSnowfall } from '../world/look/snowfall.js';
 import { palette } from '../world/look/palette.js';
 import { castsShadow, partsMaterial } from '../world/look/parts.js';
@@ -19,31 +20,28 @@ import { feedTrack, instances } from './lab-props.js';
 
 /** @typedef {import('./lab-kits.js').KitInput} KitInput */
 
-/** @type {ReturnType<typeof createSnowMaterial> | null} kept between visits (its texture isn't reachable for disposing) */
-let snow = null;
-
 /** @param {KitInput} o @returns {import('./lab-kits.js').Kit} */
 export function createNewKit(o) {
   const { scene, tuning, layout, renderer } = o;
   const light = createLookLight(scene, renderer, tuning, labShape.heightAt);
   const post = createPost(renderer, tuning);
 
-  // Today's snow, pines, rocks and tracks (replaced by their layers).
-  snow ||= createSnowMaterial(tuning);
-  const ground = new THREE.Mesh(groundGeometry(palette.offPiste), snow.material);
+  // The snow with its relief; today's pines and rocks (replaced by their layer).
+  const snow = createSnowSurface(tuning);
+  const ground = new THREE.Mesh(groundGeometry(palette.offPiste), snow.ground);
   scene.add(ground);
   const trees = instances(pineGeometry(), partsMaterial(), layout.trees.map((t) => ({ ...t, scale: t.height / 6 })));
   const rocks = instances(rockGeometry(), partsMaterial(), layout.rocks.map((r) => ({ ...r, scale: r.size / 2 })));
   castsShadow(trees);
   castsShadow(rocks);
   scene.add(trees, rocks);
-  const oldTrack = createTracks(scene, tuning, labShape.heightAt);
+  const oldTrack = createTracks(scene, tuning, labShape.heightAt, snow.grooves());
   feedTrack(oldTrack, layout.track);
 
-  // Today's skier, spray, tracks and falling snow (replaced by their layers).
+  // Today's skier, spray and falling snow (replaced by their layer), in lit grooves.
   const skier = createSkier(scene, { shape: labShape, start: { x: 0, z: 0, heading: 0 }, keepInside: () => false }, tuning);
   const spray = createSpray(scene, tuning);
-  const tracks = createTracks(scene, tuning, labShape.heightAt);
+  const tracks = createTracks(scene, tuning, labShape.heightAt, snow.grooves());
   const snowfall = createSnowfall(scene, tuning);
   // Everything lit catches the sun's shadows (as in today's look).
   scene.traverse((obj) => {
@@ -66,7 +64,7 @@ export function createNewKit(o) {
     name: 'new',
     skier,
     update(s, frameTime, pixelRatio, heightPx) {
-      snow?.update();
+      snow.update();
       spray.update(skier.mesh.position, s, frameTime, heightPx);
       tracks.update(skier.mesh.position, s, frameTime, true);
       light.update(o.camera, skier.mesh.position);
@@ -84,6 +82,6 @@ export function createNewKit(o) {
     },
     get blurOn() { return blur > 0; },
     setBlurAllowed(v) { blurAllowed = v; },
-    dispose() { post.dispose(); },
+    dispose() { post.dispose(); snow.dispose(); },
   };
 }
