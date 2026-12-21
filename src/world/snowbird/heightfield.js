@@ -23,6 +23,7 @@
  * @property {(x: number, z: number) => number} heightAt
  * @property {(x: number, z: number, out: {x: number, y: number, z: number}) => {x: number, y: number, z: number}} normalAt
  * @property {(i: number, j: number) => number} sample height of one grid point
+ * @property {(i: number, j: number, y: number) => void} lower brings one grid point down to at most y (cuts into the ground)
  * @property {number} xMin
  * @property {number} xMax
  * @property {number} zMin
@@ -82,6 +83,11 @@ export function createHeightfield(meta, data, yOffset = 0) {
       return out;
     },
     sample,
+    lower(i, j, y) {
+      if (i < 0 || j < 0 || i >= nx || j >= nz) return;
+      const k = j * nx + i;
+      data[k] = Math.min(data[k], Math.max(0, Math.round((y - add) / meta.scale)));
+    },
     xMin, zMin, cell, nx, nz,
     xMax: xMin + (nx - 1) * cell,
     zMax: zMin + (nz - 1) * cell,

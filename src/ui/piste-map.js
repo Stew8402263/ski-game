@@ -36,7 +36,7 @@ export function createPisteMap(o) {
   let pinch = 0, moved = 0, downTime = 0;
 
   /** Labels: lift names at their top stations, plus markers. */
-  /** @type {{ el: HTMLElement, pos: THREE.Vector3 }[]} */
+  /** @type {{ el: HTMLElement, pos: THREE.Vector3, w: number, h: number, lift: boolean, alt: THREE.Vector3[], side: string, len: number }[]} */
   const tags = [];
   /** @param {string} text @param {string} cls */
   const tag = (text, cls) => {
@@ -44,11 +44,24 @@ export function createPisteMap(o) {
     el.className = 'map-tag ' + cls;
     el.textContent = text;
     labels.appendChild(el);
-    const t = { el, pos: new THREE.Vector3() };
+    /** @type {THREE.Vector3[]} */
+    const alt = [];
+    const t = { el, pos: new THREE.Vector3(), w: 0, h: 0, lift: cls === 'lift', alt, side: '', len: 0 };
     tags.push(t);
     return t;
   };
-  for (const l of o.lifts) tag(l.name, 'lift').pos.set(l.top.x, l.top.y + 120, l.top.z);
+  // Lifts on your side of the mountain first, then the longest. A cable lift is labelled at its top station, or
+  // halfway down if that's crowded; carpets and the tunnel halfway along.
+  // Where labels would still overlap, the bigger lift's wins (zoom in to see the rest).
+  for (const l of [...o.lifts].sort((a, b) => b.length - a.length)) {
+    const mid = new THREE.Vector3((l.bottom.x + l.top.x) / 2, Math.max(l.bottom.y, l.top.y) + 120, (l.bottom.z + l.top.z) / 2);
+    if (l.style === 'cable') mid.y = (l.bottom.y + l.top.y) / 2 + 160;
+    const t = tag(l.name, 'lift');
+    t.side = l.side; t.len = l.length;
+    if (l.style === 'cable') t.alt.push(new THREE.Vector3(l.top.x, l.top.y + 120, l.top.z), mid);
+    else t.alt.push(mid);
+    t.pos.copy(t.alt[0]);
+  }
   const youTag = tag('You', 'you');
   const jumpTag = tag('', 'record');
   const dropTag = tag('', 'record');
@@ -67,6 +80,19 @@ export function createPisteMap(o) {
     if (r.drop) { dropTag.el.textContent = `Highest drop ${r.drop.value.toFixed(0)} m`; dropTag.pos.copy(o.model.markers.drop.position).setY(o.model.markers.drop.position.y + 200); }
     const pct = Math.round(o.explored.fraction() * 100);
     hint.textContent = `Found ${pct}% · drag to turn, pinch to zoom, tap a snowy spot to go there`;
+    for (const t of tags) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+  }
+
+  /** Which side of the mountain you're on: the side of the nearest lift station. */
+  function sideOf(/** @type {{ x: number, z: number }} */ me) {
+    let best = Infinity, side = 'front';
+    for (const l of o.lifts) {
+      for (const st of [l.bottom, l.top]) {
+        const d = Math.hypot(st.x - me.x, st.z - me.z);
+        if (d < best) { best = d; side = l.side; }
+      }
+    }
+    return side;
   }
 
   /** @param {boolean} v */
@@ -80,8 +106,12 @@ export function createPisteMap(o) {
     if (v) {
       refresh();
       const me = o.where();
-      // Start looking up the mountain from the base, like GMA's map.
-      yaw = 0;
+      // Start looking up the mountain from the base, like GMA's map, or
+      // across Mineral Basin from the south when you're on the back side.
+      const side = sideOf(me);
+      yaw = side === 'back' ? Math.PI : 0;
+      const rank = (/** @type {typeof tags[number]} */ t) => (t.lift ? (t.side === side ? 0 : 1) : 2);
+      tags.sort((a, b) => rank(a) - rank(b) || b.len - a.len);
       o.model.center.x = (home.x * 2 + me.x) / 3;
       o.model.center.z = (home.z * 2 + me.z) / 3;
     }
@@ -153,6 +183,8 @@ export function createPisteMap(o) {
   }
 
   const v = new THREE.Vector3();
+  /** @type {number[][]} label boxes already shown this frame */
+  const placed = [];
   return {
     get open() { return open; },
     setOpen,
@@ -169,11 +201,21 @@ export function createPisteMap(o) {
       camera.lookAt(c);
       camera.updateProjectionMatrix();
       renderer.render(o.model.scene, camera);
+      placed.length = 0;
       for (const t of tags) {
-        v.copy(t.pos).project(camera);
-        const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+        let vis = false, x = 0, y = 0;
+        for (const at of t.lift ? t.alt : [t.pos]) {
+          v.copy(at).project(camera);
+          x = ((v.x + 1) / 2) * w; y = ((1 - v.y) / 2) * h;
+          vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+          if (!vis || !t.lift) break;
+          // The label's box: centred on x, sitting on y.
+          const box = [x - t.w / 2 - 2, y - t.h - 2, x + t.w / 2 + 2, y + 2];
+          vis = !placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+          if (vis) { placed.push(box); break; }
+        }
         t.el.style.visibility = vis && t.el.style.display !== 'none' ? 'visible' : 'hidden';
-        t.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%)`;
+        t.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
       }
     },
   };

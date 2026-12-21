@@ -1,6 +1,7 @@
 // Snowbird, built from the saved data in data/snowbird/: real ground from
-// elevation data, OpenStreetMap runs (lighter groomed snow) and lifts
-// (GMA-style gondolas), trees in the forests, and the terrain park in Gad
+// elevation data, OpenStreetMap runs (lighter groomed snow) and lifts on
+// both sides (GMA-style gondolas, magic carpets, and the Peruvian Tunnel
+// into Mineral Basin), trees in the forests, and the terrain park in Gad
 // Valley. Provides the same "world" the skier and cameras use on the test
 // slope. Never downloads anything from outside the game.
 import * as THREE from 'three';
@@ -8,8 +9,10 @@ import { createHeightfield } from './heightfield.js';
 import { fillPolygons, stampLines, maskAt, placeTrees } from './masks.js';
 import { createTerrainMesh } from './terrain-mesh.js';
 import { createTreesMesh } from './trees-mesh.js';
-import { buildLiftLine } from './lift-line.js';
+import { buildLiftLine, liftStyle } from './lift-line.js';
+import { carvePortalCut } from './tunnel-cut.js';
 import { createLiftsMesh } from './lifts-mesh.js';
+import { createCarpetsMesh } from './carpets-mesh.js';
 import { placeRocks, placeLodges } from './props.js';
 import { createPropsMesh } from './props-mesh.js';
 import { createSnowMaterial } from '../look/snow-material.js';
@@ -36,9 +39,6 @@ import { buildParkMeshes } from '../park-mesh.js';
 /** Heights are stored relative to this many metres above sea level, so numbers stay small. */
 export const Y_OFFSET = 2400;
 
-/** Lifts that are part of the front side (Milestone 7). */
-const FRONT_KINDS = new Set(['cable_car', 'gondola', 'chair_lift', 'mixed_lift']);
-
 /**
  * Loads the saved Snowbird files that ship with the game.
  * @param {string} [base] folder URL
@@ -61,9 +61,9 @@ export async function loadSnowbirdData(base = './data/snowbird/') {
  * @param {THREE.Scene} scene
  * @param {Tuning} tuning
  * @param {SnowbirdData} data
- * @param {{ sides: ('front' | 'back')[] }} [opts] which lifts to build
+ * @param {{ sides: ('front' | 'back')[] }} [opts] which sides' lifts to build (both by default)
  */
-export function createSnowbird(scene, tuning, data, opts = { sides: ['front'] }) {
+export function createSnowbird(scene, tuning, data, opts = { sides: ['front', 'back'] }) {
   const T = tuning.snowbird;
   const hf = createHeightfield(data.meta, data.heights, Y_OFFSET);
   const map = data.map;
@@ -75,13 +75,22 @@ export function createSnowbird(scene, tuning, data, opts = { sides: ['front'] })
   const forestMask = new Uint8Array(hf.nx * hf.nz);
   fillPolygons(hf, map.forest, forestMask, 1);
 
-  // Lifts on the chosen sides.
+  // Every lift on the chosen sides: cables, magic carpets and the tunnel.
   const liftOpts = {
-    towerSpacing: T.towerSpacing, towerHeight: T.towerHeight, stationHeight: 6, clearance: 8, exitDistance: T.exitDistance,
+    towerSpacing: T.towerSpacing, towerHeight: T.towerHeight, stationHeight: 6, clearance: 8,
+    exitDistance: T.exitDistance, carpetExit: T.carpetExit,
   };
+  // Cut the ground at both ends of the Peruvian Tunnel so its portals stand in the slope.
+  const cut = { length: T.tunnelCut, halfWidth: T.tunnelCutHalfWidth };
+  for (const l of map.lifts) {
+    if (liftStyle(l.kind, l.name) !== 'tunnel' || !opts.sides.includes(/** @type {'front' | 'back'} */ (l.side))) continue;
+    const { bottom, top } = buildLiftLine(l, hf, liftOpts);
+    carvePortalCut(hf, bottom, top, cut);
+    carvePortalCut(hf, top, bottom, cut);
+  }
   /** @type {LiftLine[]} */
   const lifts = map.lifts
-    .filter((l) => FRONT_KINDS.has(l.kind) && opts.sides.includes(/** @type {'front' | 'back'} */ (l.side)))
+    .filter((l) => opts.sides.includes(/** @type {'front' | 'back'} */ (l.side)))
     .map((l) => buildLiftLine(l, hf, liftOpts));
 
   // The park: kickers and rails laid out down the fall line from its start.
@@ -142,9 +151,10 @@ export function createSnowbird(scene, tuning, data, opts = { sides: ['front'] })
     radius: T.treeDrawRadius, detailRadius: T.treeDetailRadius, maxCount: T.treeMaxDrawn, refreshDistance: 40, shadowRadius: () => tuning.look.treeShadowRadius,
   });
   const rocks = placeRocks(hf, runMask, { spacing: T.rockSpacing, rockDeg: T.rockDeg, cliffChance: T.cliffRocks, openChance: T.openRocks });
-  const lodges = placeLodges(hf, runMask, lifts, { baseRise: T.lodgeBaseRise, perStation: T.lodgesPerStation });
+  const lodges = placeLodges(hf, runMask, lifts.filter((l) => l.style === 'cable'), { baseRise: T.lodgeBaseRise, perStation: T.lodgesPerStation });
   const propsMesh = createPropsMesh(group, rocks, lodges, { radius: T.rockDrawRadius, maxCount: 3000 });
   const liftsMesh = createLiftsMesh(group, lifts, { cabinSpacing: T.cabinSpacing, cabinSpeed: T.cabinSpeed });
+  createCarpetsMesh(group, lifts, { cutLength: T.tunnelCut });
   buildParkMeshes(group, rails, heightAt);
   // Kicker meshes: the ground chunks are 8 m apart, too coarse for a sharp
   // lip, so each kicker also gets its own finer mesh on top.

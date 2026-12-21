@@ -225,6 +225,10 @@
       mask-image: radial-gradient(ellipse 85% 75% at 50% 62%, transparent var(--tilt-clear, 55%), #000 100%);
     }
     html[data-layout="inner-sideways"] #ride-banner { left: 27%; }
+    #tunnel-shade {
+      position: fixed; inset: 0; z-index: 2; display: none; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 58%, #3a3122 0%, #12131a 45%, #050609 100%);
+    }
     #loading { top: 45%; font-size: 18px; }
     #tune-btn.on { background: rgba(255, 255, 255, 0.3); }
     #tune-btn svg { width: 26px; height: 26px; }
@@ -402,6 +406,7 @@
     <button class="map-go">Go here</button>
   </div>
   <div id="credits"><h2>Credits</h2><div class="cr-body"></div><button>Close</button></div>
+  <div id="tunnel-shade"></div>
   <div id="ride-banner"></div>
   <div id="loading"><div class="card-title">Snowbird</div><div class="card-text">Loading the mountain…</div></div>
   <div id="tune-panel"></div>

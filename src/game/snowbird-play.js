@@ -1,5 +1,5 @@
 // What you do on Snowbird beyond skiing: riding lifts (ski into a bottom
-// station, tap to skip), the piste map with "Go here", the credits screen,
+// station, tap to skip; the Peruvian Tunnel goes dark inside), the piste map with "Go here", the credits screen,
 // and remembering where you've been and your best jumps. main.js calls in
 // here each physics step and each frame.
 import { createRiding } from '../world/snowbird/riding.js';
@@ -46,6 +46,13 @@ export function setupSnowbirdPlay(o) {
   const { world, skier, tuning } = o;
   const riding = createRiding(world.lifts, tuning.snowbird);
   const banner = /** @type {HTMLElement} */ (document.getElementById('ride-banner'));
+  const shade = /** @type {HTMLElement} */ (document.getElementById('tunnel-shade'));
+  /** Hides the ride banner, your cabin and the tunnel's darkness. */
+  const endRide = () => {
+    banner.style.display = 'none';
+    shade.style.display = 'none';
+    world.setRider(null);
+  };
   const credits = createCredits(world.map.credits);
 
   const hf = world.heightfield;
@@ -57,7 +64,7 @@ export function setupSnowbirdPlay(o) {
   /** @type {{ x: number, y: number, z: number } | null} */
   let takeoff = null;
 
-  const model = createMapModel(world.heightfield, world.colorAt, world.lifts);
+  const model = createMapModel(world.heightfield, world.colorAt, world.lifts, world.map.runs);
   const map = createPisteMap({
     model,
     explored,
@@ -78,8 +85,7 @@ export function setupSnowbirdPlay(o) {
   /** Puts the skier at a spot, facing downhill. @param {number} x @param {number} z */
   function goTo(x, z) {
     riding.cancel();
-    banner.style.display = 'none';
-    world.setRider(null);
+    endRide();
     const n = world.shape.normalAt(x, z, { x: 0, y: 1, z: 0 });
     const heading = Math.hypot(n.x, n.z) > 0.02 ? Math.atan2(n.x, -n.z) : skier.state.heading;
     world.prepare(x, z);
@@ -106,14 +112,15 @@ export function setupSnowbirdPlay(o) {
       const lift = riding.lift;
       if (!lift) return;
       const arrived = riding.advance(dt, hangAt);
-      // Ride in a cabin on the up-going cable, 2.5 m to the side of the lift's middle line.
+      // Ride in a cabin on the up-going cable, 2.5 m to the side of the lift's
+      // middle line, or stand in the middle of a belt.
       const dx = lift.top.x - lift.bottom.x, dz = lift.top.z - lift.bottom.z;
       const L = Math.hypot(dx, dz) || 1;
       const heading = Math.atan2(dx, -dz);
-      skier.hang(hangAt.x + (dz / L) * 2.5, hangAt.y, hangAt.z - (dx / L) * 2.5, heading);
+      const off = lift.style === 'cable' ? 2.5 : 0;
+      skier.hang(hangAt.x + (dz / L) * off, hangAt.y, hangAt.z - (dx / L) * off, heading);
       if (arrived) {
-        banner.style.display = 'none';
-        world.setRider(null);
+        endRide();
         world.prepare(arrived.exit.x, arrived.exit.z);
         skier.teleport(arrived.exit.x, arrived.exit.z, arrived.exitHeading);
         o.resetRun();
@@ -127,7 +134,9 @@ export function setupSnowbirdPlay(o) {
       const s = skier.state;
       const boarded = riding.check(s, dt);
       if (boarded) {
-        showCard(banner, boarded.name, 'Tap anywhere to skip to the top.');
+        showCard(banner, boarded.name, boarded.style === 'tunnel'
+          ? 'Through the ridge to Mineral Basin. Tap to skip.'
+          : 'Tap anywhere to skip to the top.');
         o.resetRun();
         return;
       }
@@ -148,13 +157,20 @@ export function setupSnowbirdPlay(o) {
     cancelRide() {
       if (!riding.lift) return;
       riding.cancel();
-      banner.style.display = 'none';
-      world.setRider(null);
+      endRide();
     },
-    /** Each frame: keeps your cabin around the (smoothly drawn) skier while riding. */
+    /** True while riding a cable lift (the camera looks up at your cabin). */
+    get inCabin() { return riding.lift?.style === 'cable'; },
+    /** Each frame: keeps your cabin around the (smoothly drawn) skier while riding, and darkens the tunnel. */
     render() {
       const lift = riding.lift;
       if (!lift) return;
+      if (lift.style === 'tunnel') {
+        const dark = riding.darkness;
+        shade.style.display = dark > 0 ? 'block' : 'none';
+        shade.style.opacity = dark.toFixed(3);
+      }
+      if (lift.style !== 'cable') return;
       const p = skier.mesh.position;
       cabinAt.x = p.x; cabinAt.y = p.y + 3; cabinAt.z = p.z;
       world.setRider(cabinAt, Math.atan2(lift.top.x - lift.bottom.x, lift.top.z - lift.bottom.z));
