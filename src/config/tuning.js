@@ -12,7 +12,7 @@ export const tuning = {
   },
   controls: {
     /** Seconds a press takes to reach full turning, so quick taps barely steer. */
-    turnRampTime: 0.04,
+    turnRampTime: 0.4,
     /** Points a finger must drag outward for a sharp turn. */
     sharpDragDist: 40,
     /** Points a finger must pull down to start braking. */
@@ -22,29 +22,29 @@ export const tuning = {
     /** Braking strength the moment a pull-down starts (0 to 1). */
     brakeMinStrength: 0.35,
     /** A press shorter than this (seconds) counts as a tap. */
-    tapMaxTime: 0.22,
+    tapMaxTime: 0.28,
     /** A tap may move at most this many points. */
     tapMaxMove: 18,
   },
   turning: {
     /** Turn rate when pressing and holding, radians per second. */
-    turnRate: 2.6,
+    turnRate: 2.3,
     /** Turn rate for a sharp turn (drag outward), radians per second. */
-    sharpTurnRate: 5.5,
+    sharpTurnRate: 4,
     /** How much turning slows at speed. Rate is divided by (1 + speed × this). */
     speedFalloff: 0.02,
   },
   carving: {
     /** Skis this many degrees off your travel direction still carve (no speed lost). */
-    carveSlipDeg: 16,
+    carveSlipDeg: 10,
     /** Extra degrees over which a carve blends into a full skid. */
     skidBlendDeg: 10,
     /** How fast a carve bends your path toward the skis (per second). */
-    carveGrip: 10,
+    carveGrip: 7,
     /** How fast a skid still bends your path (per second). */
-    skidGrip: 3,
+    skidGrip: 5,
     /** Sideways friction while skidding. Higher = skids scrub more speed. */
-    skidFriction: 0.6,
+    skidFriction: 0.3,
   },
   speed: {
     /** Snow friction (ski on snow). Stops you on the flat. */
@@ -62,7 +62,7 @@ export const tuning = {
     /** Pushing fades out completely at this speed (m/s). */
     maxSpeed: 9,
     /** The best time between taps, seconds. */
-    idealInterval: 0.3,
+    idealInterval: 0.37,
     /** Taps this far (seconds) from the ideal rhythm give nothing. */
     rhythmWindow: 0.22,
     /** Strength of the first tap, before a rhythm exists (0 to 1). */
@@ -86,7 +86,7 @@ export const tuning = {
     /** No edge catches on slopes gentler than this, degrees. */
     minSlopeDeg: 18,
     /** Sideways skid speed (m/s) that catches an edge at the minimum slope. */
-    sideSpeed: 9,
+    sideSpeed: 11,
     /** On a 45° slope the catch speed shrinks to this fraction. */
     steepFactor: 0.6,
     /** Only catches when the skis point across or up the hill (−1 to 1). */
@@ -111,11 +111,11 @@ export const tuning = {
   },
   spray: {
     /** Snow puffs per second at a full skid. */
-    rate: 160,
+    rate: 300,
     /** Seconds each puff lasts. */
-    lifetime: 0.7,
+    lifetime: 1,
     /** Puff size in metres. */
-    size: 0.35,
+    size: 0.6,
     /** How fast puffs fly out, metres per second. */
     speed: 3,
   },

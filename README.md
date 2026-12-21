@@ -8,6 +8,7 @@ Play: https://stew8402263.github.io/ski-game/
 - Rules for Claude Code: [CLAUDE.md](CLAUDE.md)
 - Three-finger tap shows the debug overlay (D key on a computer).
 - The sliders button in the top-right corner opens the tuning panel. Changes save on the phone; "Copy values" copies the changed numbers to paste to Claude.
+- The skiing feel defaults were matched to a GMA recording: see [reference/gma/video/measurements.md](reference/gma/video/measurements.md). Adding `?probe` to the address lets test scripts read the skier's state.
 
 ## Controls (from GMA's help screens, in `reference/gma/`)
 
