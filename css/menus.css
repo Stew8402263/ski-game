@@ -113,6 +113,10 @@ html[data-layout="inner-upright"] .menu-main {
   bottom: calc(100% - var(--fold-y) + var(--fold-gap));
   max-height: calc(var(--fold-y) - var(--fold-gap) - env(safe-area-inset-top) - 10px); overflow-y: auto;
 }
+/* Tighter rows so the whole menu fits above the crease. */
+html[data-layout="inner-upright"] .menu-title { margin-bottom: 6px; }
+html[data-layout="inner-upright"] .menu-btn { min-height: 46px; margin: 6px 0; }
+html[data-layout="inner-upright"] .menu-row { min-height: 46px; }
 html[data-layout="inner-upright"] .menu-bests {
   top: calc(var(--fold-y) + var(--fold-gap));
   max-height: calc(100% - var(--fold-y) - var(--fold-gap) - env(safe-area-inset-bottom) - 10px); overflow-y: auto;
@@ -154,3 +158,35 @@ html[data-layout="inner-upright"] #copy-box textarea { height: auto; flex: 1; mi
 html[data-layout="inner-upright"] #tune-panel {
   max-height: calc(var(--fold-y) - var(--fold-gap) - env(safe-area-inset-top) - 62px);
 }
+
+/* ---------- Look lab (pause menu → Look lab) ----------
+   Buttons top left, in the left half sideways so they stay off the fold.
+   The rest of the HUD hides; the tuning button stays for the Look sliders. */
+#look-lab-bar {
+  position: fixed; z-index: 22; display: none; flex-wrap: wrap; align-items: center; gap: 6px;
+  top: calc(env(safe-area-inset-top) + 10px); left: calc(env(safe-area-inset-left) + 10px);
+  max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 74px);
+}
+/* In the lab the other top-right buttons are hidden, so the tuning button moves to the corner. */
+html.lab-open #tune-btn { right: calc(env(safe-area-inset-right) + 10px); }
+html[data-layout="inner-sideways"] #look-lab-bar {
+  max-width: calc(var(--fold-x) - var(--fold-gap) - env(safe-area-inset-left) - 10px);
+}
+#look-lab-bar button {
+  min-height: 40px; padding: 8px 12px; border-radius: 14px; touch-action: manipulation;
+  font: 600 14px/1 -apple-system, system-ui, sans-serif; color: #fff;
+  background: rgba(38, 42, 58, 0.6); border: 1.5px solid rgba(255, 255, 255, 0.5);
+}
+#look-lab-bar .ll-title {
+  flex-basis: 100%; font: italic 700 17px/1.2 Georgia, 'Times New Roman', serif; color: #ffd94a;
+  text-shadow: 0 1px 4px rgba(10, 14, 30, 0.5);
+}
+#look-lab-bar .ll-stats {
+  flex-basis: 100%; font: 12px/1.3 ui-monospace, Menlo, monospace; color: #fff;
+  text-shadow: 0 1px 3px rgba(10, 14, 30, 0.7);
+}
+html.lab-open #rewind-btn, html.lab-open #cam-btn, html.lab-open #map-btn, html.lab-open #pause-btn,
+html.lab-open #run-score, html.lab-open .pole-icon, html.lab-open #landing-popup,
+html.lab-open #trick-live, html.lab-open #ride-banner { display: none !important; }
+/* Opened with ?looklab at start: the lab covers the start screen until it's closed. */
+html.lab-open #start-screen.open { display: none; }

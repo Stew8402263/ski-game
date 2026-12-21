@@ -80,3 +80,39 @@ export function save(values) {
     // Private mode or storage full: the panel still works, it just won't remember.
   }
 }
+
+/**
+ * Colour values have a step of 0 in their range: the panel shows a colour
+ * picker for them, and "Copy values" writes them as #rrggbb.
+ * @param {[number, number, number, string]} range
+ */
+export function isColorRange(range) {
+  return range[2] === 0;
+}
+
+/**
+ * Splits a folder name like "Look › Shadows" into the outer folder and the
+ * folder inside it. A name without › has no outer folder.
+ * @param {string} label
+ * @returns {[string, string]} [outer folder or '', folder]
+ */
+export function folderPath(label) {
+  const i = label.indexOf(' › ');
+  return i < 0 ? ['', label] : [label.slice(0, i), label.slice(i + 3)];
+}
+
+/**
+ * Changed values ready to paste to Claude: colours as #rrggbb, numbers as they are.
+ * @param {Record<string, number>} values from changedValues
+ * @param {Ranges} ranges
+ * @returns {Record<string, number | string>}
+ */
+export function valuesForCopy(values, ranges) {
+  /** @type {Record<string, number | string>} */
+  const out = {};
+  for (const [path, v] of Object.entries(values)) {
+    const r = ranges[path];
+    out[path] = r && isColorRange(r) ? '#' + (Math.round(v) & 0xffffff).toString(16).padStart(6, '0') : v;
+  }
+  return out;
+}

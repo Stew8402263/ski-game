@@ -19,6 +19,7 @@ import { createPauseMenu } from '../ui/pause-menu.js';
  * @param {ReturnType<typeof import('./snowbird-play.js').setupSnowbirdPlay> | null} o.play
  * @param {() => void} o.onRestart back to the top
  * @param {() => void} o.onPauseChange the pause menu opened or closed
+ * @param {() => void} o.onLookLab open the look lab
  */
 export function setupMenus(o) {
   const settings = loadSettings();
@@ -52,6 +53,7 @@ export function setupMenus(o) {
     getTuning: () => settings.showTuning,
     setTuning,
     onRestart: o.onRestart,
+    onLookLab: o.onLookLab,
     onCredits: credits,
     onToggle(open) {
       if (open) o.tuningPanel.setOpen(false);

@@ -1,7 +1,7 @@
 // The pause menu, opened with the pause button (top right) or when the app
 // goes to the background mid-run: resume, camera view, control sensitivity,
-// tuning panel on or off, restart at the top, credits, your bests and the
-// version. The game is fully stopped underneath (no physics, no drawing).
+// tuning panel on or off, restart at the top, the look lab, credits, your
+// bests and the version. The game is fully stopped underneath (no physics, no drawing).
 import { fillBests } from './bests-card.js';
 
 /**
@@ -16,6 +16,7 @@ import { fillBests } from './bests-card.js';
  * @property {() => boolean} getTuning
  * @property {(on: boolean) => void} setTuning
  * @property {() => void} onRestart
+ * @property {() => void} onLookLab
  * @property {(() => void) | null} onCredits null hides the Credits button
  * @property {(open: boolean) => void} onToggle
  */
@@ -36,6 +37,7 @@ export function createPauseMenu(o) {
 
   on('[data-act="resume"]', () => set(false));
   on('[data-act="restart"]', () => { o.onRestart(); set(false); });
+  on('[data-act="looklab"]', () => { set(false); o.onLookLab(); });
   on('[data-act="credits"]', () => o.onCredits?.());
   on('[data-cam]', (b) => { o.setView(b.dataset.cam === 'chase' ? 'chase' : 'mountain'); refresh(); });
   on('[data-tune]', (b) => { o.setTuning(b.dataset.tune === 'on'); refresh(); });

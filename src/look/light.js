@@ -1,0 +1,105 @@
+// The matched look's light and air: one low, warm sun that casts every
+// shadow, blue light from the sky that fills the shade, and distance haze. The sun's shadow box is
+// fitted to the ground the camera sees (shadow-fit.js), so shadows stay
+// sharp; softness, bias and darkness are sliders (Look › Shadows).
+import * as THREE from 'three';
+import { fitShadowBox, groundCorners } from './shadow-fit.js';
+
+/** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
+
+/** How far the shadow camera sits back from the view along the sunlight, metres. */
+const SUN_BACK = 150;
+
+/**
+ * Unit vector pointing towards the sun. Azimuth: 0 = from downhill (-z, the
+ * top of the screen in the lab), 90 = from the right (+x). Elevation: degrees
+ * above the horizon.
+ * @param {number} azimuthDeg @param {number} elevationDeg
+ * @param {{ x: number, y: number, z: number }} out
+ */
+export function sunDirection(azimuthDeg, elevationDeg, out) {
+  const az = (azimuthDeg * Math.PI) / 180, el = (elevationDeg * Math.PI) / 180;
+  out.x = Math.sin(az) * Math.cos(el);
+  out.y = Math.sin(el);
+  out.z = -Math.cos(az) * Math.cos(el);
+  return out;
+}
+
+/**
+ * @param {THREE.Scene} scene
+ * @param {THREE.WebGLRenderer} renderer
+ * @param {Tuning} tuning read live each frame
+ * @param {(x: number, z: number) => number} heightAt the ground, for fitting the shadow box
+ */
+export function createLookLight(scene, renderer, tuning, heightAt) {
+  const T = tuning.lookLight, S = tuning.lookShadow;
+  const hemi = new THREE.HemisphereLight();
+  const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const cam = /** @type {THREE.OrthographicCamera} */ (sun.shadow.camera);
+  cam.layers.set(1); // only things marked by castsShadow
+  scene.add(hemi, sun, sun.target);
+  // Distance haze: the far snow and trees fade towards a pale, cool colour.
+  const H = tuning.lookHaze;
+  const fog = new THREE.Fog(H.color, H.near, H.far);
+  scene.fog = fog;
+  let mapSize = 0;
+  const dir = new THREE.Vector3();
+  const ground = Array.from({ length: 5 }, () => ({ x: 0, y: 0, z: 0 }));
+
+  return {
+    sun,
+    /**
+     * Each frame: colours and strengths from the sliders, then the shadow
+     * box fitted to what the camera sees.
+     * @param {THREE.Camera} camera @param {THREE.Vector3} focus the skier
+     */
+    update(camera, focus) {
+      sun.color.setHex(T.sunColor);
+      sun.intensity = T.sunIntensity;
+      hemi.color.setHex(T.skyColor);
+      hemi.groundColor.setHex(T.bounceColor);
+      hemi.intensity = T.skyIntensity;
+      fog.color.setHex(H.color);
+      fog.near = H.near;
+      fog.far = Math.max(H.near + 1, H.far);
+      sunDirection(T.sunAzimuthDeg, Math.min(T.sunElevationDeg, 89), dir);
+      // The sky is brightest towards the sun: leaning the sky light that way
+      // lets ripples and grooves show faintly in the shade too.
+      const tilt = (T.skyTiltDeg * Math.PI) / 180, flat = Math.hypot(dir.x, dir.z) || 1;
+      hemi.position.set((Math.sin(tilt) * dir.x) / flat, Math.cos(tilt), (Math.sin(tilt) * dir.z) / flat);
+
+      const size = Math.round(S.mapSize);
+      if (size !== mapSize) {
+        mapSize = size;
+        sun.shadow.mapSize.set(size, size);
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
+      sun.shadow.radius = S.softness;
+      sun.shadow.bias = S.bias;
+      sun.shadow.normalBias = S.normalBias;
+      sun.shadow.intensity = S.darkness;
+
+      groundCorners(camera, heightAt, S.maxDistance, ground);
+      ground.push({ x: focus.x, y: focus.y, z: focus.z });
+      const box = fitShadowBox(ground, dir, { margin: S.margin, step: 2, mapSize });
+      ground.pop();
+      const { r, u, f } = box.basis;
+      const cz = f.x * focus.x + f.y * focus.y + f.z * focus.z;
+      sun.target.position.set(
+        r.x * box.cx + u.x * box.cy + f.x * cz,
+        r.y * box.cx + u.y * box.cy + f.y * cz,
+        r.z * box.cx + u.z * box.cy + f.z * cz);
+      sun.position.copy(sun.target.position).addScaledVector(dir, SUN_BACK);
+      sun.target.updateMatrixWorld();
+      if (cam.right !== box.hw || cam.top !== box.hh) {
+        cam.left = -box.hw; cam.right = box.hw; cam.top = box.hh; cam.bottom = -box.hh;
+        cam.near = 1; cam.far = SUN_BACK * 2;
+        cam.updateProjectionMatrix();
+      }
+    },
+  };
+}

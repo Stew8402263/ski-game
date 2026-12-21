@@ -8,7 +8,7 @@ import { box, castsShadow, mergeParts, partsMaterial } from '../look/parts.js';
 /** @typedef {import('./props.js').SpotSet} SpotSet */
 
 /** A lumpy, flat-bottomed boulder with a cap of snow, about 2 m across at size 1. */
-function rockGeometry() {
+export function rockGeometry() {
   const stone = new THREE.IcosahedronGeometry(1, 0);
   const a = stone.getAttribute('position');
   for (let i = 0; i < a.count; i++) {
