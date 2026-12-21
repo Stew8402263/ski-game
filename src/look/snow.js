@@ -1,5 +1,5 @@
 // The matched look's snow: a lit surface with real relief. Wind ripples,
-// fine grain and broad soft bumps tilt the snow's normal, so the low sun
+// fine wind streaks and broad soft bumps tilt the snow's normal, so the low sun
 // lights one side of every ripple and leaves the other dark, strongly in
 // sunlight and faintly in shade, as in GMA. Ski grooves are drawn with the
 // same light: a bright wall facing the sun and a dark one facing away.
@@ -25,11 +25,13 @@ const reliefGlsl = /* glsl */ `
     const mat2 turn = mat2(0.906, 0.423, -0.423, 0.906);
     vec4 b = texture2D(uRelief, (turn * wp) / (uTile * 1.37) + vec2(0.37, 0.71));
     vec2 rip = (a.rg - 0.5) * 2.0 + ((b.rg - 0.5) * 2.0 * turn) / 1.37;
-    vec2 grn = (a.ba - 0.5) * 2.0;
+    // Fine wind streaks, smaller and turned to run a little uphill to the right, as in GMA.
+    const mat2 streakTurn = mat2(0.883, 0.469, -0.469, 0.883);
+    vec2 str = ((texture2D(uRelief, (streakTurn * wp) / (uTile * 0.5) + vec2(0.13, 0.59)).ba - 0.5) * 2.0 * streakTurn) * 2.0;
     // Three long, gentle waves for broad bumps; together they never repeat in view.
     const vec2 k1 = vec2(0.61, 0.37), k2 = vec2(-0.29, 0.53), k3 = vec2(0.17, -0.71);
     vec2 bump = k1 * cos(dot(wp, k1)) + k2 * cos(dot(wp, k2) + 1.3) + k3 * cos(dot(wp, k3) + 2.1);
-    vec2 slope = rip * uRipple + grn * uGrain + bump * uBumps;
+    vec2 slope = rip * uRipple + str * uStreaks + bump * uBumps;
     vec3 n = normalize(vSnowN / max(vSnowN.y, 0.2) - vec3(slope.x, 0.0, slope.y));
     normal = normalize((viewMatrix * vec4(n, 0.0)).xyz);
   }`;
@@ -51,7 +53,7 @@ export function createSnowSurface(tuning) {
   tex.needsUpdate = true;
 
   const uniforms = {
-    uRelief: { value: tex }, uTile: { value: 6 }, uRipple: { value: 0 }, uGrain: { value: 0 }, uBumps: { value: 0 },
+    uRelief: { value: tex }, uTile: { value: 6 }, uRipple: { value: 0 }, uStreaks: { value: 0 }, uBumps: { value: 0 },
   };
   const ground = new THREE.MeshLambertMaterial();
   ground.onBeforeCompile = (shader) => {
@@ -63,7 +65,7 @@ export function createSnowSurface(tuning) {
         vSnowN = normalize(mat3(modelMatrix) * objectNormal);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uRelief; uniform float uTile, uRipple, uGrain, uBumps;
+        uniform sampler2D uRelief; uniform float uTile, uRipple, uStreaks, uBumps;
         varying vec3 vSnowPos; varying vec3 vSnowN;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl}`);
   };
@@ -122,7 +124,7 @@ export function createSnowSurface(tuning) {
     const r = /** @type {NonNullable<typeof relief>} */ (relief);
     uniforms.uTile.value = tile;
     uniforms.uRipple.value = (r.rippleMax * S.rippleHeight) / 100 / tile;
-    uniforms.uGrain.value = (r.grainMax * S.grainHeight) / 100 / tile;
+    uniforms.uStreaks.value = (r.streakMax * S.streaks) / 100 / tile;
     uniforms.uBumps.value = S.bumps / 100;
     ground.color.setHex(S.color);
     // Normal scale = real steepness: depth per half-width of the groove.

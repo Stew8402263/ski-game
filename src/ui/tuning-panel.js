@@ -52,21 +52,22 @@ export function createTuningPanel(opts) {
   gui.add(actions, 'top').name('⬆️ Back to top');
   gui.add(actions, 'reset').name('↩️ Reset to defaults');
 
-  /** @type {Record<string, GUI>} folders by group */
+  /** @type {Record<string, GUI>} folders by label (groups with the same label share one) */
   const folders = {};
   /** @type {Record<string, GUI>} outer folders by name */
   const outer = {};
   /** @param {string} group */
   function folderFor(group) {
-    if (folders[group]) return folders[group];
-    const [parent, name] = folderPath(groupLabels[group] || group);
+    const label = groupLabels[group] || group;
+    if (folders[label]) return folders[label];
+    const [parent, name] = folderPath(label);
     if (parent && !outer[parent]) {
       outer[parent] = gui.addFolder(parent);
       outer[parent].close();
     }
     const f = (parent ? outer[parent] : gui).addFolder(name);
     f.close();
-    return (folders[group] = f);
+    return (folders[label] = f);
   }
   for (const [path, range] of Object.entries(ranges)) {
     const [min, max, step, label] = range;

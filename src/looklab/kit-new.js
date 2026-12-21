@@ -1,8 +1,8 @@
 // The matched GMA look in the lab, built up one layer at a time. Done so
-// far: colour and light, shadows, and the snow's relief and ski grooves
-// (src/look/light.js, shadow-fit.js, post.js, snow.js). Still today's
-// pieces until their layer: trees and rocks, skier, spray, falling snow
-// and the CSS edge blur.
+// far: colour and light, shadows, the snow's relief and ski grooves, and
+// haze and tilt-shift blur (src/look/light.js, shadow-fit.js, post.js,
+// snow.js, blur.js). Still today's pieces until their layer: trees and
+// rocks, skier, spray and falling snow.
 import * as THREE from 'three';
 import { createLookLight } from '../look/light.js';
 import { createPost } from '../look/post.js';
@@ -48,17 +48,9 @@ export function createNewKit(o) {
     if (obj instanceof THREE.Mesh && !(obj.material instanceof THREE.ShaderMaterial)) obj.receiveShadow = true;
   });
 
-  // Today's CSS edge blur, until the blur layer draws its own.
-  const tilt = /** @type {HTMLElement} */ (document.getElementById('tilt-shift'));
-  let blur = -1, clear = -1, blurAllowed = true;
-  function cssBlur() {
-    const want = blurAllowed ? tuning.look.tiltShiftBlur : 0;
-    if (want === blur && tuning.look.tiltShiftClear === clear) return;
-    blur = want; clear = tuning.look.tiltShiftClear;
-    tilt.style.display = blur > 0 ? 'block' : 'none';
-    tilt.style.setProperty('--tilt-blur', `${blur}px`);
-    tilt.style.setProperty('--tilt-clear', `${Math.round(clear * 100)}%`);
-  }
+  // The picture blurs itself (post.js), so today's CSS edge blur is hidden
+  // (the lab puts it back when it closes).
+  /** @type {HTMLElement} */ (document.getElementById('tilt-shift')).style.display = 'none';
 
   return {
     name: 'new',
@@ -69,7 +61,6 @@ export function createNewKit(o) {
       tracks.update(skier.mesh.position, s, frameTime, true);
       light.update(o.camera, skier.mesh.position);
       snowfall.update(o.camera, frameTime, pixelRatio);
-      cssBlur();
     },
     render() { post.render(scene, o.camera); },
     resize() {},
@@ -80,8 +71,8 @@ export function createNewKit(o) {
         a.needsUpdate = true;
       }
     },
-    get blurOn() { return blur > 0; },
-    setBlurAllowed(v) { blurAllowed = v; },
+    get blurOn() { return post.blurOn; },
+    setBlurAllowed(v) { post.setBlurAllowed(v); },
     dispose() { post.dispose(); snow.dispose(); },
   };
 }

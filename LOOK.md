@@ -38,18 +38,18 @@ Shaded snow is lit only by the sky, so its colour sets the sky light. Sunny snow
 
 GMA's colours compared with each step of the lab, measured as the average over the outlined patches.
 
-| Patch | GMA | Start (today's look) | a: colour and light | b: shadows | c: snow |
-|---|---|---|---|---|---|
-| Sunlit snow | `#8086a8` | `#aaaddd` (ΔE 16.9) | `#8086a8` (ΔE 0) | `#8086a9` (ΔE 0.6) | `#7f85a7` (ΔE 0.4) |
-| Sunlit snow 2 | `#7f85a7` | `#a7abdb` (ΔE 16.5) | `#8086a8` (ΔE 0.4) | `#8085a8` (ΔE 0.7) | `#8287a9` (ΔE 0.9) |
-| Shaded snow | `#446692` | `#778dc9` (ΔE 18.7) | `#456692` (ΔE 0.3) | `#446692` (ΔE 0) | `#446792` (ΔE 0.8) |
-| Lit pine | `#3f4531` | `#48532f` (ΔE 10.9) | `#3b4b37` (ΔE 4.8) | `#43513a` (ΔE 5.9) | `#3e4e39` (ΔE 5.4) |
-| Pine trunk | `#4a3f4d` | not visible | not visible | not visible | not visible |
-| Skier jacket | `#375c62` | `#466d70` (ΔE 7.0) | `#39595f` (ΔE 1.8) | `#456667` (ΔE 5.3) | `#446669` (ΔE 4.6) |
-| Spray | `#aaa0b7` | `#d2d7f2` (ΔE 19.8) | `#b4b8d3` (ΔE 9.5) | `#b4b8d3` (ΔE 9.5) | `#b5b9d4` (ΔE 9.8) |
-| Dark scrub and rock | `#506686` | `#6a7caf` (ΔE 14.5) | `#6c7492` (ΔE 8.1) | `#3e5d83` (ΔE 5.9) | `#3e5c80` (ΔE 5.5) |
-| Far snow (top) | `#7e8aaa` | `#9da5d7` (ΔE 14.7) | `#8086a8` (ΔE 2.7) | `#707ea3` (ΔE 5.6) | `#707ea3` (ΔE 5.6) |
-| Whole picture | `#69799a` | `#9098c0` (ΔE 13.5) | `#6e7895` (ΔE 2.9) | `#677594` (ΔE 1.9) | `#667592` (ΔE 2.8) |
+| Patch | GMA | Start (today's look) | a: colour and light | b: shadows | c: snow | d: haze and blur |
+|---|---|---|---|---|---|---|
+| Sunlit snow | `#8086a8` | `#aaaddd` (ΔE 16.9) | `#8086a8` (ΔE 0) | `#8086a9` (ΔE 0.6) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) |
+| Sunlit snow 2 | `#7f85a7` | `#a7abdb` (ΔE 16.5) | `#8086a8` (ΔE 0.4) | `#8085a8` (ΔE 0.7) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) |
+| Shaded snow | `#446692` | `#778dc9` (ΔE 18.7) | `#456692` (ΔE 0.3) | `#446692` (ΔE 0) | `#446792` (ΔE 0.8) | `#446692` (ΔE 0) |
+| Lit pine | `#3f4531` | `#48532f` (ΔE 10.9) | `#3b4b37` (ΔE 4.8) | `#43513a` (ΔE 5.9) | `#3e4e39` (ΔE 5.4) | `#3f4e39` (ΔE 5.1) |
+| Pine trunk | `#4a3f4d` | not visible | not visible | not visible | not visible | not visible |
+| Skier jacket | `#375c62` | `#466d70` (ΔE 7.0) | `#39595f` (ΔE 1.8) | `#456667` (ΔE 5.3) | `#446669` (ΔE 4.6) | `#446669` (ΔE 4.6) |
+| Spray | `#aaa0b7` | `#d2d7f2` (ΔE 19.8) | `#b4b8d3` (ΔE 9.5) | `#b4b8d3` (ΔE 9.5) | `#b5b9d4` (ΔE 9.8) | `#b5b9d4` (ΔE 9.8) |
+| Dark scrub and rock | `#506686` | `#6a7caf` (ΔE 14.5) | `#6c7492` (ΔE 8.1) | `#3e5d83` (ΔE 5.9) | `#3e5c80` (ΔE 5.5) | `#586b8d` (ΔE 2.7) |
+| Far snow (top) | `#7e8aaa` | `#9da5d7` (ΔE 14.7) | `#8086a8` (ΔE 2.7) | `#707ea3` (ΔE 5.6) | `#707ea3` (ΔE 5.6) | `#7883a5` (ΔE 2.9) |
+| Whole picture | `#69799a` | `#9098c0` (ΔE 13.5) | `#6e7895` (ΔE 2.9) | `#677594` (ΔE 1.9) | `#667592` (ΔE 2.8) | `#6a7795` (ΔE 2.0) |
 
 The lab's patches sit on the same kind of surface as GMA's (sunny snow, shade, a lit tree), but not always in the same spot, because the lab's trees stand in slightly different places. From layer b on, the shaded-snow patch sits in the shade band along the bottom, which is solid shade in both pictures.
 
@@ -121,11 +121,15 @@ Picture: `reference/look/00-start.jpg`.
 - **GMA:** the top of the frame (furthest away) fades toward a pale, slightly warm haze, which softens contrast on the far trees and snow. It's subtle: the far snow (`#7e8aaa`) is only a little lighter and greener than the near snow.
 - **Ours:** no visible haze. The top is as crisp and colourful as the bottom.
 - **Fix:** layer d.
+- **Done in v0.14.4:** distance haze in a pale lavender grey (`#a3a6c4`), starting 30 m from the camera. It lightens the far snow and softens the far trees a little; the far-snow and rock patches moved from ΔE 5.6 and 5.5 to 2.9 and 2.7.
 
 ### 10. Screen blur
 - **GMA:** a tilt-shift effect. A sharp band runs across the middle around the skier. The top and bottom quarter of the frame get steadily blurrier (the top trees, the rocks, the snowflakes at the bottom), and the edges are softened a little too.
 - **Ours:** a light CSS blur on the top and bottom edges. It's narrower and weaker, so the top trees look sharp.
 - **Fix:** layer d (done in the picture itself, at quarter size so it stays fast).
+- **Correction after a closer look:** in this shot GMA's blur is mild. Its top trees and the snow by the rocks are only a little soft, and the bottom snow is sharp (the soft discs at the bottom are out-of-focus snowflakes, layer f). A first try with a strong blur looked much blurrier than GMA, so the defaults are gentle.
+- **Done in v0.14.4:** the picture makes its own tilt-shift blur. It's shrunk to a quarter of its width and height, blurred there across and down, and mixed back in above and below a sharp band around the skier (and a little at the sides). That costs 3 extra small passes instead of the CSS blur, which the lab now hides. The quality ladder's "drop the blur" step turns it off. There's also an optional soft glow (off by default). All settings are in **Look › Haze & blur**.
+- **Also in v0.14.4 (snow):** GMA's snow close to the camera has fine wind streaks running a little uphill to the right. Fine streaks now sit under the ripples (they replaced the plain grain, which barely showed).
 
 ### 11. HUD
 - **GMA in this shot:** a "Rewind" tip box at the top left (a see-through dark rounded box with a small title and white text). A big "30p" score with "+5m Rail" under it, in a narrow yellow font with a soft shadow, at the right middle. Pole icons on the left and right edges at about three-quarters height: bigger than ours, white and see-through. A map marker icon at the top right.
@@ -142,6 +146,7 @@ Each step saves `reference/look/NN-name.jpg` (Before | After | GMA, with the col
 | a. Colour and light | v0.14.1 | `01-color-light.jpg` | A new light and picture pipeline for the matched look (the lab's **Look** button switches between the two). The sun is low (18°) and comes from the right and a little downhill, in a warm peach (`#ffdfd2`). The sky light is a strong blue (`#63a9ff`), which colours the shade. The scene is drawn off-screen, then one colour-grade pass sets brightness (0.8), the darkest colour (a dark green-blue, `#1b2420`, like GMA's darkest tree shade), the brightest colour (`#f0ecf8`), a light vignette and dither. The light colours were solved from the measured snow colours, so sunny and shaded snow now match GMA almost exactly. Trees, spray and rocks are still off: their own layers fix them. |
 | b. Shadows | v0.14.2 | `02-shadows.jpg` | The sun is now 26° high, straight from the right. The shadow area follows the camera, so shadows are long and crisp, with sliders for sharpness (map size), edge softness, speckle fixes (bias) and darkness in **Look › Shadows**. Forests just off the right edge cast the big shade areas GMA has in the top right and along the bottom. The light colours were solved again for the new sun angle, so sunny and shaded snow still match GMA (ΔE 0.6 and 0). |
 | c. Snow | v0.14.3 | `03-snow.jpg` | The snow has wind ripples, grain and broad bumps that catch the low sun, and ski tracks are lit grooves with a bright wall and a dark wall. The sky light leans 50° towards the sun and the light bounced up from the snow is darker (`#303040`), so relief shows a little in the shade too; the light colours were solved again so sunny and shaded snow still match GMA. New sliders in **Look › Snow & tracks** (snow colour, ripple size and height, grain, bumps, groove depth, width and gap) and **Look › Colour & light** (sky light lean). |
+| d. Haze and blur | v0.14.4 | `04-haze-blur.jpg` | Distance haze, and a tilt-shift blur made at quarter size in the picture pipeline (sharp around the skier, softer at the top, bottom and sides), replacing the CSS edge blur in the lab. Fine wind streaks in the snow. The far-snow and rock patches are now within ΔE 3 of GMA, and the whole picture within ΔE 2. |
 
 ## Performance (lab)
 
@@ -153,6 +158,7 @@ Budget: under 150 draw calls and 300k triangles, one shadow-casting light, pixel
 | a | 18 | 48,138 | 1 (colour grade), with 4× antialiasing on the off-screen picture |
 | b | 18 | 58,926 | 1, plus the sun's 2048 × 2048 shadow map (the off-screen forests add about 10k triangles) |
 | c | 18 | 58,926 | 1 (the snow reads one small texture twice; the grooves are part of the tracks' single draw call) |
+| d | 21 | 58,932 | 4: shrink, blur across, blur down (all at quarter size), then the colour grade |
 
 The cloud computer has no graphics chip, so its timings say nothing about the phone. Corey reads the fps from the lab's stats line on the inner screen.
 

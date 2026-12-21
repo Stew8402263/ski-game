@@ -1,8 +1,10 @@
-// The last full-screen pass of the matched look: takes the drawn scene and
-// applies the colour grade, like a photo filter. Brightness, contrast and
-// saturation; a colour tint for the shadows and one for the highlights; the
-// darkest and brightest colours the picture may reach; a soft vignette; and
-// a little dither so smooth gradients don't show bands.
+// The last full-screen pass of the matched look: takes the drawn scene,
+// mixes in the blurred copy towards the edges (tilt-shift, see blur.js) and
+// a soft glow, then applies the colour grade, like a photo filter.
+// Brightness, contrast and saturation; a colour tint for the shadows and one
+// for the highlights; the darkest and brightest colours the picture may
+// reach; a soft vignette; and a little dither so smooth gradients don't
+// show bands.
 import * as THREE from 'three';
 
 /** sRGB 0..1 to linear light. @param {number} v */
@@ -40,7 +42,8 @@ const vertexShader = /* glsl */ `
   }`;
 
 const fragmentShader = /* glsl */ `
-  uniform sampler2D tScene;
+  uniform sampler2D tScene, tBlur;
+  uniform float uHasBlur, uBlur, uFocusY, uClear, uRamp, uEdge, uGlow, uGlowFrom;
   uniform float uExposure, uContrast, uSaturation, uBalance;
   uniform vec3 uShadowTint, uHighlightTint, uLift, uGain;
   uniform float uVignette, uVignetteSize, uDither;
@@ -57,7 +60,16 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
-    vec3 c = texture2D(tScene, vUv).rgb * uExposure;
+    vec3 c = texture2D(tScene, vUv).rgb;
+    if (uHasBlur > 0.5) {
+      // Tilt-shift: sharp across the skier's band, blurred above, below and at the sides (tiltMask in blur.js).
+      vec3 soft = texture2D(tBlur, vUv).rgb;
+      float band = smoothstep(uClear, uClear + uRamp, abs(1.0 - vUv.y - uFocusY));
+      float side = uEdge * smoothstep(0.5, 1.0, abs(vUv.x - 0.5) * 2.0);
+      c = mix(c, soft, uBlur * max(band, side));
+      c += uGlow * max(soft - uGlowFrom, 0.0);
+    }
+    c *= uExposure;
     // Contrast around mid grey, done on a log scale like a camera.
     c = 0.18 * pow(max(c, vec3(1e-5)) / 0.18, vec3(uContrast));
     float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -80,7 +92,9 @@ export function createCompositeMaterial() {
     vertexShader, fragmentShader,
     depthTest: false, depthWrite: false,
     uniforms: {
-      tScene: { value: null },
+      tScene: { value: null }, tBlur: { value: null },
+      uHasBlur: { value: 0 }, uBlur: { value: 0 }, uFocusY: { value: 0.6 }, uClear: { value: 0.2 }, uRamp: { value: 0.3 },
+      uEdge: { value: 0 }, uGlow: { value: 0 }, uGlowFrom: { value: 1 },
       uExposure: { value: 1 }, uContrast: { value: 1 }, uSaturation: { value: 1 }, uBalance: { value: 0 },
       uShadowTint: { value: new THREE.Vector3(1, 1, 1) }, uHighlightTint: { value: new THREE.Vector3(1, 1, 1) },
       uLift: { value: new THREE.Vector3(0, 0, 0) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
@@ -91,13 +105,24 @@ export function createCompositeMaterial() {
 }
 
 /**
- * Copies the grade sliders into the material (cheap; each frame).
+ * Copies the grade and blur sliders into the material (cheap; each frame).
  * @param {THREE.ShaderMaterial} mat
  * @param {typeof import('../config/tuning.js').tuning.lookGrade} G
+ * @param {typeof import('../config/tuning.js').tuning.lookBlur} B
+ * @param {THREE.Texture | null} blurred the blurred copy, or null when the blur is off
  * @param {number} aspect width / height
  */
-export function updateComposite(mat, G, aspect) {
+export function updateComposite(mat, G, B, blurred, aspect) {
   const u = mat.uniforms;
+  u.tBlur.value = blurred;
+  u.uHasBlur.value = blurred ? 1 : 0;
+  u.uBlur.value = B.amount;
+  u.uFocusY.value = B.focusY;
+  u.uClear.value = B.clear;
+  u.uRamp.value = B.ramp;
+  u.uEdge.value = B.edge;
+  u.uGlow.value = B.glow;
+  u.uGlowFrom.value = B.glowFrom;
   u.uExposure.value = G.exposure;
   u.uContrast.value = G.contrast;
   u.uSaturation.value = G.saturation;

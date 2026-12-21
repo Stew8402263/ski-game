@@ -4,6 +4,7 @@ import { sunDirection } from '../src/look/light.js';
 import { srgbToLinear, hexToLinear, hexToSrgb, tintFactor } from '../src/look/composite.js';
 import { lightBasis, fitShadowBox, groundCorners } from '../src/look/shadow-fit.js';
 import { tileNoise, reliefHeights, packSlopes, grooveNormals } from '../src/look/snow-maps.js';
+import { blurTaps, tiltMask, MAX_TAPS } from '../src/look/blur.js';
 
 describe('the matched look: sun', () => {
   it('points the way the azimuth and height say', () => {
@@ -113,11 +114,11 @@ describe('the matched look: snow relief', () => {
     }
   });
 
-  it('ripples and grain wrap at the tile edges, so the snow shows no seams', () => {
+  it('ripples and streaks wrap at the tile edges, so the snow shows no seams', () => {
     const size = 64;
-    const { ripple, grain } = reliefHeights(size);
+    const { ripple, streak } = reliefHeights(size);
     // The step across the wrap is no bigger than the biggest step inside the tile.
-    for (const g of [ripple, grain]) {
+    for (const g of [ripple, streak]) {
       let inside = 0, wrap = 0;
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size - 1; x++) inside = Math.max(inside, Math.abs(g[y * size + x + 1] - g[y * size + x]));
@@ -129,10 +130,10 @@ describe('the matched look: snow relief', () => {
 
   it('packs slopes into bytes centred on flat, with the steepest slope filling the byte', () => {
     const size = 32;
-    const { data, rippleMax, grainMax } = packSlopes(reliefHeights(size), size);
+    const { data, rippleMax, streakMax } = packSlopes(reliefHeights(size), size);
     expect(data.length).toBe(size * size * 4);
     expect(rippleMax).toBeGreaterThan(0);
-    expect(grainMax).toBeGreaterThan(0);
+    expect(streakMax).toBeGreaterThan(0);
     for (const pair of [[0, 1], [2, 3]]) {
       let lo = 255, hi = 0, sum = 0;
       for (let i = 0; i < data.length; i += 4) {
@@ -155,5 +156,34 @@ describe('the matched look: snow relief', () => {
       expect(px[i * 4 + 2]).toBeGreaterThan(127); // always facing up
       expect(tilt(i)).toBeCloseTo(-tilt(n - 1 - i), 1); // the same both sides
     }
+  });
+});
+
+describe('the matched look: tilt-shift blur', () => {
+  it('blur weights add up to 1, so the picture keeps its brightness', () => {
+    for (const sigma of [0.3, 1, 2.5, 5, 20]) {
+      const { offsets, weights } = blurTaps(sigma);
+      expect(offsets.length).toBe(MAX_TAPS + 1);
+      // The middle read counts once, every other read twice (both sides).
+      const total = weights[0] + 2 * weights.slice(1).reduce((a, b) => a + b, 0);
+      expect(total).toBeCloseTo(1, 9);
+      expect(offsets[0]).toBe(0);
+      for (let i = 2; i < offsets.length; i++) if (weights[i] > 0) expect(offsets[i]).toBeGreaterThan(offsets[i - 1]);
+    }
+  });
+
+  it('is sharp across the skier band and grows towards the top, bottom and sides', () => {
+    const o = { focusY: 0.55, clear: 0.3, ramp: 0.35, edge: 0.2 };
+    expect(tiltMask(0.5, 0.55, o)).toBe(0);
+    expect(tiltMask(0.5, 0.3, o)).toBe(0);
+    let last = -1;
+    for (const y of [0.25, 0.2, 0.1, 0]) {
+      const m = tiltMask(0.5, y, o);
+      expect(m).toBeGreaterThan(last);
+      last = m;
+    }
+    expect(tiltMask(0.5, -1, o)).toBe(1);
+    expect(tiltMask(0, 0.55, o)).toBeCloseTo(0.2, 9); // the side edge only
+    expect(tiltMask(0.5, 0.55, { ...o, edge: 1 })).toBe(0);
   });
 });

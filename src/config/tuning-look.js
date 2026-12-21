@@ -40,14 +40,34 @@ export const lookTuning = {
     /** Wind ripples: the size of one repeat of the pattern (about 12 ripples across), and their height (cm). */
     rippleSize: 7.5,
     rippleHeight: 1.8,
-    /** Fine grain in the snow's surface, height in cm. */
-    grainHeight: 0.1,
+    /** Fine wind streaks in the snow's surface, height in cm. */
+    streaks: 0.5,
     /** Broad, gentle bumps several metres across, height in cm. */
     bumps: 5,
     /** Ski grooves: how deep (cm), how wide each one is, and how far apart the two are (m, centre to centre). */
     grooveDepth: 10,
     grooveWidth: 0.4,
     grooveGap: 0.4,
+  },
+  lookHaze: {
+    /** Distance haze: its colour, where it starts and where the view would be lost in it (m from the camera). */
+    color: 0xa3a6c4,
+    near: 30,
+    far: 220,
+  },
+  lookBlur: {
+    /** Tilt-shift blur: how strong (0 = off) and how big, in screen points. */
+    amount: 0.6,
+    size: 2,
+    /** The sharp band: where it sits (0 = top, 1 = bottom), half its height, and how far the blur takes to build up. */
+    focusY: 0.55,
+    clear: 0.3,
+    ramp: 0.35,
+    /** Blur towards the left and right edges (0 = none). */
+    edge: 0.2,
+    /** A soft glow around bright things: how much, and how bright a thing must be to glow (0 to 1). */
+    glow: 0,
+    glowFrom: 0.6,
   },
   lookGrade: {
     /** Overall brightness (1 = as drawn). */
@@ -120,11 +140,22 @@ export const lookRanges = {
   'lookSnow.color': [0, 0xffffff, 0, 'Snow colour'],
   'lookSnow.rippleSize': [1, 20, 0.5, 'Wind ripple pattern size (m)'],
   'lookSnow.rippleHeight': [0, 5, 0.05, 'Wind ripple height (cm)'],
-  'lookSnow.grainHeight': [0, 1, 0.01, 'Snow grain height (cm)'],
+  'lookSnow.streaks': [0, 2, 0.01, 'Fine wind streaks height (cm)'],
   'lookSnow.bumps': [0, 30, 0.5, 'Broad bumps height (cm)'],
   'lookSnow.grooveDepth': [0, 20, 0.5, 'Ski groove depth (cm)'],
   'lookSnow.grooveWidth': [0.05, 0.6, 0.01, 'Ski groove width (m)'],
   'lookSnow.grooveGap': [0.1, 0.8, 0.01, 'Gap between the two grooves (m)'],
+  'lookHaze.color': [0, 0xffffff, 0, 'Haze colour'],
+  'lookHaze.near': [0, 200, 1, 'Haze starts (m)'],
+  'lookHaze.far': [20, 2000, 10, 'Haze is solid at (m)'],
+  'lookBlur.amount': [0, 1, 0.01, 'Tilt-shift blur (0 = off)'],
+  'lookBlur.size': [0.5, 12, 0.1, 'Blur size (points)'],
+  'lookBlur.focusY': [0, 1, 0.01, 'Sharp band position (0 = top)'],
+  'lookBlur.clear': [0, 0.6, 0.01, 'Sharp band half-height'],
+  'lookBlur.ramp': [0.01, 1, 0.01, 'Blur build-up'],
+  'lookBlur.edge': [0, 1, 0.01, 'Blur at the sides'],
+  'lookBlur.glow': [0, 1, 0.01, 'Soft glow'],
+  'lookBlur.glowFrom': [0, 1, 0.01, 'Glow starts at brightness'],
   'lookGrade.exposure': [0, 2, 0.01, 'Brightness'],
   'lookGrade.contrast': [0.5, 1.5, 0.01, 'Contrast'],
   'lookGrade.saturation': [0, 2, 0.01, 'Colour strength'],
@@ -159,5 +190,7 @@ export const lookLabels = {
   lookGrade: 'Look › Colour grade',
   lookShadow: 'Look › Shadows',
   lookSnow: 'Look › Snow & tracks',
+  lookHaze: 'Look › Haze & blur',
+  lookBlur: 'Look › Haze & blur',
   lookLab: 'Look › Lab camera & skier',
 };

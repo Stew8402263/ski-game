@@ -1,16 +1,21 @@
 // The matched look's picture pipeline. The scene is drawn into an
 // off-screen picture first (with antialiasing, in 8-bit sRGB like the
-// screen), then one full-screen pass grades it onto the screen. Draw calls
-// and triangles are counted over every pass, so the lab's numbers stay honest.
+// screen). A quarter-size blurred copy is made from it (blur.js), then one
+// full-screen pass mixes the two and grades the result onto the screen.
+// Draw calls and triangles are counted over every pass, so the lab's
+// numbers stay honest.
 import * as THREE from 'three';
 import { createCompositeMaterial, updateComposite } from './composite.js';
+import { createBlur } from './blur.js';
 
 /**
  * @param {THREE.WebGLRenderer} renderer
  * @param {typeof import('../config/tuning.js').tuning} tuning read live each frame
  */
 export function createPost(renderer, tuning) {
-  const G = tuning.lookGrade;
+  const G = tuning.lookGrade, B = tuning.lookBlur;
+  const blur = createBlur(renderer);
+  let blurAllowed = true, blurActive = false;
   /** @type {THREE.WebGLRenderTarget | null} */
   let target = null;
   const size = new THREE.Vector2();
@@ -43,14 +48,21 @@ export function createPost(renderer, tuning) {
       const t = fit();
       renderer.setRenderTarget(t);
       renderer.render(scene, camera);
+      blurActive = blurAllowed && (B.amount > 0 || B.glow > 0);
+      const blurred = blurActive ? blur.render(t.texture, size.x, size.y, B.size * renderer.getPixelRatio()) : null;
       renderer.setRenderTarget(null);
       composite.uniforms.tScene.value = t.texture;
-      updateComposite(composite, G, size.x / Math.max(1, size.y));
+      updateComposite(composite, G, B, blurred, size.x / Math.max(1, size.y));
       renderer.render(screen, screenCam);
     },
     /** Extra full-screen passes this pipeline adds (for the stats). */
-    get passes() { return 1; },
+    get passes() { return blurActive ? 4 : 1; },
+    /** Whether the blur is drawing (the quality governor turns it off first when fps drops). */
+    get blurOn() { return blurActive; },
+    /** @param {boolean} v */
+    setBlurAllowed(v) { blurAllowed = v; },
     dispose() {
+      blur.dispose();
       target?.dispose();
       target = null;
       quad.geometry.dispose();

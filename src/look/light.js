@@ -1,5 +1,5 @@
-// The matched look's light: one low, warm sun that casts every shadow, and
-// blue light from the sky that fills the shade. The sun's shadow box is
+// The matched look's light and air: one low, warm sun that casts every
+// shadow, blue light from the sky that fills the shade, and distance haze. The sun's shadow box is
 // fitted to the ground the camera sees (shadow-fit.js), so shadows stay
 // sharp; softness, bias and darkness are sliders (Look › Shadows).
 import * as THREE from 'three';
@@ -41,6 +41,10 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
   const cam = /** @type {THREE.OrthographicCamera} */ (sun.shadow.camera);
   cam.layers.set(1); // only things marked by castsShadow
   scene.add(hemi, sun, sun.target);
+  // Distance haze: the far snow and trees fade towards a pale, cool colour.
+  const H = tuning.lookHaze;
+  const fog = new THREE.Fog(H.color, H.near, H.far);
+  scene.fog = fog;
   let mapSize = 0;
   const dir = new THREE.Vector3();
   const ground = Array.from({ length: 5 }, () => ({ x: 0, y: 0, z: 0 }));
@@ -58,6 +62,9 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
       hemi.color.setHex(T.skyColor);
       hemi.groundColor.setHex(T.bounceColor);
       hemi.intensity = T.skyIntensity;
+      fog.color.setHex(H.color);
+      fog.near = H.near;
+      fog.far = Math.max(H.near + 1, H.far);
       sunDirection(T.sunAzimuthDeg, Math.min(T.sunElevationDeg, 89), dir);
       // The sky is brightest towards the sun: leaning the sky light that way
       // lets ripples and grooves show faintly in the shade too.
