@@ -1,10 +1,12 @@
 // The test slope: one long run with gentle, medium and steep sections, a flat
 // area, rollers and a mogul field, with banks at the edges, marker poles and
-// cone "trees", plus three kickers (small, medium, large) with orange poles
-// at each lip. Rebuilds itself when the slope numbers change in the panel.
+// cone "trees", three kickers (small, medium, large) with orange poles
+// at each lip, and the park line of rails and boxes. Rebuilds itself when the slope numbers change in the panel.
 import * as THREE from 'three';
 import { createTerrainShape } from './terrain-shape.js';
 import { kickerHeight } from './kickers.js';
+import { parkFeatures } from './park.js';
+import { buildParkMeshes } from './park-mesh.js';
 
 /**
  * @typedef {object} Slope
@@ -81,6 +83,8 @@ export function createSlope(scene, tuning) {
 
   function build() {
     const shape = slope.shape;
+    shape.rails = parkFeatures(shape.heightAt, tuning.park);
+    buildParkMeshes(group, shape.rails, shape.heightAt);
     const s = tuning.slope;
     const rows = rowDistances(shape, 60);
     const cols = columnPositions(shape);
@@ -192,6 +196,7 @@ export function createSlope(scene, tuning) {
     for (const child of [...group.children]) {
       group.remove(child);
       if (child instanceof THREE.Mesh && !(child instanceof THREE.InstancedMesh)) child.geometry.dispose();
+      // (Shared materials are kept; park meshes make their own each build, which is fine for rare rebuilds.)
       if (child instanceof THREE.InstancedMesh) child.dispose();
     }
     slope.shape = createTerrainShape(tuning.slope, tuning.jumps);

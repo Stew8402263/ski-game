@@ -3,6 +3,7 @@
 import { lipAhead, lipTiming, lateTiming, popSpeed } from './jump.js';
 import { landingErrors, gradeLanding } from '../tricks/landing.js';
 import { readAir, isRotating, bothVertical } from '../tricks/air-gestures.js';
+import { catchRail } from './rail.js';
 import { spinBody, slerp, fromForwardUp, fromHeadingUp, upOf, forwardOf } from '../tricks/quat.js';
 
 /** @typedef {import('./physics.js').SkierState} SkierState */
@@ -154,6 +155,10 @@ export function stepAir(s, input, terrain, t, dt) {
   s.x += s.vx * dt;
   s.y += s.vy * dt;
   s.z += s.vz * dt;
+  if (terrain.rails && catchRail(s, s.y - s.vy * dt, terrain, t)) {
+    s.speed = Math.hypot(s.vx, s.vy, s.vz);
+    return;
+  }
   if (!s.spinTapUsed && terrain.trees && bothVertical(input, k) === -1 && s.vy < 0) checkSpinTap(s, terrain.trees, k);
   const ground = terrain.heightAt(s.x, s.z);
   if (s.y <= ground) touchDown(s, terrain, ground, t, input);

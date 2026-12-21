@@ -8,12 +8,16 @@
 
 /**
  * @typedef {object} Segment
- * @property {import('./air-gestures.js').AirClass | 'spintap'} cls
+ * @property {import('./air-gestures.js').AirClass | 'spintap' | 'rail'} cls
  * @property {number} yaw degrees turned around the skier's up axis (signed)
  * @property {number} pitch degrees around their right axis (+ = backwards)
  * @property {number} roll degrees around their back axis
  * @property {number} time seconds the gesture was held
  * @property {number} layout seconds of it spent in layout style
+ * @property {number} [dist] rail slides: metres slid
+ * @property {number} [feature] rail slides: which rail or box
+ * @property {string} [label] rail slides: "Rail", "Long box"…
+ * @property {'rail' | 'box'} [railKind]
  */
 
 /**
@@ -24,6 +28,7 @@
  * @property {number} rolls whole rolls
  * @property {string} kind which family it is, for scoring
  * @property {boolean} layout
+ * @property {number} [dist] metres slid, for rails and boxes
  */
 
 /**
@@ -63,6 +68,12 @@ export function nameSegment(seg, t) {
   const mk = (name, kind) => ({ name, spin, flips, rolls, kind, layout });
   switch (seg.cls) {
     case 'spintap': return mk('Spin Tap', 'spintap');
+    case 'rail': {
+      const dist = seg.dist || 0;
+      if (dist < 0.5) return null;
+      const name = `${Math.round(dist)}m ${seg.label || 'Rail'}${spin >= 180 ? ` ${spin}` : ''}`;
+      return { ...mk(name, seg.railKind || 'rail'), dist };
+    }
     case 'shifty': return seg.time >= t.shiftyMinTime ? mk('Shifty', 'shifty') : null;
     case 'flip':
       if (flips >= 1) return mk(`${layout ? 'Layout ' : ''}${times(flips)}${flipWord}`, 'flip');
@@ -92,7 +103,7 @@ export function nameSegment(seg, t) {
  * @param {Segment} a @param {Segment} b
  */
 export function sameTrick(a, b) {
-  if (a.cls !== b.cls || a.cls === 'spintap' || a.cls === 'shifty') return false;
+  if (a.cls !== b.cls || a.cls === 'spintap' || a.cls === 'shifty' || a.cls === 'rail') return false;
   const sign = (/** @type {Segment} */ s) => Math.sign(s.yaw) * 4 + Math.sign(s.pitch) * 2 + Math.sign(s.roll);
   return sign(a) === sign(b);
 }

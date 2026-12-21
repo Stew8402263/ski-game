@@ -8,6 +8,7 @@
 
 import { leavesSnow, takeOff, jumpFromSnow, stepAir, wrap } from './air.js';
 import { bothVertical } from '../tricks/air-gestures.js';
+import { stepRail } from './rail.js';
 
 const DEG = Math.PI / 180;
 
@@ -58,6 +59,11 @@ const DEG = Math.PI / 180;
  * @property {boolean} spinTap true on the step a spin tap happens
  * @property {boolean} spinTapUsed this flight already had its spin tap
  * @property {number} tapSpin seconds of spin-tap spin left
+ * @property {number} rail index of the rail or box being slid (-1 = none)
+ * @property {number} railYaw ski direction on the bar, radians (0 = forwards, ±π = switch)
+ * @property {number} railYawRate spin on the bar, radians per second
+ * @property {number} railTime seconds on this bar
+ * @property {number} railBalance -1..1, tipping (± 1 = falls off)
  */
 
 /**
@@ -77,7 +83,7 @@ const DEG = Math.PI / 180;
  * @property {number} ry
  */
 
-/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt' | 'normalAt'> & { trees?: import('./air.js').Tree[] }} Terrain */
+/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt' | 'normalAt'> & { trees?: import('./air.js').Tree[], rails?: import('../world/park.js').RailFeature[] }} Terrain */
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
 /** @returns {SkierInput} */
@@ -104,6 +110,7 @@ export function createSkierState(terrain, x, z, speed = 0) {
     ux: 0, uy: 1, uz: 0, wobble: 0, grace: 0, landed: null, lastErrors: null,
     qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0, airClass: 'none', airStyle: '', spread: 0, shifty: 0,
     switch: false, takeoffSwitch: false, press: 0, switchLock: false, switchBack: 1, spinTap: false, spinTapUsed: false, tapSpin: 0,
+    rail: -1, railYaw: 0, railYawRate: 0, railTime: 0, railBalance: 0,
   };
 }
 
@@ -137,6 +144,10 @@ export function stepSkier(s, input, terrain, t, dt) {
   s.switchBack += dt;
   if (s.wobble > 0) s.wobble = Math.max(0, s.wobble - dt);
   if (s.grace > 0) s.grace = Math.max(0, s.grace - dt);
+  if (s.rail >= 0) {
+    stepRail(s, input, terrain, t, dt);
+    return;
+  }
   if (s.airborne) {
     stepAir(s, input, terrain, t, dt);
     return;

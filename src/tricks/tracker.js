@@ -24,8 +24,11 @@ import { scoreJump } from './scoring.js';
 
 const DEG = 180 / Math.PI;
 
-/** @param {Tuning} tuning */
-export function createTrickTracker(tuning) {
+/**
+ * @param {Tuning} tuning
+ * @param {() => import('../world/park.js').RailFeature[]} [rails] the park's bars, for slide names
+ */
+export function createTrickTracker(tuning, rails) {
   /** @type {Segment[]} */
   let segs = [];
   /** @type {Segment | null} */
@@ -59,14 +62,26 @@ export function createTrickTracker(tuning) {
     step(s, dt) {
       /** @type {TrickEvent | null} */
       let event = null;
-      if (s.airborne && !flying) {
+      const inCombo = s.airborne || s.rail >= 0;
+      if (inCombo && !flying) {
         flying = true;
         segs = [];
         cur = null;
         takeoffSwitch = s.takeoffSwitch;
         if (!wasPressing) resetChain();
       }
-      if (flying && s.airborne) {
+      if (flying && s.rail >= 0) {
+        // Sliding a rail or box: one segment per bar, counting metres and spin.
+        if (!cur || cur.cls !== 'rail' || cur.feature !== s.rail) {
+          const f = rails ? rails()[s.rail] : undefined;
+          cur = { ...segment('rail'), dist: 0, feature: s.rail, label: f ? f.name : 'Rail', railKind: f ? f.kind : 'rail' };
+          segs.push(cur);
+        }
+        cur.dist = (cur.dist || 0) + s.speed * dt;
+        cur.yaw += s.railYawRate * dt * DEG;
+        cur.time += dt;
+      } else if (flying && s.airborne) {
+        if (cur && cur.cls === 'rail') cur = null;
         if (s.spinTap) { cur = segment('spintap'); segs.push(cur); }
         const cls = s.airClass;
         if ((isRotating(cls) || cls === 'shifty') && s.tapSpin <= 0 && (!cur || cur.cls !== cls)) {
@@ -85,26 +100,29 @@ export function createTrickTracker(tuning) {
         }
       } else if (flying) {
         flying = false;
-        if (s.landed) {
+        // A short hop off the end of a rail isn't graded, but the slide still counts.
+        const grade = s.landed ? s.landed.grade : segs.some((g) => g.cls === 'rail') && s.fallTimer <= 0 ? 'Good' : null;
+        const airTime = s.landed ? s.landed.airTime : s.airTime;
+        if (grade) {
           const tricks = tricksFrom(segs, tuning.tricks);
           const names = tricks.map((t) => t.name);
-          if (s.landed.grade === 'Crash') {
+          if (grade === 'Crash') {
             resetChain();
             event = {
               grade: 'Crash', name: comboName(tricks, takeoffSwitch), points: 0, multiplier: 1,
-              chainTotal: 0, chainJumps: 0, airTime: s.landed.airTime, switchLanding: false,
+              chainTotal: 0, chainJumps: 0, airTime, switchLanding: false,
             };
           } else {
             const r = scoreJump({
-              tricks, chain, lastJump, switchTakeoff: takeoffSwitch, grade: s.landed.grade, p: tuning.scoring,
+              tricks, chain, lastJump, switchTakeoff: takeoffSwitch, grade, p: tuning.scoring,
             });
             chain.push(...names);
             chainTotal += r.points;
             chainJumps += 1;
             total += r.points;
             event = {
-              grade: s.landed.grade, name: comboName(tricks, takeoffSwitch), points: r.points,
-              multiplier: r.multiplier, chainTotal, chainJumps, airTime: s.landed.airTime, switchLanding: s.switch,
+              grade, name: comboName(tricks, takeoffSwitch), points: r.points,
+              multiplier: r.multiplier, chainTotal, chainJumps, airTime, switchLanding: s.switch,
             };
           }
           lastJump = names;
@@ -113,7 +131,7 @@ export function createTrickTracker(tuning) {
         cur = null;
       }
       // The chain ends once you're on the snow without a press.
-      if (!s.airborne && s.press <= 0 && !wasPressing) resetChain();
+      if (!s.airborne && s.rail < 0 && s.press <= 0 && !wasPressing) resetChain();
       wasPressing = s.press > 0;
       return event;
     },
