@@ -1,0 +1,96 @@
+// The whole mountain as pure maths, from layout.js: ground, trees, jumps,
+// rails, the gondola and things to crash into. No Three.js here, so the
+// tests and scripts/mountain/sim.mjs can ski it without drawing anything.
+import { layout, toWorld } from './layout.js';
+import { buildGround } from './terrain-build.js';
+import { createHeightfield } from './heightfield.js';
+import { maskAt, placeTrees } from './masks.js';
+import { buildLiftLine } from './lift-line.js';
+import { buildJumps, buildObstacles, jumpHeight } from './jumps.js';
+import { parkFeatures } from '../park.js';
+
+/** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
+
+/**
+ * Everything about the mountain that needs no drawing: ground, trees, jumps,
+ * rails, lift and things to crash into. The tests and the game share it.
+ * @param {Tuning} tuning
+ * @param {import('./layout.js').Layout} [L]
+ */
+export function buildMountain(tuning, L = layout) {
+  const T = tuning.mountain;
+  const ground = buildGround(L, T);
+  const hf = createHeightfield(ground.grid, ground.heights);
+
+  const G = L.gondola, span = G.bottom[1] - G.top[1];
+  const lift = buildLiftLine({
+    name: G.name, bottom: toWorld(G.bottom), top: toWorld(G.top), exit: toWorld(L.summit.at),
+    towers: [...G.towers].sort((a, b) => b - a).map((down) => (G.bottom[1] - down) / span),
+  }, hf, { towerHeight: T.towerHeight, stationHeight: 6, clearance: 8 });
+
+  const jumps = buildJumps(L, ground.paths, tuning.jumps);
+  /** Ground plus jumps. @param {number} x @param {number} z */
+  function heightAt(x, z) {
+    let h = hf.heightAt(x, z);
+    for (const j of jumps) h += jumpHeight(j, x, z);
+    return h;
+  }
+
+  const park = toWorld(L.park.start), R = L.park.rails;
+  const rails = parkFeatures((x, z) => hf.heightAt(x + park.x, z + park.z),
+    { ...tuning.park, x: -R.across, boxAt: R.boxAt, railAt: R.railAt, longBoxAt: 0, longRailAt: R.longRailAt })
+    .map((r) => ({ ...r, x: r.x + park.x, s0: r.s0 - park.z, s1: r.s1 - park.z }));
+
+  const line = [[lift.bottom.x, lift.bottom.z], [lift.top.x, lift.top.z]];
+  const trees = placeTrees(hf, ground.runMask, ground.forestMask, [line], {
+    spacing: T.treeSpacing, forestDensity: T.forestDensity, maxSlopeDeg: T.treeSlopeDeg,
+    minSize: T.treeMinSize, maxSize: T.treeMaxSize, clear: T.liftClear,
+  }, ground.planted);
+  const obstacles = buildObstacles(L, lift, hf.heightAt);
+
+  /** @type {number[]} */
+  const near = [];
+  /** @type {import('../slope.js').WorldShape} */
+  const shape = {
+    heightAt,
+    normalAt(x, z, out) {
+      const e = 0.25;
+      const dx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e);
+      const dz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
+      const len = Math.hypot(dx, 1, dz);
+      out.x = -dx / len; out.y = 1 / len; out.z = -dz / len;
+      return out;
+    },
+    rails,
+    treesNear(x, z, r) {
+      trees.near(x, z, r, near);
+      const out = [];
+      for (const t of near) {
+        const tx = trees.data[t * 4], tz = trees.data[t * 4 + 1];
+        if (Math.hypot(tx - x, tz - z) > r) continue;
+        const size = trees.data[t * 4 + 3], g = trees.data[t * 4 + 2];
+        out.push({ x: tx, z: tz, top: g + 5.8 * size, height: 5.8 * size, radius: 0.6 * size, trunk: T.treeHitRadius * size });
+      }
+      for (const o of obstacles) if (Math.hypot(o.x - x, o.z - z) < r + o.radius) out.push(o);
+      return out;
+    },
+  };
+  const margin = 12;
+  const bounds = { xMin: hf.xMin + margin, xMax: hf.xMax - margin, zMin: hf.zMin + margin, zMax: hf.zMax - margin };
+  return {
+    bounds,
+    /**
+     * A last resort: cliffs, ridges and forest turn you back long before the edge of the map.
+     * @param {import('../../skier/physics.js').SkierState} s @returns {boolean} true to restart
+     */
+    keepInside(s) {
+      const b = bounds;
+      if (s.x < b.xMin || s.x > b.xMax) { s.x = Math.max(b.xMin, Math.min(b.xMax, s.x)); s.vx = 0; }
+      if (s.z < b.zMin || s.z > b.zMax) { s.z = Math.max(b.zMin, Math.min(b.zMax, s.z)); s.vz = 0; }
+      return false;
+    },
+    layout: L, ground, hf, lift, jumps, rails, trees, obstacles, shape,
+    /** True if (x, z) is on a run. @param {number} x @param {number} z */
+    onRun: (/** @type {number} */ x, /** @type {number} */ z) => maskAt(hf, ground.runMask, x, z) > 0,
+  };
+}

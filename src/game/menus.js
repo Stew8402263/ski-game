@@ -16,7 +16,7 @@ import { createPauseMenu } from '../ui/pause-menu.js';
  * @param {{ view: 'mountain' | 'chase', setView: (v: 'mountain' | 'chase') => void }} o.cam
  * @param {() => void} o.onCameraChange save the camera choice and update its button
  * @param {{ setOpen: (o: boolean) => void, refresh: () => void, persist: () => void }} o.tuningPanel
- * @param {ReturnType<typeof import('./snowbird-play.js').setupSnowbirdPlay> | null} o.play
+ * @param {ReturnType<typeof import('./mountain-play.js').setupMountainPlay> | null} o.play
  * @param {() => void} o.onRestart back to the top
  * @param {() => void} o.onPauseChange the pause menu opened or closed
  * @param {() => void} o.onLookLab open the look lab

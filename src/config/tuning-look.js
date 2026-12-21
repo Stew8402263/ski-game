@@ -1,7 +1,7 @@
 // The look lab and the matched GMA look: every number and colour shown in
 // the tuning panel's "Look" section. Spread into the main tuning object in
 // tuning.js. Colours are numbers like 0xffd2a1 (a colour picker in the panel).
-// Today's Snowbird look still uses the `look` group in tuning-view.js.
+// Today's look on the mountain still uses the `look` group in tuning-view.js.
 
 export const lookTuning = {
   lookLight: {

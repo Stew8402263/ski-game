@@ -5,7 +5,7 @@
 //   get used, so a newly published version always beats the cache when online.
 // - If the page itself had to come from the cache, the rest of that load comes
 //   from the cache too, so old and new files never get mixed.
-// - The cache is filled on install (page, Three.js, lil-gui, Snowbird data) and
+// - The cache is filled on install (page, Three.js, lil-gui) and
 //   by the page after it loads (every game file it used), so the game opens in
 //   airplane mode after one full load.
 // Paths are relative to this file, so it works at /ski-game/ on GitHub Pages.
@@ -21,7 +21,6 @@ const PRECACHE = [
   './', './index.html', './manifest.webmanifest', './css/menus.css',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   './vendor/three/three.module.js', './vendor/three/three.core.js', './vendor/lil-gui/lil-gui.esm.js',
-  './data/snowbird/terrain.json', './data/snowbird/terrain.bin', './data/snowbird/map.json',
 ];
 
 /** @type {any} */

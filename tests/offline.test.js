@@ -73,15 +73,14 @@ describe('offline service worker', () => {
     w = loadWorker();
     w.net.files = {
       './': 'page v1', './index.html': 'page v1', './src/main.js': 'main v1',
-      './data/snowbird/terrain.bin': 'heights', './vendor/three/three.module.js': 'three',
+      './vendor/three/three.module.js': 'three',
     };
   });
 
-  it('saves the page, Three.js and the Snowbird data on install', async () => {
+  it('saves the page and Three.js on install', async () => {
     await w.lifecycle('install');
     w.net.online = false;
     expect(await w.request('./', { mode: 'navigate' })).toBe('page v1');
-    expect(await w.request('./data/snowbird/terrain.bin')).toBe('heights');
     expect(await w.request('./vendor/three/three.module.js')).toBe('three');
   });
 

@@ -1,5 +1,5 @@
 // Starts the game: Home Screen app setup, saved tuning, renderer, the world
-// (Snowbird, or the test slope with ?testslope), lifts and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
+// (Juniper Peak, or the test slope with ?testslope), gondola and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
 // landing popup, game feel extras (tracks, puffs, shake, sounds; fx/feel.js),
 // tuning panel, menus and saving (start screen, pause menu, HUD, bests; game/menus.js),
 // screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/;
@@ -16,8 +16,8 @@ import { setupUpdateCheck } from './core/update-check.js';
 import { setupAudioUnlock } from './audio/unlock.js';
 import { createRotatePause } from './ui/rotate-pause.js';
 import { createSlope } from './world/slope.js';
-import { loadSnowbirdData, createSnowbird } from './world/snowbird/snowbird.js';
-import { setupSnowbirdPlay } from './game/snowbird-play.js';
+import { createMountain } from './world/mountain/mountain.js';
+import { setupMountainPlay } from './game/mountain-play.js';
 import { createSkier } from './skier/skier.js';
 import { createSpray } from './skier/spray.js';
 import { createFeel } from './fx/feel.js';
@@ -40,26 +40,21 @@ import { setupMenus } from './game/menus.js';
 import { createLookLab } from './looklab/look-lab.js';
 
 /**
- * Snowbird, unless the address has ?testslope or its files can't be loaded.
+ * The mountain, unless the address has ?testslope or building it fails.
  * @param {THREE.Scene} scene
  */
-async function createWorld(scene) {
-  if (new URLSearchParams(location.search).has('testslope')) return { slope: createSlope(scene, tuning), snowbird: null };
-  const loading = /** @type {HTMLElement} */ (document.getElementById('loading'));
-  loading.style.display = 'block';
+function createWorld(scene) {
+  if (new URLSearchParams(location.search).has('testslope')) return { slope: createSlope(scene, tuning), mountain: null };
   try {
-    const data = await loadSnowbirdData();
-    const snowbird = createSnowbird(scene, tuning, data);
-    return { slope: snowbird, snowbird };
+    const mountain = createMountain(scene, tuning);
+    return { slope: mountain, mountain };
   } catch (err) {
-    showError(err, 'Snowbird (using the test slope instead)');
-    return { slope: createSlope(scene, tuning), snowbird: null };
-  } finally {
-    loading.style.display = 'none';
+    showError(err, 'the mountain (using the test slope instead)');
+    return { slope: createSlope(scene, tuning), mountain: null };
   }
 }
 
-async function start() {
+function start() {
   setupAppShell();
   setupAudioUnlock();
   setupUpdateCheck({ version: VERSION });
@@ -69,7 +64,7 @@ async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 
   const scene = new THREE.Scene();
-  const { slope, snowbird } = await createWorld(scene);
+  const { slope, mountain } = createWorld(scene);
   slope.prepare(slope.start.x, slope.start.z);
   const skier = createSkier(scene, slope, tuning);
   // Opt-in measuring hook (add ?probe to the address): lets test scripts read the skier's state.
@@ -80,21 +75,21 @@ async function start() {
     /** @type {any} */ (window).__probeDraws = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
     /** @type {any} */ (window).__probePoles = () => ({ ...poles.status, held: poles.held });
     /** @type {any} */ (window).__probeTricks = () => ({ total: tracker.total, current: tracker.current() });
-    /** @type {any} */ (window).__lifts = snowbird?.lifts;
+    /** @type {any} */ (window).__lifts = mountain?.lifts;
     /** @type {any} */ (window).__probeQuality = () => ({ fpsCap: quality.fpsCap, cap: quality.cap, blur: look.blurOn, ratio: renderer.getPixelRatio() });
   }
   const spray = createSpray(scene, tuning);
   const poles = createPoles(canvas, tuning);
   const cam = createCameraRig(slope, tuning, loadCameraPrefs());
-  if (snowbird) {
-    cam.camera.far = tuning.snowbird.viewDistance;
+  if (mountain) {
+    cam.camera.far = tuning.mountain.viewDistance;
     cam.camera.updateProjectionMatrix();
   }
   // Light, sky, shadows, falling snow and the edge blur.
   const look = createLook({
     scene, renderer, tuning, far: cam.camera.far,
-    fogNear: snowbird ? tuning.snowbird.fogNear : tuning.world.fogNear,
-    fogFar: snowbird ? tuning.snowbird.fogFar : tuning.world.fogFar,
+    fogNear: mountain ? tuning.mountain.fogNear : tuning.world.fogNear,
+    fogFar: mountain ? tuning.mountain.fogFar : tuning.world.fogFar,
   });
   const quality = createQualityGovernor(tuning.render);
   // The look lab: its own little scene for matching GMA's art style.
@@ -141,8 +136,8 @@ async function start() {
     feel.reset();
   }
   let mapOpen = false;
-  const play = snowbird ? setupSnowbirdPlay({
-    world: snowbird, skier, tuning, canvas, resetRun,
+  const play = mountain ? setupMountainPlay({
+    world: mountain, skier, tuning, canvas, resetRun,
     onMapToggle(open) {
       mapOpen = open;
       document.documentElement.classList.toggle('map-open', open);
@@ -231,7 +226,7 @@ async function start() {
     innerMinShortSide: tuning.layout.innerMinShortSide,
     extra() {
       const s = skier.state;
-      return (snowbird && play ? `${snowbird.debugLine()}\n${play.debugLine()}\n` : 'world    test slope\n') +
+      return (mountain && play ? `${mountain.debugLine()}\n${play.debugLine()}\n` : 'world    test slope\n') +
         `speed    ${(s.speed * 3.6).toFixed(0)} km/h  skid ${(s.skid * 100).toFixed(0)}%\n` +
         `air      ${s.airborne ? 'flying' : 'snow'} ${s.airTime.toFixed(2)} s  pop ${s.lastPopTiming.toFixed(2)}\n` +
         `trick    ${s.airClass}${s.airStyle ? ' ' + s.airStyle : ''}${s.switch ? '  SWITCH' : ''}${s.press > 0 ? '  press' : ''}  score ${tracker.total}\n` +
@@ -364,4 +359,4 @@ async function start() {
   warmOfflineCache();
 }
 
-start().catch((err) => showError(err, 'start'));
+try { start(); } catch (err) { showError(err, 'start'); }

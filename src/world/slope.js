@@ -8,18 +8,18 @@ import { kickerHeight } from './kickers.js';
 import { parkFeatures } from './park.js';
 import { buildParkMeshes } from './park-mesh.js';
 import { createSnowMaterial } from './look/snow-material.js';
-import { pineGeometry } from './snowbird/trees-mesh.js';
+import { pineGeometry } from './mountain/trees-mesh.js';
 import { castsShadow, partsMaterial } from './look/parts.js';
 
 /**
- * What the skier and cameras need from any world (the test slope or Snowbird).
+ * What the skier and cameras need from any world (the test slope or the mountain).
  * @typedef {object} WorldShape
  * @property {(x: number, z: number) => number} heightAt
  * @property {(x: number, z: number, out: {x: number, y: number, z: number}) => {x: number, y: number, z: number}} normalAt
  * @property {import('./kickers.js').Kicker[]} [kickers]
  * @property {import('./park.js').RailFeature[]} [rails]
  * @property {import('../skier/air.js').Tree[]} [trees] a fixed list of trees (test slope)
- * @property {(x: number, z: number, r: number) => import('../skier/air.js').Tree[]} [treesNear] trees near a point (Snowbird)
+ * @property {(x: number, z: number, r: number) => import('../skier/air.js').Tree[]} [treesNear] trees near a point (the mountain)
  */
 
 /**

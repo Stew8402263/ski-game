@@ -1,69 +1,7 @@
-// Grids that say what covers each 8 m cell of Snowbird: groomed runs and
-// forest. Built once at load from data/snowbird/map.json, then used to tint
-// the snow, place trees and keep trees off the runs. Pure maths, unit tested.
+// Grids that say what covers each cell of the mountain (runs, forest; made by
+// terrain-build.js), and the trees placed from them. Pure maths, unit tested.
 
 /** @typedef {import('./heightfield.js').Heightfield} Heightfield */
-
-/**
- * Fills polygons into a grid with a scanline pass (fast for big outlines).
- * @param {Heightfield} hf grid size and position
- * @param {number[][][]} polys outlines, each [[x, z], ...]
- * @param {Uint8Array} out one byte per cell, row by row
- * @param {number} value written into covered cells
- */
-export function fillPolygons(hf, polys, out, value) {
-  const xs = [];
-  for (const poly of polys) {
-    let zLo = Infinity, zHi = -Infinity;
-    for (const p of poly) { zLo = Math.min(zLo, p[1]); zHi = Math.max(zHi, p[1]); }
-    const j0 = Math.max(0, Math.ceil((zLo - hf.zMin) / hf.cell));
-    const j1 = Math.min(hf.nz - 1, Math.floor((zHi - hf.zMin) / hf.cell));
-    for (let j = j0; j <= j1; j++) {
-      const z = hf.zMin + j * hf.cell;
-      xs.length = 0;
-      for (let i = 0, k = poly.length - 1; i < poly.length; k = i++) {
-        const [x1, z1] = poly[i], [x2, z2] = poly[k];
-        if ((z1 > z) !== (z2 > z)) xs.push(x1 + ((z - z1) * (x2 - x1)) / (z2 - z1));
-      }
-      xs.sort((a, b) => a - b);
-      for (let n = 0; n + 1 < xs.length; n += 2) {
-        const i0 = Math.max(0, Math.ceil((xs[n] - hf.xMin) / hf.cell));
-        const i1 = Math.min(hf.nx - 1, Math.floor((xs[n + 1] - hf.xMin) / hf.cell));
-        for (let i = i0; i <= i1; i++) out[j * hf.nx + i] = value;
-      }
-    }
-  }
-}
-
-/**
- * Marks a band of `halfWidth` metres either side of each line.
- * @param {Heightfield} hf @param {number[][][]} lines @param {number} halfWidth
- * @param {Uint8Array} out @param {number} value
- */
-export function stampLines(hf, lines, halfWidth, out, value) {
-  const r = Math.ceil(halfWidth / hf.cell);
-  const r2 = (halfWidth / hf.cell) ** 2;
-  for (const line of lines) {
-    for (let k = 0; k + 1 < line.length; k++) {
-      const [ax, az] = line[k], [bx, bz] = line[k + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      const steps = Math.max(1, Math.ceil(len / (hf.cell / 2)));
-      for (let s = 0; s <= steps; s++) {
-        const x = ax + ((bx - ax) * s) / steps, z = az + ((bz - az) * s) / steps;
-        const ci = (x - hf.xMin) / hf.cell, cj = (z - hf.zMin) / hf.cell;
-        for (let dj = -r; dj <= r; dj++) {
-          const j = Math.round(cj) + dj;
-          if (j < 0 || j >= hf.nz) continue;
-          for (let di = -r; di <= r; di++) {
-            const i = Math.round(ci) + di;
-            if (i < 0 || i >= hf.nx) continue;
-            if ((i - ci) ** 2 + (j - cj) ** 2 <= r2) out[j * hf.nx + i] = value;
-          }
-        }
-      }
-    }
-  }
-}
 
 /**
  * Value of a mask at a world point (nearest cell).
@@ -90,8 +28,7 @@ export function hash2(a, b, seed = 0) {
  * @typedef {object} TreeOptions
  * @property {number} spacing metres between candidate spots
  * @property {number} forestDensity chance of a tree in a forest area (0 to 1)
- * @property {number} openDensity chance below the tree line outside forests
- * @property {number} treeLine metres (world y) above which no trees grow
+ * @property {number} clear metres to keep clear of the lift
  * @property {number} maxSlopeDeg no trees on slopes steeper than this
  * @property {number} minSize
  * @property {number} maxSize
@@ -105,17 +42,19 @@ export function hash2(a, b, seed = 0) {
  */
 
 /**
- * Places trees: dense in forest areas, sparse elsewhere below the tree line,
- * never on runs, cliffs or under lifts.
+ * Places trees in the forest areas, never on runs, cliffs or under the lift.
  * @param {Heightfield} hf
  * @param {Uint8Array} runs run mask (non-zero = run)
  * @param {Uint8Array} forest forest mask
- * @param {number[][][]} keepClear lines (e.g. lifts) to keep 15 m clear of
+ * @param {number[][][]} keepClear lines (the lift) to keep clear of
  * @param {TreeOptions} o
+ * @param {{ x: number, z: number }[]} [planted] trees to put exactly here as well (the clumps in the runs)
  * @returns {TreeSet}
  */
-export function placeTrees(hf, runs, forest, keepClear, o) {
+export function placeTrees(hf, runs, forest, keepClear, o, planted = []) {
   const out = [];
+  const size = (/** @type {number} */ a, /** @type {number} */ b) => o.minSize + (o.maxSize - o.minSize) * hash2(a, b, 4);
+  planted.forEach((p, i) => out.push(p.x, p.z, hf.heightAt(p.x, p.z), size(i, 7919)));
   const n = { x: 0, y: 1, z: 0 };
   const cosMax = Math.cos((o.maxSlopeDeg * Math.PI) / 180);
   const gi0 = Math.ceil(hf.xMin / o.spacing), gi1 = Math.floor(hf.xMax / o.spacing);
@@ -125,14 +64,12 @@ export function placeTrees(hf, runs, forest, keepClear, o) {
       const x = (gi + hash2(gi, gj, 1) - 0.5) * o.spacing;
       const z = (gj + hash2(gi, gj, 2) - 0.5) * o.spacing;
       if (maskAt(hf, runs, x, z)) continue;
-      const density = maskAt(hf, forest, x, z) ? o.forestDensity : o.openDensity;
-      if (hash2(gi, gj, 3) >= density) continue;
+      if (!maskAt(hf, forest, x, z) || hash2(gi, gj, 3) >= o.forestDensity) continue;
       const y = hf.heightAt(x, z);
-      if (y > o.treeLine) continue;
       hf.normalAt(x, z, n);
       if (n.y < cosMax) continue;
-      if (nearLine(x, z, keepClear, 15)) continue;
-      out.push(x, z, y, o.minSize + (o.maxSize - o.minSize) * hash2(gi, gj, 4));
+      if (nearLine(x, z, keepClear, o.clear)) continue;
+      out.push(x, z, y, size(gi, gj));
     }
   }
   const data = new Float32Array(out);

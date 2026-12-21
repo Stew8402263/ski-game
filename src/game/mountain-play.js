@@ -1,22 +1,25 @@
-// What you do on Snowbird beyond skiing: riding lifts (ski into a bottom
-// station, tap to skip; the Peruvian Tunnel goes dark inside), the piste map with "Go here", the credits screen,
-// and remembering where you've been and your best jumps. main.js calls in
-// here each physics step and each frame.
-import { createRiding } from '../world/snowbird/riding.js';
-import { createMapModel } from '../world/snowbird/map-model.js';
+// What you do on the mountain beyond skiing: riding the gondola (ski into
+// the bottom station, tap to skip), the piste map with "Go here", finding
+// hidden spots, the credits screen, and remembering where you've been and
+// your best jumps. main.js calls in here each physics step and each frame.
+import { createRiding } from '../world/mountain/riding.js';
+import { createMapModel } from '../world/mountain/map-model.js';
 import {
-  createExplored, loadExplored, saveExplored, loadRecords, saveRecords, recordJump,
-} from '../world/snowbird/explore.js';
+  createExplored, loadExplored, saveExplored, loadRecords, saveRecords, recordJump, loadSecrets, saveSecrets,
+} from '../world/mountain/explore.js';
 import { createPisteMap } from '../ui/piste-map.js';
 import { createCredits } from '../ui/credits.js';
-import { Y_OFFSET } from '../world/snowbird/snowbird.js';
+import { toWorld } from '../world/mountain/layout.js';
+import { pointAlong } from '../world/mountain/run-path.js';
 
 /** Map cells are this many metres across (changing it forgets saved exploring). */
-const EXPLORE_CELL = 48;
+const EXPLORE_CELL = 16;
 /** Seconds between saves of the explored map. */
 const SAVE_EVERY = 5;
+/** Seconds the "you found it" card stays up. */
+const CARD_TIME = 5;
 
-/** @typedef {ReturnType<typeof import('../world/snowbird/snowbird.js').createSnowbird>} Snowbird */
+/** @typedef {ReturnType<typeof import('../world/mountain/mountain.js').createMountain>} Mountain */
 
 /**
  * Fills a tip card: a yellow serif title over a line of white text.
@@ -35,40 +38,45 @@ function showCard(el, title, text) {
 
 /**
  * @param {object} o
- * @param {Snowbird} o.world
+ * @param {Mountain} o.world
  * @param {ReturnType<typeof import('../skier/skier.js').createSkier>} o.skier
  * @param {typeof import('../config/tuning.js').tuning} o.tuning
  * @param {HTMLCanvasElement} o.canvas
  * @param {() => void} o.resetRun clears rewind history, popups and trick tracking
  * @param {(open: boolean) => void} o.onMapToggle
  */
-export function setupSnowbirdPlay(o) {
+export function setupMountainPlay(o) {
   const { world, skier, tuning } = o;
-  const riding = createRiding(world.lifts, tuning.snowbird);
+  const riding = createRiding(world.lifts, tuning.mountain);
   const banner = /** @type {HTMLElement} */ (document.getElementById('ride-banner'));
-  const shade = /** @type {HTMLElement} */ (document.getElementById('tunnel-shade'));
-  /** Hides the ride banner, your cabin and the tunnel's darkness. */
+  /** Seconds left of the card saying what you found. */
+  let cardTime = 0;
+  /** Hides the ride banner and your cabin. */
   const endRide = () => {
     banner.style.display = 'none';
-    shade.style.display = 'none';
+    cardTime = 0;
     world.setRider(null);
   };
-  const credits = createCredits(world.map.credits);
+  const credits = createCredits();
+  for (const el of document.querySelectorAll('.mountain-name')) el.textContent = world.layout.name;
 
   const hf = world.heightfield;
-  const explored = createExplored({ xMin: hf.xMin, xMax: hf.xMax, zMin: hf.zMin, zMax: hf.zMax }, EXPLORE_CELL);
+  const explored = createExplored({ xMin: hf.xMin, xMax: hf.xMax, zMin: hf.zMin, zMax: hf.zMax }, EXPLORE_CELL,
+    world.paths.flatMap((p) => Array.from({ length: p.count }, (_, i) => ({ x: p.x[i], z: p.z[i] }))));
   loadExplored(explored);
   const records = loadRecords();
+  const secrets = loadSecrets();
+  const secretSpots = world.layout.secrets.map((d) => ({ ...d, ...toWorld(d.at) }));
   let saveTimer = 0;
   let dirty = false;
   /** @type {{ x: number, y: number, z: number } | null} */
   let takeoff = null;
 
-  const model = createMapModel(world.heightfield, world.colorAt, world.lifts, world.map.runs);
+  const model = createMapModel(world);
   const map = createPisteMap({
     model,
     explored,
-    lifts: world.lifts,
+    labels: mapLabels(world, secrets),
     where: () => skier.state,
     records: () => records,
     onGo: (x, z) => goTo(x, z),
@@ -100,6 +108,7 @@ export function setupSnowbirdPlay(o) {
     map,
     explored,
     records,
+    secrets,
     /** Opens the credits screen. */
     showCredits() { credits.show(); },
     /** True while the run is on hold (riding a lift or looking at the map). */
@@ -112,13 +121,10 @@ export function setupSnowbirdPlay(o) {
       const lift = riding.lift;
       if (!lift) return;
       const arrived = riding.advance(dt, hangAt);
-      // Ride in a cabin on the up-going cable, 2.5 m to the side of the lift's
-      // middle line, or stand in the middle of a belt.
+      // Ride in a cabin on the up-going cable, 2.5 m to the side of the lift's middle line.
       const dx = lift.top.x - lift.bottom.x, dz = lift.top.z - lift.bottom.z;
       const L = Math.hypot(dx, dz) || 1;
-      const heading = Math.atan2(dx, -dz);
-      const off = lift.style === 'cable' ? 2.5 : 0;
-      skier.hang(hangAt.x + (dz / L) * off, hangAt.y, hangAt.z - (dx / L) * off, heading);
+      skier.hang(hangAt.x + (dz / L) * 2.5, hangAt.y, hangAt.z - (dx / L) * 2.5, Math.atan2(dx, -dz));
       if (arrived) {
         endRide();
         world.prepare(arrived.exit.x, arrived.exit.z);
@@ -127,20 +133,27 @@ export function setupSnowbirdPlay(o) {
       }
     },
     /**
-     * After each skiing step: board lifts, mark found places, keep records.
+     * After each skiing step: board the gondola, mark found places, keep records.
      * @param {number} dt
      */
     afterStep(dt) {
       const s = skier.state;
       const boarded = riding.check(s, dt);
       if (boarded) {
-        showCard(banner, boarded.name, boarded.style === 'tunnel'
-          ? 'Through the ridge to Mineral Basin. Tap to skip.'
-          : 'Tap anywhere to skip to the top.');
+        cardTime = 0;
+        showCard(banner, boarded.name, 'Tap anywhere to skip to the top.');
         o.resetRun();
         return;
       }
-      if (explored.mark(s.x, s.z, tuning.snowbird.exploreRadius)) dirty = true;
+      if (explored.mark(s.x, s.z, tuning.mountain.exploreRadius)) dirty = true;
+      for (const d of secretSpots) {
+        if (secrets.has(d.id) || Math.hypot(s.x - d.x, s.z - d.z) > d.radius) continue;
+        secrets.add(d.id);
+        saveSecrets(secrets);
+        showCard(banner, `You found ${d.name}!`, d.text);
+        cardTime = CARD_TIME;
+      }
+      if (cardTime > 0 && (cardTime -= dt) <= 0) banner.style.display = 'none';
       saveTimer += dt;
       if (dirty && saveTimer > SAVE_EVERY) {
         saveExplored(explored);
@@ -159,18 +172,12 @@ export function setupSnowbirdPlay(o) {
       riding.cancel();
       endRide();
     },
-    /** True while riding a cable lift (the camera looks up at your cabin). */
-    get inCabin() { return riding.lift?.style === 'cable'; },
-    /** Each frame: keeps your cabin around the (smoothly drawn) skier while riding, and darkens the tunnel. */
+    /** True while riding (the camera looks up at your cabin). */
+    get inCabin() { return !!riding.lift; },
+    /** Each frame: keeps your cabin around the (smoothly drawn) skier while riding. */
     render() {
       const lift = riding.lift;
       if (!lift) return;
-      if (lift.style === 'tunnel') {
-        const dark = riding.darkness;
-        shade.style.display = dark > 0 ? 'block' : 'none';
-        shade.style.opacity = dark.toFixed(3);
-      }
-      if (lift.style !== 'cable') return;
       const p = skier.mesh.position;
       cabinAt.x = p.x; cabinAt.y = p.y + 3; cabinAt.z = p.z;
       world.setRider(cabinAt, Math.atan2(lift.top.x - lift.bottom.x, lift.top.z - lift.bottom.z));
@@ -179,8 +186,28 @@ export function setupSnowbirdPlay(o) {
     debugLine() {
       const s = skier.state;
       const lift = riding.lift ? `  riding ${riding.lift.name} ${(riding.progress * 100).toFixed(0)}%` : '';
-      return `where    x ${s.x.toFixed(0)} z ${s.z.toFixed(0)} alt ${(s.y + Y_OFFSET).toFixed(0)} m${lift}\n` +
-        `found    ${(explored.fraction() * 100).toFixed(1)}%`;
+      return `where    x ${s.x.toFixed(0)} z ${s.z.toFixed(0)} height ${s.y.toFixed(0)} m${lift}\n` +
+        `found    ${(explored.fraction() * 100).toFixed(1)}%  hidden spots ${secrets.size}/${secretSpots.length}`;
     },
   };
+}
+
+/**
+ * Names for the piste map, most important first. Hidden spots only appear once found.
+ * @param {Mountain} world @param {Set<string>} secrets ids found
+ * @returns {import('../ui/piste-map.js').MapLabel[]}
+ */
+function mapLabels(world, secrets) {
+  const L = world.layout;
+  const along = (/** @type {Mountain['paths'][number]} */ p) => [0.42, 0.3, 0.55, 0.2, 0.7].map((f) => pointAlong(p, p.length * f));
+  const lift = world.lifts[0];
+  const runs = world.paths.filter((p) => p.def.kind !== 'hidden');
+  return [
+    ...L.secrets.map((d) => ({ text: `★ ${d.name}`, cls: 'secret', spots: [toWorld(d.at)], show: () => secrets.has(d.id) })),
+    ...runs.map((p) => ({ text: p.def.name, cls: `run ${p.def.kind}`, spots: along(p) })),
+    { text: L.park.name, cls: 'place', spots: [90, 40, 150].map((d) => toWorld([L.park.start[0], L.park.start[1] + d])) },
+    { text: lift.name, cls: 'lift', spots: [0.62, 0.5, 0.75, 0.35].map((f) => ({ x: lift.bottom.x + (lift.top.x - lift.bottom.x) * f, z: lift.bottom.z + (lift.top.z - lift.bottom.z) * f })) },
+    ...L.junctions.map((j) => ({ text: j.name, cls: 'place', spots: [toWorld(j.at)] })),
+    { text: L.buildings[0].name, cls: 'place', spots: [toWorld(L.buildings[0].at)] },
+  ];
 }

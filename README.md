@@ -1,6 +1,6 @@
 # ski-game
 
-A Grand Mountain Adventure-style skiing game for iPhone, built as a Home Screen web app.
+A Grand Mountain Adventure-style skiing game for iPhone, built as a Home Screen web app and set on Juniper Peak, a small original mountain.
 
 Play: https://stew8402263.github.io/ski-game/
 
@@ -34,6 +34,18 @@ The layout numbers live in `src/config/tuning-view.js` under `layout`. `node scr
 
 The game runs straight from these files with no build step. `package.json` is only for checks:
 `npm run check` (type check), `npm test` (unit tests), `npm run vendor` (refresh `vendor/` from node_modules).
+
+## The mountain
+
+Everything on the mountain is in one file, by name: `src/world/mountain/layout.js`. The ground, trees, piste map and tests are built from it. These checks run in the cloud and are never needed on the phone:
+
+- `node scripts/mountain/sim.mjs [--many=20]`: robot skiers on every route, without drawing (a few seconds)
+- `node scripts/mountain/drops.mjs`: skiers dropped all over the mountain must all reach the gondola
+- `node scripts/mountain/ski-routes.mjs`: every route in the preinstalled Chrome with simulated thumbs
+- `node scripts/mountain/features.mjs`: every jump, the cliff, rails, box, edges, gondola, Rewind, jump-to-spot, saving and offline
+- `node scripts/mountain/pictures.mjs <folder>`: pictures in all three layouts
+
+The earlier Snowbird version was removed on purpose. It's kept on the `snowbird-version` branch.
 
 ## Offline, frame rate and testing
 

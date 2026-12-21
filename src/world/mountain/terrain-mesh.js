@@ -1,4 +1,4 @@
-// Draws Snowbird's ground in square chunks. Chunks near the camera use every
+// Draws the mountain's ground in square chunks. Chunks near the camera use every
 // grid point; farther ones skip 2, 4 or 8 at a time, so the whole mountain
 // stays within the triangle budget. Each chunk has a skirt hanging down from
 // its edges, which hides gaps where a fine chunk meets a coarse one.

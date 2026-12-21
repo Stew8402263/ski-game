@@ -1,10 +1,13 @@
 // Which parts of the mountain you've found: a coarse grid of cells marked as
-// you ski past, saved on the phone. The piste map shows found cells as snow
-// and lets you jump to any of them. Also keeps your records (longest jump,
-// highest drop) and where they happened. Pure apart from saving, unit tested.
+// you ski past, saved on the phone. The piste map shows found runs as snow
+// and lets you jump to any found spot. Also keeps the hidden spots you've
+// found, and your records (longest jump, highest drop) and where they
+// happened. Pure apart from saving, unit tested.
 
-const KEY = 'ski-game.explored.v1';
-const RECORDS_KEY = 'ski-game.records.v1';
+// These belong to one mountain: changing the map a lot means new names here.
+const KEY = 'ski-game.explored.v2';
+const RECORDS_KEY = 'ski-game.records.v2';
+const SECRETS_KEY = 'ski-game.secrets.v1';
 
 /**
  * @typedef {object} Explored
@@ -14,7 +17,7 @@ const RECORDS_KEY = 'ski-game.records.v1';
  * @property {Uint8Array} cells 1 = found
  * @property {(x: number, z: number, r: number) => boolean} mark marks cells within r metres; true if anything new
  * @property {(x: number, z: number) => boolean} found
- * @property {() => number} fraction share of all cells found
+ * @property {() => number} fraction share found of the cells that count
  * @property {() => string} save packed text for saving
  * @property {(text: string) => void} load
  */
@@ -22,9 +25,10 @@ const RECORDS_KEY = 'ski-game.records.v1';
 /**
  * @param {{ xMin: number, xMax: number, zMin: number, zMax: number }} b map edges
  * @param {number} cell metres per cell
+ * @param {{ x: number, z: number }[]} [spots] only the cells holding these spots count towards the share found (default: all)
  * @returns {Explored}
  */
-export function createExplored(b, cell) {
+export function createExplored(b, cell, spots) {
   const nx = Math.ceil((b.xMax - b.xMin) / cell), nz = Math.ceil((b.zMax - b.zMin) / cell);
   const cells = new Uint8Array(nx * nz);
   /** @param {number} x @param {number} z */
@@ -32,6 +36,7 @@ export function createExplored(b, cell) {
     const i = Math.floor((x - b.xMin) / cell), j = Math.floor((z - b.zMin) / cell);
     return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i;
   };
+  const counted = spots ? [...new Set(spots.map((p) => idx(p.x, p.z)))].filter((k) => k >= 0) : [...cells.keys()];
   return {
     cell, nx, nz, cells,
     mark(x, z, r) {
@@ -52,8 +57,8 @@ export function createExplored(b, cell) {
     },
     fraction() {
       let n = 0;
-      for (const c of cells) n += c;
-      return n / cells.length;
+      for (const k of counted) n += cells[k];
+      return counted.length ? n / counted.length : 0;
     },
     save() {
       // Run-length: alternating counts of unfound and found cells.
@@ -89,6 +94,20 @@ export function loadExplored(e) {
 /** @param {Explored} e */
 export function saveExplored(e) {
   try { localStorage.setItem(KEY, e.save()); } catch { /* storage full or blocked */ }
+}
+
+/** Hidden spots found so far (their ids in layout.js). @returns {Set<string>} */
+export function loadSecrets() {
+  try {
+    const list = JSON.parse(localStorage.getItem(SECRETS_KEY) || '[]');
+    if (Array.isArray(list)) return new Set(list.filter((v) => typeof v === 'string'));
+  } catch { /* ignore */ }
+  return new Set();
+}
+
+/** @param {Set<string>} found */
+export function saveSecrets(found) {
+  try { localStorage.setItem(SECRETS_KEY, JSON.stringify([...found])); } catch { /* ignore */ }
 }
 
 /**
