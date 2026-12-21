@@ -113,10 +113,88 @@ export const tuning = {
     lipBreakDeg: 12,
     /** How hard it is to leave the ground over a crest (1 = real physics, higher = stickier). */
     stickiness: 1.5,
-    /** Holding one side in the air slowly twists the skis, radians per second (0 = off). */
-    twistRate: 2.5,
     /** How quickly the skis tilt to match the slope below while flying (per second). */
     levelRate: 4,
+  },
+  tricks: {
+    /** Points a thumb must drag in the air for a full-strength trick. */
+    dragDist: 70,
+    /** Drags smaller than this fraction of that do nothing (0 to 1). */
+    deadZone: 0.3,
+    /** A thumb counts as up/down only if that part is this many times its sideways part. */
+    diagonalRatio: 0.8,
+    /** Flip speed at full drag, degrees per second. */
+    flipRate: 420,
+    /** Spin speed with one thumb at full drag, degrees per second (both thumbs = double). */
+    spinRate: 330,
+    /** Roll speed at full drag, degrees per second. */
+    rollRate: 380,
+    /** Cork spin: how much of a flip one thumb up/down adds while spinning (0 to 1). */
+    corkTilt: 0.45,
+    /** Off-axis flip: spin speed added by dragging sideways while flipping (0 to 1). */
+    offAxisSpin: 0.6,
+    /** Tucked flip (thumbs inward) spins this much faster (0.3 = 30%). */
+    tuckBoost: 0.3,
+    /** Layout flip (thumbs outward) spins this much slower. */
+    layoutSlow: 0.2,
+    /** How quickly a trick reaches full speed (per second). */
+    spinUp: 10,
+    /** How quickly rotation dies away after letting go (per second). */
+    releaseDamping: 8,
+    /** Letting go levels the skis for landing only when within this many degrees. */
+    assistDeg: 55,
+    /** Align landing (hold both still): how quickly you line up with the landing (per second). */
+    alignRate: 3.5,
+    /** Align landing also stops rotation this quickly (per second). */
+    alignDamping: 9,
+    /** Long jump: arms out makes gravity this much weaker (0.3 = 30%). */
+    longJumpFloat: 0.3,
+    /** Arms in makes gravity this much stronger, to land sooner. */
+    longJumpSink: 0.6,
+    /** Shifty: how far the skis twist, degrees. */
+    shiftyDeg: 55,
+    /** Shifty counts as a trick when held at least this long, seconds. */
+    shiftyMinTime: 0.25,
+    /** Spins count in 180° steps; this many degrees short still counts. */
+    spinTolerance: 40,
+    /** Flips and rolls count whole turns; this many degrees short still counts. */
+    flipTolerance: 70,
+    /** Press: holding both up/down as you land holds a press this many seconds, chaining your combo. */
+    pressTime: 2.5,
+    /** Spin tap: how close a tree must be (metres beyond its branches) to tap it. */
+    spinTapReach: 0.8,
+    /** Spin tap: added spin, degrees per second. */
+    spinTapRate: 720,
+    /** Switching back to forwards (pull a side down) takes this long on screen, seconds. */
+    switchBackTime: 0.25,
+    /** Seconds the trick names stay on screen. */
+    popupTime: 2,
+  },
+  scoring: {
+    /** Points for each 180° of spin. */
+    spinPoints: 10,
+    /** Points for each whole flip. */
+    flipPoints: 30,
+    /** Points for each whole roll. */
+    rollPoints: 25,
+    /** Points for a shifty. */
+    shiftyPoints: 5,
+    /** Points for a spin tap. */
+    spinTapPoints: 20,
+    /** Cork, rodeo, misty and off-axis tricks score this many times more. */
+    offAxisBonus: 1.3,
+    /** Layout flips score this many times more. */
+    layoutBonus: 1.2,
+    /** Each extra different trick on a jump (or press chain) adds this to the multiplier. */
+    comboStep: 0.5,
+    /** Switch takeoffs score this many times more. */
+    switchBonus: 1.25,
+    /** The same trick as on your last jump scores this fraction. */
+    repeatFactor: 0.5,
+    /** Landing grade multipliers. */
+    perfectFactor: 1.2,
+    goodFactor: 1,
+    sketchyFactor: 0.5,
   },
   landing: {
     /** Skis within this many degrees of lined up = Perfect. */
@@ -168,6 +246,10 @@ export const tuning = {
     wobbleDeg: 14,
     /** Wobbles per second after a Sketchy landing. */
     wobbleRate: 3,
+    /** Riding switch, the head turns to look back this many degrees. */
+    headTurnDeg: 140,
+    /** Skis tip this many degrees during a press. */
+    pressTiltDeg: 12,
     /** How fast the skier cartwheels when crashing, turns per metre travelled. */
     tumbleSpin: 0.12,
     /** Shadow under the skier: size (m), darkness (0 to 1), and how fast it fades with height. */

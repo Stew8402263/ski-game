@@ -9,6 +9,8 @@ const tun = () => /** @type {typeof tuningDefaults} */ (JSON.parse(JSON.stringif
 const t0 = tun();
 const shape = createTerrainShape(t0.slope, t0.jumps);
 const small = shape.kickers[0];
+/** Both thumbs held, one up and one down: a roll. */
+const ROLL = { lHeld: 1, rHeld: 1, ly: 1, ry: -1 };
 
 /**
  * Rides straight down from `startS` until well past the small kicker.
@@ -112,10 +114,10 @@ describe('airtime', () => {
     expect(lip.s).toBeGreaterThan(early.s);
   });
 
-  it('a straight landing is clean; twisting the skis in the air crashes', () => {
+  it('a straight landing is clean; rolling half way in the air crashes', () => {
     const straight = rideSmall(0.3);
     expect(straight.landing?.grade).toBe('Perfect');
-    const twisted = rideSmall(0.3, { steer: 1 });
+    const twisted = rideSmall(0.3, ROLL);
     expect(twisted.landing?.grade).toBe('Crash');
     expect(twisted.state.fallTimer).toBeGreaterThan(0);
     expect(twisted.state.crashed).toBe(true);
@@ -123,7 +125,7 @@ describe('airtime', () => {
 
   it('gets back up after a crash tumble', () => {
     const t = tun();
-    const r = rideSmall(0.3, { steer: 1 }, t);
+    const r = rideSmall(0.3, ROLL, t);
     const s = r.state;
     for (let i = 0; i < 120 * (t.landing.crashDuration + 0.5); i++) stepSkier(s, noInput(), shape, t, DT);
     expect(s.fallTimer).toBe(0);

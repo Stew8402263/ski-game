@@ -24,6 +24,7 @@ import { createCameraButton } from './ui/camera-button.js';
 import { createRewindHistory, playbackFrame } from './skier/rewind.js';
 import { createRewindButton } from './ui/rewind-button.js';
 import { createLandingPopup } from './ui/landing-popup.js';
+import { createTrickTracker } from './tricks/tracker.js';
 import { createTuningPanel } from './ui/tuning-panel.js';
 import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
@@ -72,9 +73,12 @@ function start() {
   let playbackTime = 0;
   let lastGrade = '–';
   const popup = createLandingPopup();
+  const tracker = createTrickTracker(tuning);
+  const liveLabel = /** @type {HTMLElement} */ (document.getElementById('trick-live'));
   createRewindButton(() => {
     poles.cancelAll();
     popup.hide();
+    tracker.cancel();
     // Tapping again during playback carries on further back from where it has got to.
     const shown = playbackFrame(playbackTime, tuning.rewind.playbackTime, playback.length);
     const before = playback.length ? playback.slice(shown.index) : [];
@@ -100,16 +104,25 @@ function start() {
     history.clear();
     playback = [];
     popup.hide();
+    tracker.cancel();
     cam.snap();
   }
 
-  /** Landing grades and crashes pop up on screen. */
-  function showEvents() {
+  /**
+   * Trick scores, landing grades and crashes pop up on screen.
+   * @param {import('./tricks/tracker.js').TrickEvent | null} ev
+   */
+  function showEvents(ev) {
     const s = skier.state;
     const time = tuning.landing.popupTime;
-    if (s.landed) {
+    if (ev && ev.grade !== 'Crash' && ev.points > 0) {
+      lastGrade = ev.grade;
+      const mult = ev.multiplier > 1.001 ? `  ×${+ev.multiplier.toFixed(2)}` : '';
+      const chain = ev.chainJumps > 1 ? `  · chain ${ev.chainTotal}p` : '';
+      popup.show(`${ev.points}p`, ev.name, tuning.tricks.popupTime, `${ev.grade}${mult}${chain}`, ev.grade);
+    } else if (s.landed) {
       lastGrade = s.landed.grade;
-      const label = s.landed.grade === 'Crash' ? 'Bad landing' : `${s.landed.airTime.toFixed(1)} s air`;
+      const label = s.landed.grade === 'Crash' ? (ev && ev.name ? `${ev.name} · bad landing` : 'Bad landing') : `${s.landed.airTime.toFixed(1)} s air`;
       popup.show(s.landed.grade, label, time);
     } else if (s.edgeCaught) {
       lastGrade = 'Crash (edge)';
@@ -133,6 +146,7 @@ function start() {
       const s = skier.state;
       return `speed    ${(s.speed * 3.6).toFixed(0)} km/h  skid ${(s.skid * 100).toFixed(0)}%\n` +
         `air      ${s.airborne ? 'flying' : 'snow'} ${s.airTime.toFixed(2)} s  pop ${s.lastPopTiming.toFixed(2)}\n` +
+        `trick    ${s.airClass}${s.airStyle ? ' ' + s.airStyle : ''}${s.switch ? '  SWITCH' : ''}${s.press > 0 ? '  press' : ''}  score ${tracker.total}\n` +
         `landing  ${lastGrade}${s.lastErrors ? `  tilt ${s.lastErrors.tiltDeg.toFixed(0)}° yaw ${s.lastErrors.yawDeg.toFixed(0)}°` : ''}\n` +
         `rewind   ${history.seconds.toFixed(1)} s saved\n` +
         `poles    L ${poles.status.left}  R ${poles.status.right}\n` +
@@ -174,7 +188,7 @@ function start() {
         }
         skier.step(dt, poles.sample(controls));
         history.record(skier.state, dt);
-        showEvents();
+        showEvents(tracker.step(skier.state, dt));
       } catch (err) {
         failed = true;
         showError(err, 'physics');
@@ -197,6 +211,8 @@ function start() {
         spray.update(skier.mesh.position, skier.state, frameTime);
         cam.update(skier.mesh.position, skier.state, frameTime);
         renderer.render(scene, cam.camera);
+        const live = skier.state.airborne ? tracker.current() : '';
+        if (liveLabel.textContent !== live) liveLabel.textContent = live;
         overlay.update(frameTime, screen.info);
       } catch (err) {
         failed = true; // stop the loop spamming the same error every frame

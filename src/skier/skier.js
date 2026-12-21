@@ -9,6 +9,9 @@ import { createSkierState, stepSkier, noInput } from './physics.js';
 
 const START_DISTANCE = 5;
 
+/** @param {number} v 0..1 */
+const smoothstep = (v) => v * v * (3 - 2 * v);
+
 /**
  * @param {THREE.Scene} scene
  * @param {import('../world/slope.js').Slope} slope
@@ -17,8 +20,10 @@ const START_DISTANCE = 5;
 export function createSkier(scene, slope, tuning) {
   const t = tuning.skier;
   const mesh = new THREE.Group();
+  const turn = new THREE.Group(); // swings round when switching back to forwards
+  mesh.add(turn);
   const tumble = new THREE.Group(); // cartwheels in a crash
-  mesh.add(tumble);
+  turn.add(tumble);
   const lean = new THREE.Group(); // tilts the body and skis into turns
   tumble.add(lean);
   const body = new THREE.Mesh(
@@ -27,6 +32,16 @@ export function createSkier(scene, slope, tuning) {
   );
   body.position.y = t.bodyLength / 2 + t.radius + 0.05;
   lean.add(body);
+  // Head with goggles, so you can see which way the skier faces (and looks
+  // over their shoulder riding switch).
+  const head = new THREE.Group();
+  head.position.y = t.bodyLength + t.radius * 2 + 0.12;
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), new THREE.MeshLambertMaterial({ color: 0x1d3557 }));
+  head.add(skull);
+  const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), new THREE.MeshLambertMaterial({ color: 0xffb703 }));
+  goggles.position.set(0, 0.02, -0.15);
+  head.add(goggles);
+  lean.add(head);
   const skis = new THREE.Group();
   const skiGeo = new THREE.BoxGeometry(0.11, 0.04, 1.7);
   const skiMat = new THREE.MeshLambertMaterial({ color: 0x1e3a5f });
@@ -51,7 +66,12 @@ export function createSkier(scene, slope, tuning) {
 
   const input = noInput();
   let state = createSkierState(slope.shape, 0, -START_DISTANCE, tuning.speed.restartSpeed);
-  const prev = { x: state.x, y: state.y, z: state.z, heading: state.heading, ux: 0, uy: 1, uz: 0 };
+  const prev = { x: state.x, y: state.y, z: state.z, heading: state.heading, ux: 0, uy: 1, uz: 0, airborne: false };
+  const prevQ = new THREE.Quaternion();
+  const nowQ = new THREE.Quaternion();
+  let headTurn = 0;
+  let shiftyAngle = 0;
+  let pressTilt = 0;
   let leanAngle = 0;
   let fallTilt = 0;
   let spin = 0;
@@ -65,6 +85,8 @@ export function createSkier(scene, slope, tuning) {
   function savePrev() {
     prev.x = state.x; prev.y = state.y; prev.z = state.z; prev.heading = state.heading;
     prev.ux = state.ux; prev.uy = state.uy; prev.uz = state.uz;
+    prev.airborne = state.airborne;
+    prevQ.set(state.qx, state.qy, state.qz, state.qw);
   }
 
   /** No blending from the old spot, and no leftover lean or tumble. */
@@ -73,6 +95,7 @@ export function createSkier(scene, slope, tuning) {
     leanAngle = 0;
     fallTilt = state.fallTimer > 0 ? Math.PI / 2 : 0;
     spin = 0;
+    headTurn = state.switch ? THREE.MathUtils.degToRad(t.headTurnDeg) : 0;
   }
 
   /**
@@ -138,8 +161,14 @@ export function createSkier(scene, slope, tuning) {
     fwd.addScaledVector(up, -fwd.dot(up)).normalize();
     side.crossVectors(fwd, up).normalize();
     // Three.js models face -z; columns are the model's x, y, z axes.
-    basis.makeBasis(side, up, fwd.clone().negate());
-    mesh.quaternion.setFromRotationMatrix(basis);
+    if (state.airborne && prev.airborne) {
+      // Flying: the full 3D orientation, so flips, rolls and corks show.
+      nowQ.set(state.qx, state.qy, state.qz, state.qw);
+      mesh.quaternion.slerpQuaternions(prevQ, nowQ, alpha);
+    } else {
+      basis.makeBasis(side, up, fwd.clone().negate());
+      mesh.quaternion.setFromRotationMatrix(basis);
+    }
 
     // Lean into turns (by sideways pull = speed × turn rate) and tip over when fallen.
     const k = 1 - Math.exp(-t.leanRate * frameTime);
@@ -175,7 +204,17 @@ export function createSkier(scene, slope, tuning) {
     shadow.quaternion.setFromUnitVectors(shadowUp, up.set(shadowN.x, shadowN.y, shadowN.z));
     shadow.scale.setScalar(t.shadowSize * (0.6 + 0.4 * fade));
     /** @type {THREE.MeshBasicMaterial} */ (shadow.material).opacity = t.shadowOpacity * fade;
-    skis.rotation.y = -state.brake * THREE.MathUtils.degToRad(t.brakeTwistDeg) * Math.sign(state.turnRate || 1);
+    // Switch: look back over the shoulder. Shifty: twist the skis. Press: tip the skis.
+    const kt = tuning.tricks;
+    headTurn += ((state.switch ? THREE.MathUtils.degToRad(t.headTurnDeg) : 0) - headTurn) * k;
+    head.rotation.y = headTurn;
+    shiftyAngle += ((state.shifty > 0 ? THREE.MathUtils.degToRad(kt.shiftyDeg) : 0) - shiftyAngle) * k;
+    pressTilt += ((state.press > 0 ? THREE.MathUtils.degToRad(t.pressTiltDeg) : 0) - pressTilt) * k;
+    lean.rotation.x = pressTilt;
+    // Switching back to forwards: swing round from facing backwards.
+    const sb = kt.switchBackTime > 0 ? Math.min(1, state.switchBack / kt.switchBackTime) : 1;
+    turn.rotation.y = Math.PI * (1 - smoothstep(sb));
+    skis.rotation.y = shiftyAngle - state.brake * THREE.MathUtils.degToRad(t.brakeTwistDeg) * Math.sign(state.turnRate || 1);
   }
 
   return {

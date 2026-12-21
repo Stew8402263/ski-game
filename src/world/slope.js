@@ -154,7 +154,21 @@ export function createSlope(scene, tuning) {
 
     // Cone "trees" on the banks (one draw call).
     const treeCount = 260;
-    const trees = new THREE.InstancedMesh(treeGeo, treeMat, treeCount);
+    // Two small trees beside the large kicker's landing, for spin taps.
+    const tapTrees = shape.kickers.filter((k) => k.name === 'large').flatMap((k) => [-1, 1].map((side) => ({
+      x: k.x + side * (k.halfWidth + 3), s: k.lip + k.back + 14, size: 0.45,
+    })));
+    const trees = new THREE.InstancedMesh(treeGeo, treeMat, treeCount + tapTrees.length);
+    /** @type {import('../skier/air.js').Tree[]} */
+    const list = [];
+    /** @param {number} x @param {number} z @param {number} size */
+    const place = (x, z, size) => {
+      const ground = shape.heightAt(x, z);
+      list.push({ x, z, top: ground + 6 * size - 0.3, height: 6 * size, radius: 0.5 * size });
+      p.set(x, ground + 3 * size - 0.3, z);
+      scale.set(size, size, size);
+      m.compose(p, q, scale);
+    };
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const scale = new THREE.Vector3();
@@ -163,11 +177,14 @@ export function createSlope(scene, tuning) {
       const x = (rand() < 0.5 ? -1 : 1) * (s.width / 2 + 6 + rand() * room);
       const z = -(rand() * (shape.length + 40) - 20);
       const size = 0.7 + rand() * 0.8;
-      p.set(x, shape.heightAt(x, z) + 3 * size - 0.3, z);
-      scale.set(size, size, size);
-      m.compose(p, q, scale);
+      place(x, z, size);
       trees.setMatrixAt(i, m);
     }
+    tapTrees.forEach((t, i) => {
+      place(t.x, -t.s, t.size);
+      trees.setMatrixAt(treeCount + i, m);
+    });
+    shape.trees = list;
     group.add(trees);
   }
 
