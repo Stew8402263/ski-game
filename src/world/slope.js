@@ -7,6 +7,9 @@ import { createTerrainShape } from './terrain-shape.js';
 import { kickerHeight } from './kickers.js';
 import { parkFeatures } from './park.js';
 import { buildParkMeshes } from './park-mesh.js';
+import { createSnowMaterial } from './look/snow-material.js';
+import { pineGeometry } from './snowbird/trees-mesh.js';
+import { castsShadow, partsMaterial } from './look/parts.js';
 
 /**
  * What the skier and cameras need from any world (the test slope or Snowbird).
@@ -74,22 +77,16 @@ function columnPositions(shape) {
  */
 export function createSlope(scene, tuning) {
   const w = tuning.world;
-  scene.background = new THREE.Color(w.skyColor);
-  scene.fog = new THREE.Fog(w.skyColor, w.fogNear, w.fogFar);
-  // A low side sun gives the snow some shading, so bumps and pitch read clearly.
-  // The run faces downhill (-z), so the sun sits downhill and off to one side.
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x7b8fb8, 1.3));
-  const sun = new THREE.DirectionalLight(0xfff6ea, 2.6);
-  sun.position.set(60, 55, -45);
-  scene.add(sun);
+  // (Sky, haze and the sun come from world/look/lighting.js.)
 
   const group = new THREE.Group();
   scene.add(group);
-  const snowMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const snow = createSnowMaterial(tuning);
+  const snowMat = snow.material;
   const poleMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const treeMat = new THREE.MeshLambertMaterial({ color: 0x2f6b45 });
+  const treeMat = partsMaterial();
   const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6);
-  const treeGeo = new THREE.ConeGeometry(1.6, 6, 7);
+  const treeGeo = pineGeometry();
 
   /** @type {Slope} */
   const slope = {
@@ -108,7 +105,7 @@ export function createSlope(scene, tuning) {
       }
       return false;
     },
-    update() {},
+    update() { snow.update(); },
     prepare() {},
   };
 
@@ -152,7 +149,9 @@ export function createSlope(scene, tuning) {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(index);
     geo.computeVertexNormals();
-    group.add(new THREE.Mesh(geo, snowMat));
+    const ground = new THREE.Mesh(geo, snowMat);
+    ground.receiveShadow = true;
+    group.add(ground);
 
     // Marker poles along both edges of the run (one draw call).
     const poleCount = Math.max(1, Math.floor(shape.length / s.markerSpacing));
@@ -200,7 +199,7 @@ export function createSlope(scene, tuning) {
     const place = (x, z, size) => {
       const ground = shape.heightAt(x, z);
       list.push({ x, z, top: ground + 6 * size - 0.3, height: 6 * size, radius: 0.5 * size });
-      p.set(x, ground + 3 * size - 0.3, z);
+      p.set(x, ground - 0.3, z);
       scale.set(size, size, size);
       m.compose(p, q, scale);
     };
@@ -220,6 +219,7 @@ export function createSlope(scene, tuning) {
       trees.setMatrixAt(treeCount + i, m);
     });
     shape.trees = list;
+    castsShadow(trees);
     group.add(trees);
   }
 

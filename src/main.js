@@ -1,7 +1,7 @@
 // Starts the game: Home Screen app setup, saved tuning, renderer, the world
 // (Snowbird, or the test slope with ?testslope), lifts and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
 // landing popup, tuning panel, screen manager, debug overlay, then the
-// fixed-step loop.
+// fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/.
 import * as THREE from 'three';
 import { tuning, tuningDefaults, ranges, groupLabels } from './config/tuning.js';
 import { mergeSaved, loadSaved } from './config/tuning-store.js';
@@ -30,6 +30,8 @@ import { createTrickTracker } from './tricks/tracker.js';
 import { createTuningPanel } from './ui/tuning-panel.js';
 import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
+import { createLook } from './world/look/look.js';
+import { createQualityGovernor } from './core/quality.js';
 
 /**
  * Snowbird, unless the address has ?testslope or its files can't be loaded.
@@ -78,6 +80,13 @@ async function start() {
     cam.camera.far = tuning.snowbird.viewDistance;
     cam.camera.updateProjectionMatrix();
   }
+  // Light, sky, shadows, falling snow and the edge blur.
+  const look = createLook({
+    scene, renderer, tuning, far: cam.camera.far,
+    fogNear: snowbird ? tuning.snowbird.fogNear : tuning.world.fogNear,
+    fogFar: snowbird ? tuning.snowbird.fogFar : tuning.world.fogFar,
+  });
+  const quality = createQualityGovernor(tuning.render);
   const controls = noInput();
   const savePrefs = () => saveCameraPrefs({ view: cam.view, zoom: cam.zoom });
   createCameraButton({
@@ -272,12 +281,14 @@ async function start() {
         if (playback.length) stepPlayback(frameTime);
         skier.render(alpha, frameTime);
         play?.render();
-        spray.update(skier.mesh.position, skier.state, frameTime);
+        spray.update(skier.mesh.position, skier.state, frameTime, screen.info.height * screen.info.pixelRatio);
         // On a lift the camera looks up at your cabin from below, like GMA's gondola rides.
         const camState = play?.riding.lift ? Object.assign(rideView, skier.state, { heading: skier.state.heading + Math.PI }) : skier.state;
         cam.update(skier.mesh.position, camState, frameTime);
         slope.update(cam.camera.position.x, cam.camera.position.z, frameTime);
+        look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
         renderer.render(scene, cam.camera);
+        if (quality.sample(frameTime, screen.info.pixelRatio)) screen.setPixelCap(quality.cap);
         const live = skier.state.airborne ? tracker.current() : '';
         if (liveLabel.textContent !== live) liveLabel.textContent = live;
         overlay.update(frameTime, screen.info);

@@ -32,6 +32,8 @@ export function createScreen(opts) {
   const probe = /** @type {HTMLElement} */ (document.getElementById('safe-probe'));
   const root = document.documentElement;
   let dirty = true;
+  /** Lower pixel-ratio limit set when the frame rate drops (see core/quality.js). */
+  let cap = Infinity;
   /** @type {Array<(info: ScreenInfo, prev: ScreenInfo | null) => void>} */
   const listeners = [];
   /** @type {ScreenInfo} */
@@ -60,7 +62,7 @@ export function createScreen(opts) {
       screenWidth: screen.width,
       screenHeight: screen.height,
       devicePixelRatio: dpr,
-      pixelRatio: Math.min(dpr, opts.maxPixelRatio),
+      pixelRatio: Math.min(dpr, opts.maxPixelRatio, cap),
       layout,
       fold: foldLine(layout, width, height, opts.layout, safe.top),
       turn: screen.orientation ? screen.orientation.angle : 0,
@@ -100,6 +102,8 @@ export function createScreen(opts) {
         for (const fn of listeners) fn(info, prev);
       }
     },
+    /** Caps the pixel ratio below the usual limit (to keep the frame rate up). @param {number} c */
+    setPixelCap(c) { cap = c; dirty = true; },
     /** Forces every listener to run once with the current info. */
     emit() { for (const fn of listeners) fn(info, null); },
   };

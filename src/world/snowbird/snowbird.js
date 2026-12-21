@@ -10,6 +10,10 @@ import { createTerrainMesh } from './terrain-mesh.js';
 import { createTreesMesh } from './trees-mesh.js';
 import { buildLiftLine } from './lift-line.js';
 import { createLiftsMesh } from './lifts-mesh.js';
+import { placeRocks, placeLodges } from './props.js';
+import { createPropsMesh } from './props-mesh.js';
+import { createSnowMaterial } from '../look/snow-material.js';
+import { palette } from '../look/palette.js';
 import { kickerList, kickerHeight } from '../kickers.js';
 import { parkFeatures } from '../park.js';
 import { buildParkMeshes } from '../park-mesh.js';
@@ -64,16 +68,6 @@ export function createSnowbird(scene, tuning, data, opts = { sides: ['front'] })
   const hf = createHeightfield(data.meta, data.heights, Y_OFFSET);
   const map = data.map;
 
-  // Sky, haze and light: one low sun from the west-north-west, so the
-  // north-facing front side catches it.
-  const sky = new THREE.Color(tuning.world.skyColor);
-  scene.background = sky;
-  scene.fog = new THREE.Fog(sky, T.fogNear, T.fogFar);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x7b8fb8, 1.3));
-  const sun = new THREE.DirectionalLight(0xfff3e6, 2.4);
-  sun.position.set(-70, 60, -40);
-  scene.add(sun);
-
   // What covers the snow: runs (1), forest (1).
   const runMask = new Uint8Array(hf.nx * hf.nz);
   stampLines(hf, map.runs.filter((r) => !r.area).map((r) => r.pts), T.runHalfWidth, runMask, 1);
@@ -113,15 +107,16 @@ export function createSnowbird(scene, tuning, data, opts = { sides: ['front'] })
   const near = [];
 
   // Snow colours: groomed runs bright, off-piste a touch lavender, rock on
-  // cliffs, a green tint where forest stands (seen from far away).
-  const snow = new THREE.Color(tuning.world.snowColor);
-  const offPiste = new THREE.Color(0xe9e7f2);
-  const rock = new THREE.Color(0x857a72);
-  const forestCol = new THREE.Color(0x6f8a72);
-  const kickCol = new THREE.Color(tuning.world.kickerColor);
+  // cliffs, a green tint where forest stands (seen from far away). (Sky,
+  // haze and the sun are set up by world/look/lighting.js.)
+  const snow = new THREE.Color(palette.groomed);
+  const offPiste = new THREE.Color(palette.offPiste);
+  const rock = new THREE.Color(palette.rock);
+  const forestCol = new THREE.Color(palette.forestFar);
+  const kickCol = new THREE.Color(palette.kicker);
   const cosRock = Math.cos((T.rockDeg * Math.PI) / 180);
   const cosRock2 = Math.cos(((T.rockDeg + 10) * Math.PI) / 180);
-  /** @param {number} i @param {number} j @param {THREE.Color} out */
+  /** @param {number} i @param {number} j @param {THREE.Color} out @returns {number} 1 on groomed runs */
   function colorAt(i, j, out) {
     const k = j * hf.nx + i;
     out.copy(runMask[k] ? snow : offPiste);
@@ -136,12 +131,19 @@ export function createSnowbird(scene, tuning, data, opts = { sides: ['front'] })
       const rise = kickerHeight(kk, x, -z) / kk.height;
       if (rise > 0) out.lerp(kickCol, Math.min(1, rise));
     }
+    return runMask[k] && ny >= cosRock ? 1 : 0;
   }
 
   const group = new THREE.Group();
   scene.add(group);
-  const terrain = createTerrainMesh(group, hf, colorAt, { chunkCells: 96, lodDistances: [T.lod1, T.lod2, T.lod3], skirt: 20 });
-  const treesMesh = createTreesMesh(group, trees, { radius: T.treeDrawRadius, maxCount: T.treeMaxDrawn, refreshDistance: 40 });
+  const snowMat = createSnowMaterial(tuning);
+  const terrain = createTerrainMesh(group, hf, colorAt, { chunkCells: 96, lodDistances: [T.lod1, T.lod2, T.lod3], skirt: 20 }, snowMat.material);
+  const treesMesh = createTreesMesh(group, trees, {
+    radius: T.treeDrawRadius, detailRadius: T.treeDetailRadius, maxCount: T.treeMaxDrawn, refreshDistance: 40, shadowRadius: () => tuning.look.treeShadowRadius,
+  });
+  const rocks = placeRocks(hf, runMask, { spacing: T.rockSpacing, rockDeg: T.rockDeg, cliffChance: T.cliffRocks, openChance: T.openRocks });
+  const lodges = placeLodges(hf, runMask, lifts, { baseRise: T.lodgeBaseRise, perStation: T.lodgesPerStation });
+  const propsMesh = createPropsMesh(group, rocks, lodges, { radius: T.rockDrawRadius, maxCount: 3000 });
   const liftsMesh = createLiftsMesh(group, lifts, { cabinSpacing: T.cabinSpacing, cabinSpeed: T.cabinSpeed });
   buildParkMeshes(group, rails, heightAt);
   // Kicker meshes: the ground chunks are 8 m apart, too coarse for a sharp
@@ -206,20 +208,24 @@ export function createSnowbird(scene, tuning, data, opts = { sides: ['front'] })
     update(x, z, dt) {
       terrain.update(x, z, 2);
       treesMesh.update(x, z);
+      propsMesh.update(x, z);
       liftsMesh.update(dt);
+      snowMat.update();
     },
     /** Builds every chunk around (x, z) at once (start-up, teleports). @param {number} x @param {number} z */
     prepare(x, z) {
       terrain.update(x, z);
       treesMesh.reset();
       treesMesh.update(x, z);
+      propsMesh.reset();
+      propsMesh.update(x, z);
     },
     rebuild() {},
     /** Your cabin while riding a lift (null hides it). @param {{ x: number, y: number, z: number } | null} at @param {number} [yaw] */
     setRider: (at, yaw) => liftsMesh.setRider(at, yaw),
     /** For the debug overlay. */
     debugLine() {
-      return `world    Snowbird  chunks ${terrain.chunkCount}  trees ${treesMesh.mesh.count}/${trees.count}  lifts ${lifts.length}`;
+      return `world    Snowbird  chunks ${terrain.chunkCount}  trees ${treesMesh.drawn}/${trees.count}  rocks ${propsMesh.rockCount}  lodges ${propsMesh.lodgeCount}  lifts ${lifts.length}`;
     },
   };
 }
@@ -249,5 +255,7 @@ function kickerMesh(k, heightAt, color) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+  mesh.receiveShadow = true;
+  return mesh;
 }
