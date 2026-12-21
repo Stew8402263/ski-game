@@ -9,9 +9,25 @@ import { parkFeatures } from './park.js';
 import { buildParkMeshes } from './park-mesh.js';
 
 /**
+ * What the skier and cameras need from any world (the test slope or Snowbird).
+ * @typedef {object} WorldShape
+ * @property {(x: number, z: number) => number} heightAt
+ * @property {(x: number, z: number, out: {x: number, y: number, z: number}) => {x: number, y: number, z: number}} normalAt
+ * @property {import('./kickers.js').Kicker[]} [kickers]
+ * @property {import('./park.js').RailFeature[]} [rails]
+ * @property {import('../skier/air.js').Tree[]} [trees] a fixed list of trees (test slope)
+ * @property {(x: number, z: number, r: number) => import('../skier/air.js').Tree[]} [treesNear] trees near a point (Snowbird)
+ */
+
+/**
  * @typedef {object} Slope
+ * @property {'slope'} kind
  * @property {import('./terrain-shape.js').TerrainShape} shape the current shape (replaced on rebuild)
  * @property {() => void} rebuild re-reads tuning.slope and rebuilds the meshes
+ * @property {{ x: number, z: number, heading: number }} start where a run starts
+ * @property {(s: import('../skier/physics.js').SkierState) => boolean} keepInside keeps the skier on the snow; true = back to the top
+ * @property {(x: number, z: number, dt: number) => void} update
+ * @property {(x: number, z: number) => void} prepare
  */
 
 /**
@@ -77,8 +93,23 @@ export function createSlope(scene, tuning) {
 
   /** @type {Slope} */
   const slope = {
+    kind: 'slope',
     shape: createTerrainShape(tuning.slope, tuning.jumps),
     rebuild,
+    start: { x: 0, z: -5, heading: 0 },
+    keepInside(s) {
+      const d = -s.z;
+      if (d > slope.shape.length - 8 || d < -40) return true;
+      // Never wander off the edge of the snow.
+      const limit = slope.shape.halfExtent - 4;
+      if (Math.abs(s.x) > limit) {
+        s.x = Math.sign(s.x) * limit;
+        s.vx = 0;
+      }
+      return false;
+    },
+    update() {},
+    prepare() {},
   };
 
   function build() {

@@ -1,0 +1,84 @@
+import { describe, it, expect } from 'vitest';
+import { createExplored, recordJump } from '../src/world/snowbird/explore.js';
+import { treeHit, crashIntoTree, treesAround } from '../src/skier/obstacles.js';
+import { createSkierState } from '../src/skier/physics.js';
+import { planeTerrain } from '../src/world/terrain-shape.js';
+import { tuningDefaults } from '../src/config/tuning.js';
+
+const bounds = { xMin: -500, xMax: 500, zMin: -500, zMax: 500 };
+
+describe('exploring', () => {
+  it('marks cells near you as found', () => {
+    const e = createExplored(bounds, 50);
+    expect(e.found(0, 0)).toBe(false);
+    expect(e.mark(0, 0, 100)).toBe(true);
+    expect(e.found(0, 0)).toBe(true);
+    expect(e.found(60, 0)).toBe(true);
+    expect(e.found(400, 400)).toBe(false);
+    expect(e.mark(0, 0, 100)).toBe(false); // nothing new
+    expect(e.fraction()).toBeGreaterThan(0);
+    expect(e.fraction()).toBeLessThan(0.2);
+  });
+  it('ignores places off the map', () => {
+    const e = createExplored(bounds, 50);
+    expect(e.mark(5000, 5000, 100)).toBe(false);
+    expect(e.found(5000, 5000)).toBe(false);
+  });
+  it('saves and loads', () => {
+    const a = createExplored(bounds, 50);
+    a.mark(-300, 200, 120);
+    a.mark(250, -100, 60);
+    const b = createExplored(bounds, 50);
+    b.load(a.save());
+    expect([...b.cells]).toEqual([...a.cells]);
+  });
+  it('ignores broken saves', () => {
+    const e = createExplored(bounds, 50);
+    e.load('nonsense,1,2');
+    expect(e.fraction()).toBe(0);
+  });
+});
+
+describe('records', () => {
+  it('keeps the longest jump and highest drop', () => {
+    /** @type {import('../src/world/snowbird/explore.js').Records} */
+    const r = { jump: null, drop: null };
+    expect(recordJump(r, { x: 0, y: 10, z: 0 }, { x: 30, y: 2, z: 40 })).toBe(true);
+    expect(r.jump?.value).toBeCloseTo(50);
+    expect(r.drop?.value).toBeCloseTo(8);
+    expect(recordJump(r, { x: 0, y: 10, z: 0 }, { x: 3, y: 9, z: 4 })).toBe(false);
+    expect(recordJump(r, { x: 0, y: 30, z: 0 }, { x: 3, y: 9, z: 4 })).toBe(true);
+    expect(r.drop?.value).toBeCloseTo(21);
+    expect(r.jump?.value).toBeCloseTo(50);
+  });
+});
+
+describe('trees', () => {
+  const t = () => /** @type {typeof tuningDefaults} */ (JSON.parse(JSON.stringify(tuningDefaults)));
+  const tree = { x: 0, z: -10, top: 6, height: 6, radius: 0.6, trunk: 0.5 };
+  it('hits a trunk at ground level, not when flying over the top', () => {
+    const terrain = planeTerrain(0);
+    const s = createSkierState(terrain, 0.2, -10);
+    expect(treeHit(s, [tree])).toBe(tree);
+    s.y = 5;
+    expect(treeHit(s, [tree])).toBe(null);
+    const far = createSkierState(terrain, 3, -10);
+    expect(treeHit(far, [tree])).toBe(null);
+  });
+  it('a crash stops you beside the tree, lying in the snow', () => {
+    const terrain = planeTerrain(0);
+    const tun = t();
+    const s = createSkierState(terrain, 0.2, -10);
+    s.vx = 0; s.vz = -12;
+    crashIntoTree(s, tree, terrain, tun);
+    expect(Math.hypot(s.x - tree.x, s.z - tree.z)).toBeGreaterThan(tree.trunk);
+    expect(Math.abs(s.vz)).toBeLessThanOrEqual(12 * tun.trees.keepSpeed + 1e-9);
+    expect(s.fallTimer).toBeGreaterThan(0);
+    expect(s.landed?.grade).toBe('Crash');
+  });
+  it('reads trees from either kind of world', () => {
+    const list = [tree];
+    expect(treesAround(/** @type {any} */ ({ trees: list }), 0, 0, 4)).toBe(list);
+    expect(treesAround(/** @type {any} */ ({ treesNear: () => list }), 0, 0, 4)).toBe(list);
+  });
+});

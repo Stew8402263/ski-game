@@ -4,6 +4,7 @@ import { lipAhead, lipTiming, lateTiming, popSpeed } from './jump.js';
 import { landingErrors, gradeLanding } from '../tricks/landing.js';
 import { readAir, isRotating, bothVertical } from '../tricks/air-gestures.js';
 import { catchRail } from './rail.js';
+import { treesAround, treeHit, crashIntoTree } from './obstacles.js';
 import { spinBody, slerp, fromForwardUp, fromHeadingUp, upOf, forwardOf } from '../tricks/quat.js';
 
 /** @typedef {import('./physics.js').SkierState} SkierState */
@@ -12,7 +13,7 @@ import { spinBody, slerp, fromForwardUp, fromHeadingUp, upOf, forwardOf } from '
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 /** @typedef {{ x: number, y: number, z: number }} Vec */
 /** @typedef {import('../tricks/quat.js').Quat} Quat */
-/** @typedef {{ x: number, z: number, top: number, height: number, radius: number }} Tree a tree for spin taps: top height and branch radius, metres */
+/** @typedef {{ x: number, z: number, top: number, height: number, radius: number, trunk?: number }} Tree a tree: top height, branch radius near the top and trunk radius (for crashes), metres */
 
 const DEG = Math.PI / 180;
 
@@ -159,7 +160,12 @@ export function stepAir(s, input, terrain, t, dt) {
     s.speed = Math.hypot(s.vx, s.vy, s.vz);
     return;
   }
-  if (!s.spinTapUsed && terrain.trees && bothVertical(input, k) === -1 && s.vy < 0) checkSpinTap(s, terrain.trees, k);
+  const nearby = terrain.trees || terrain.treesNear ? treesAround(terrain, s.x, s.z, 4) : null;
+  if (nearby && nearby.length) {
+    if (!s.spinTapUsed && bothVertical(input, k) === -1 && s.vy < 0) checkSpinTap(s, nearby, k);
+    const tree = !s.spinTap ? treeHit(s, nearby) : null;
+    if (tree) { crashIntoTree(s, tree, terrain, t); return; }
+  }
   const ground = terrain.heightAt(s.x, s.z);
   if (s.y <= ground) touchDown(s, terrain, ground, t, input);
   s.speed = Math.hypot(s.vx, s.vy, s.vz);

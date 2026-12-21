@@ -11,7 +11,7 @@ import { chasePose } from './chase-view.js';
 /** @typedef {import('./camera-prefs.js').CameraZoom} CameraZoom */
 
 /**
- * @param {import('../world/slope.js').Slope} slope
+ * @param {{ shape: import('../world/slope.js').WorldShape }} slope
  * @param {typeof import('../config/tuning.js').tuning} tuning
  * @param {import('./camera-prefs.js').CameraPrefs} prefs starting view and zoom
  */
