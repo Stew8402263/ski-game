@@ -1,5 +1,5 @@
 // Starts the game: Home Screen app setup, saved tuning, renderer, test slope,
-// skier, pole controls, camera, tuning panel, screen manager, debug overlay,
+// skier, pole controls, cameras and camera button, tuning panel, screen manager, debug overlay,
 // then the fixed-step loop.
 import * as THREE from 'three';
 import { tuning, tuningDefaults, ranges, groupLabels } from './config/tuning.js';
@@ -17,7 +17,9 @@ import { createSkier } from './skier/skier.js';
 import { createSpray } from './skier/spray.js';
 import { noInput } from './skier/physics.js';
 import { createPoles } from './input/poles.js';
-import { createFollowCamera } from './camera/follow-camera.js';
+import { createCameraRig } from './camera/camera-rig.js';
+import { loadCameraPrefs, saveCameraPrefs } from './camera/camera-prefs.js';
+import { createCameraButton } from './ui/camera-button.js';
 import { createTuningPanel } from './ui/tuning-panel.js';
 import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
@@ -40,12 +42,27 @@ function start() {
   }
   const spray = createSpray(scene, tuning);
   const poles = createPoles(canvas, tuning);
-  const follow = createFollowCamera(slope, tuning);
+  const cam = createCameraRig(slope, tuning, loadCameraPrefs());
   const controls = noInput();
+  const savePrefs = () => saveCameraPrefs({ view: cam.view, zoom: cam.zoom });
+  createCameraButton({
+    getView: () => cam.view,
+    onPress() {
+      cam.setView(cam.view === 'mountain' ? 'chase' : 'mountain');
+      savePrefs();
+    },
+  });
+  // GMA's zoom: tapping the skier toggles the camera distance (and isn't a pole push).
+  poles.setTapFilter((x, y) => {
+    if (!cam.tapHitsSkier(x, y, skier.mesh.position)) return false;
+    cam.toggleZoom();
+    savePrefs();
+    return true;
+  });
 
   function backToTop() {
     skier.backToTop();
-    follow.snap();
+    cam.snap();
   }
   createTuningPanel({
     tuning, defaults: tuningDefaults, ranges, groupLabels, version: VERSION,
@@ -64,6 +81,7 @@ function start() {
       const s = skier.state;
       return `speed    ${(s.speed * 3.6).toFixed(0)} km/h  skid ${(s.skid * 100).toFixed(0)}%\n` +
         `poles    L ${poles.status.left}  R ${poles.status.right}\n` +
+        `camera   ${cam.view} ${cam.zoom}\n` +
         `draws    ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
     },
   });
@@ -75,7 +93,7 @@ function start() {
   screen.onChange((info, prev) => {
     renderer.setPixelRatio(info.pixelRatio);
     renderer.setSize(info.width, info.height, false);
-    follow.resize(info.width, info.height);
+    cam.resize(info.width, info.height, info.layout);
     // The left and right poles meet at the fold on the inner screen sideways.
     poles.setSplit(info.fold && info.fold.axis === 'x' ? info.fold.position : info.width / 2);
     if (!prev || prev.layout !== info.layout) {
@@ -115,8 +133,8 @@ function start() {
       try {
         skier.render(alpha, frameTime);
         spray.update(skier.mesh.position, skier.state, frameTime);
-        follow.update(skier.mesh.position, skier.state, frameTime);
-        renderer.render(scene, follow.camera);
+        cam.update(skier.mesh.position, skier.state, frameTime);
+        renderer.render(scene, cam.camera);
         overlay.update(frameTime, screen.info);
       } catch (err) {
         failed = true; // stop the loop spamming the same error every frame
