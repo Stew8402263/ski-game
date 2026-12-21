@@ -78,6 +78,7 @@ async function start() {
     /** @type {any} */ (window).__probeDraws = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
     /** @type {any} */ (window).__probePoles = () => ({ ...poles.status, held: poles.held });
     /** @type {any} */ (window).__probeTricks = () => ({ total: tracker.total, current: tracker.current() });
+    /** @type {any} */ (window).__lifts = snowbird?.lifts;
     /** @type {any} */ (window).__probeQuality = () => ({ fpsCap: quality.fpsCap, cap: quality.cap, blur: look.blurOn, ratio: renderer.getPixelRatio() });
   }
   const spray = createSpray(scene, tuning);
@@ -324,8 +325,8 @@ async function start() {
         skier.render(alpha, frameTime);
         play?.render();
         spray.update(skier.mesh.position, skier.state, frameTime, screen.info.height * screen.info.pixelRatio);
-        // On a lift the camera looks up at your cabin from below, like GMA's gondola rides.
-        const camState = play?.riding.lift ? Object.assign(rideView, skier.state, { heading: skier.state.heading + Math.PI }) : skier.state;
+        // In a cabin the camera looks up at it from below, like GMA's gondola rides.
+        const camState = play?.inCabin ? Object.assign(rideView, skier.state, { heading: skier.state.heading + Math.PI }) : skier.state;
         cam.update(skier.mesh.position, camState, frameTime);
         feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift, playback: playback.length > 0 });
         slope.update(cam.camera.position.x, cam.camera.position.z, frameTime);

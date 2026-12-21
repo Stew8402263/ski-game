@@ -39,6 +39,15 @@ export const snowbirdTuning = {
     fogFar: 5000,
     /** Riding a lift: metres per second (fast, so rides stay short). */
     rideSpeed: 35,
+    /** Magic carpets and the Peruvian Tunnel: metres per second. */
+    carpetSpeed: 9,
+    /** You step off this many metres past the top of a magic carpet or the tunnel. */
+    carpetExit: 8,
+    /** The Peruvian Tunnel's portals stand at the end of a cut this long and this many metres either side of its middle. */
+    tunnelCut: 14,
+    tunnelCutHalfWidth: 4,
+    /** In the tunnel the screen goes dark over this many metres past each portal. */
+    tunnelFade: 12,
     /** Cabins on the other lifts move at this speed, metres per second. */
     cabinSpeed: 6,
     /** Metres between cabins. */

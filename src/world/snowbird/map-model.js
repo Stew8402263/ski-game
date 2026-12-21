@@ -14,8 +14,9 @@ const STEP = 4; // grid points per map vertex (8 m × 4 = 32 m)
  * @param {Heightfield} hf
  * @param {(i: number, j: number, out: THREE.Color) => void} snowColor game snow colour at a grid point
  * @param {LiftLine[]} lifts
+ * @param {{ area: boolean, pts: number[][] }[]} [runs] run lines and outlines from map.json
  */
-export function createMapModel(hf, snowColor, lifts) {
+export function createMapModel(hf, snowColor, lifts, runs = []) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x1d2433);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x404858, 1.4));
@@ -77,12 +78,19 @@ export function createMapModel(hf, snowColor, lifts) {
   sideGeo.computeVertexNormals();
   scene.add(new THREE.Mesh(sideGeo, new THREE.MeshLambertMaterial({ color: 0x6b4f3a, side: THREE.DoubleSide })));
 
-  // Lifts: a dark line each, with a station box at both ends.
+  // Runs: thin pale-blue lines over the ground, both sides of the mountain,
+  // so the trail network shows on snow and on unexplored rock alike.
+  scene.add(new THREE.LineSegments(lineGeometry(hf, runs.map((r) => r.area ? [...r.pts, r.pts[0]] : r.pts), 12),
+    new THREE.LineBasicMaterial({ color: 0x8fb4e8, transparent: true, opacity: 0.75 })));
+
+  // Lifts: a dark line each (lifted clear of the coarse map ground), with a
+  // red station box at both ends; small boxes for carpets and the tunnel,
+  // whose line is drawn over the ridge it goes through.
   const lp = [];
-  // Along the cable, lifted clear of the coarse map ground.
   for (const l of lifts) {
-    for (let i = 0; i + 1 < l.cable.length; i++) {
-      const a = l.cable[i], b = l.cable[i + 1];
+    const path = l.style === 'tunnel' ? overGround(hf, l.bottom, l.top) : l.cable;
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i], b = path[i + 1];
       lp.push(a.x, a.y + 25, a.z, b.x, b.y + 25, b.z);
     }
   }
@@ -90,11 +98,12 @@ export function createMapModel(hf, snowColor, lifts) {
   liftGeo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
   scene.add(new THREE.LineSegments(liftGeo, new THREE.LineBasicMaterial({ color: 0x15181f })));
   if (lifts.length) {
-    const st = new THREE.InstancedMesh(new THREE.BoxGeometry(50, 40, 50), new THREE.MeshLambertMaterial({ color: 0xd94f3d }), lifts.length * 2);
+    const st = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xd94f3d }), lifts.length * 2);
     const m = new THREE.Matrix4();
     lifts.forEach((l, i) => {
-      m.makeTranslation(l.bottom.x, l.bottom.y + 20, l.bottom.z); st.setMatrixAt(i * 2, m);
-      m.makeTranslation(l.top.x, l.top.y + 20, l.top.z); st.setMatrixAt(i * 2 + 1, m);
+      const k = l.style === 'cable' ? 1 : 0.5;
+      m.makeScale(50 * k, 40 * k, 50 * k).setPosition(l.bottom.x, l.bottom.y + 20 * k, l.bottom.z); st.setMatrixAt(i * 2, m);
+      m.makeScale(50 * k, 40 * k, 50 * k).setPosition(l.top.x, l.top.y + 20 * k, l.top.z); st.setMatrixAt(i * 2 + 1, m);
     });
     scene.add(st);
   }
@@ -149,4 +158,40 @@ export function createMapModel(hf, snowColor, lifts) {
       if (at) g.position.set(at.x, hf.heightAt(at.x, at.z), at.z);
     },
   };
+}
+
+/**
+ * Points every map cell along a straight line, each at the ground (for
+ * drawing the tunnel over the ridge).
+ * @param {Heightfield} hf @param {{ x: number, z: number }} a @param {{ x: number, z: number }} b
+ */
+function overGround(hf, a, b) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (hf.cell * STEP)));
+  const out = [];
+  for (let k = 0; k <= n; k++) {
+    const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n;
+    out.push({ x, y: hf.heightAt(x, z), z });
+  }
+  return out;
+}
+
+/**
+ * Line segments along polylines given as [x, z] points, split every map
+ * cell and lifted `rise` metres above the ground.
+ * @param {Heightfield} hf @param {number[][][]} lines @param {number} rise
+ */
+function lineGeometry(hf, lines, rise) {
+  const pts = [];
+  for (const line of lines) {
+    for (let i = 0; i + 1 < line.length; i++) {
+      const seg = overGround(hf, { x: line[i][0], z: line[i][1] }, { x: line[i + 1][0], z: line[i + 1][1] });
+      for (let k = 0; k + 1 < seg.length; k++) {
+        const a = seg[k], b = seg[k + 1];
+        pts.push(a.x, a.y + rise, a.z, b.x, b.y + rise, b.z);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  return geo;
 }

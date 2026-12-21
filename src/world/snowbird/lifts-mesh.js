@@ -2,7 +2,8 @@
 // roof with a yellow trim under thick snow, steel towers with a crossarm,
 // the cables, mint-green gondola cabins gliding round each loop, and two big
 // red cabins shuttling on the Aerial Tram. Each kind of part is one
-// instanced draw call; all cables are one line mesh.
+// instanced draw call; all cables are one line mesh. Only cable lifts are
+// drawn here; carpets and the tunnel are in carpets-mesh.js.
 import * as THREE from 'three';
 import { cablePoint } from './lift-line.js';
 import { palette } from '../look/palette.js';
@@ -59,10 +60,11 @@ function crossarmGeometry() {
 
 /**
  * @param {THREE.Group} group
- * @param {LiftLine[]} lifts
+ * @param {LiftLine[]} allLifts
  * @param {{ cabinSpacing: number, cabinSpeed: number }} o
  */
-export function createLiftsMesh(group, lifts, o) {
+export function createLiftsMesh(group, allLifts, o) {
+  const lifts = allLifts.filter((l) => l.style === 'cable');
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   const yAxis = new THREE.Vector3(0, 1, 0);
   const mat = partsMaterial();

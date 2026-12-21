@@ -86,3 +86,56 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 - [ ] The skier never gets stuck turning after a fold
 - [ ] Frame rate is steady on the inner screen
 - [ ] The game opens in airplane mode after it has loaded once
+
+## Back side (Milestone 12)
+
+Check the version in the pause menu says **0.13.0** first.
+
+### Getting there through the Peruvian Tunnel
+- [ ] Ride **Peruvian** (Peruvian Express) to the top. About 50 m from where it drops you off, a little downhill, there's a grey concrete tunnel entrance with a yellow stripe, set into the slope, with a dark belt leading into it.
+- [ ] Ski onto the belt. A **Peruvian Tunnel** banner appears ("Through the ridge to Mineral Basin. Tap to skip.") and you glide along the belt into the tunnel.
+- [ ] Inside, the screen fades to dark with a warm glow in the middle, then gets light again as you come out of the other entrance.
+- [ ] You get off just past the far entrance, in **Mineral Basin**, facing downhill. No cable, towers or gondola cabins run over the ridge.
+- [ ] Tapping the screen during the tunnel ride skips straight to the far end.
+
+### Mineral Basin
+- [ ] Ski down into the basin. There are trees in the lower parts of the basin, boulders on the steep rocky bits, and lighter groomed runs.
+- [ ] The fps in the debug overlay (three-finger tap) stays steady while skiing Mineral Basin, and **draws** stays under 150 and **tris** under 300k.
+
+### Back-side lifts
+- [ ] At the bottom of the basin, ski into the **Mineral Basin** lift station (Mineral Basin Express). It rides up to Hidden Peak, near the top of the Aerial Tram, and drops you off facing downhill.
+- [ ] Ski into the **Baldy** lift station (Baldy Express; its bottom station is close to Mineral Basin's). It rides up to the Mount Baldy shoulder.
+- [ ] From the top of Mineral Basin Express you can ski back down to the front side (Gad Valley or Peruvian Gulch).
+
+### Magic carpets at the base
+- [ ] Near the Gad Valley base (by Baby Thunder), ski onto **Thunder Tube** or **Conveyor #3**: a dark belt with yellow side walls. You stand on the belt and it carries you up to its top.
+- [ ] Tapping during a carpet ride skips to the top.
+
+### The trail map
+- [ ] Open the map (top-right button). The pale blue lines are the runs; they show on both sides of the mountain, even where you haven't been yet.
+- [ ] Every lift has a red line and red station boxes, including Mineral Basin, Baldy, the Peruvian Tunnel (drawn over the ridge) and the base carpets.
+- [ ] Lift names are labelled. Where two labels would overlap, only one shows; pinch to zoom in and the others appear.
+- [ ] If you open the map while you're on the back side, it starts looking across Mineral Basin from the south. On the front side it starts looking up from the base as before.
+- [ ] After skiing Mineral Basin, those places show as snow on the map, and **Go here** works there.
+
+### Every lift works
+Ride each one once (ski into its bottom station). Tick them off:
+- [ ] Aerial Tram
+- [ ] Peruvian
+- [ ] Gadzoom
+- [ ] Gad 2
+- [ ] Little Cloud
+- [ ] Mid-Gad Lift
+- [ ] Wilbere
+- [ ] Chickadee Lift
+- [ ] Baby Thunder
+- [ ] Thunder Tube (magic carpet)
+- [ ] Conveyor #3 (magic carpet)
+- [ ] Peruvian Tunnel
+- [ ] Mineral Basin
+- [ ] Baldy
+
+### Milestone 12 checks (from GAME_PLAN.md)
+- [ ] The Peruvian Tunnel takes you into Mineral Basin
+- [ ] Every Snowbird lift on the trail map works
+- [ ] Frame rate stays steady in Mineral Basin
