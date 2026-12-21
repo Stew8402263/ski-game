@@ -1,11 +1,13 @@
 // The camera rig: owns the one three.js camera and drives it in Mountain view
 // or Chase view. It smooths the skier's position and travel direction (so
 // fast turns never jitter), blends the zoom, keeps the camera above the snow,
-// and re-frames on every fold, unfold or rotate without resetting anything.
+// re-frames on every fold, unfold or rotate without resetting anything, and
+// adds a small shake after big landings and crashes.
 import * as THREE from 'three';
 import { smoothFactor, followAngle, travelYaw, speedPull, layoutFraming, hitsSkier, slopeAlongDeg } from './framing.js';
 import { mountainPose } from './mountain-view.js';
 import { chasePose } from './chase-view.js';
+import { decayShake, shakeOffset } from '../fx/feel-math.js';
 
 /** @typedef {import('./camera-prefs.js').CameraView} CameraView */
 /** @typedef {import('./camera-prefs.js').CameraZoom} CameraZoom */
@@ -38,6 +40,9 @@ export function createCameraRig(slope, tuning, prefs) {
   const pose = { position: new THREE.Vector3(), look: new THREE.Vector3(), tilt: 0, fov: 50 };
   const projected = new THREE.Vector3();
   const skierPoint = { x: 0, y: 0, visible: false };
+  let shakeAmp = 0;
+  let shakeTime = 0;
+  const shake = { x: 0, y: 0, z: 0 };
 
   /** Settings for the current view. */
   function viewTuning() {
@@ -90,10 +95,25 @@ export function createCameraRig(slope, tuning, prefs) {
     camera.position.copy(pose.position);
     camera.lookAt(pose.look);
     camera.rotateX(pose.tilt);
+    applyShake(frameTime);
     if (camera.fov !== pose.fov) {
       camera.fov = pose.fov;
       camera.updateProjectionMatrix();
     }
+  }
+
+  /** Nudges the camera by the dying shake, if any. @param {number} frameTime */
+  function applyShake(frameTime) {
+    const sh = tuning.shake;
+    if (sh.enabled < 0.5) shakeAmp = 0;
+    if (shakeAmp <= 0) return;
+    shakeTime += frameTime;
+    shakeOffset(shakeTime, shakeAmp, sh.frequency, shake);
+    camera.position.x += shake.x;
+    camera.position.y += shake.y;
+    camera.position.z += shake.z;
+    camera.rotateZ(shake.x * sh.rollDeg * Math.PI / 180);
+    shakeAmp = decayShake(shakeAmp, sh.decay, frameTime);
   }
 
   /**
@@ -137,6 +157,10 @@ export function createCameraRig(slope, tuning, prefs) {
       if (v === view) return;
       view = v;
       first = true;
+    },
+    /** Start a shake of this size (metres); a bigger one replaces a smaller one. @param {number} amount */
+    kick(amount) {
+      if (amount > shakeAmp) shakeAmp = amount;
     },
     toggleZoom() { zoom = zoom === 'far' ? 'near' : 'far'; },
     toScreen,

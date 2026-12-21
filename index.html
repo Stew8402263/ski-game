@@ -129,6 +129,38 @@
       75% { opacity: 1; }
       100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
     }
+    /* Lively popups (tuning: Trick popups): the score bursts in, the trick name and
+       grade rise in after it, a crash shakes and a Perfect glows. */
+    #landing-popup.show.lively { animation-name: lp-fade; }
+    @keyframes lp-fade {
+      0% { opacity: 0; } 6% { opacity: 1; } 78% { opacity: 1; transform: translateX(-50%); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-14px); }
+    }
+    #landing-popup.show.lively .lp-grade { animation: lp-burst 0.42s cubic-bezier(.2,.9,.3,1.2) both; }
+    #landing-popup.show.lively .lp-label { animation: lp-rise 0.32s ease-out both; animation-delay: var(--lp-stagger, 0.09s); }
+    #landing-popup.show.lively .lp-sub { animation: lp-rise 0.32s ease-out both; animation-delay: calc(var(--lp-stagger, 0.09s) * 2); }
+    #landing-popup.show.lively[data-grade="crash"] .lp-grade { animation: lp-burst 0.42s ease-out both, lp-shake 0.45s 0.1s ease-in-out; }
+    #landing-popup.show.lively[data-grade="perfect"] .lp-grade { animation: lp-burst 0.42s cubic-bezier(.2,.9,.3,1.2) both, lp-glow 0.9s 0.2s ease-in-out 2; }
+    @keyframes lp-burst {
+      0% { transform: scale(0.3) rotate(-8deg); opacity: 0; }
+      45% { transform: scale(var(--lp-pop, 1.3)) rotate(2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0); opacity: 1; }
+    }
+    @keyframes lp-rise { 0% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+    @keyframes lp-shake {
+      0%, 100% { transform: translateX(0); } 20% { transform: translateX(-9px) rotate(-3deg); }
+      40% { transform: translateX(8px) rotate(2deg); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); }
+    }
+    @keyframes lp-glow {
+      0%, 100% { text-shadow: 0 2px 6px rgba(20, 30, 60, 0.45); }
+      50% { text-shadow: 0 0 14px rgba(255, 236, 140, 0.95), 0 2px 6px rgba(20, 30, 60, 0.45); }
+    }
+    /* Each new trick mid-air gives the live line a little bump. */
+    #trick-live.bump { animation: tl-bump 0.28s ease-out; }
+    @keyframes tl-bump {
+      0% { transform: translateX(-50%) scale(var(--tl-bump, 1.25)); color: #ffe89a; }
+      100% { transform: translateX(-50%) scale(1); color: #fff; }
+    }
     #map-btn {
       position: fixed; z-index: 20; width: 44px; height: 44px; padding: 0;
       top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 118px);

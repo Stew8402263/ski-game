@@ -1,7 +1,7 @@
 // Starts the game: Home Screen app setup, saved tuning, renderer, the world
 // (Snowbird, or the test slope with ?testslope), lifts and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
-// landing popup, tuning panel, screen manager, debug overlay, then the
-// fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/.
+// landing popup, game feel extras (tracks, puffs, shake, sounds; fx/feel.js),
+// tuning panel, screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/.
 import * as THREE from 'three';
 import { tuning, tuningDefaults, ranges, groupLabels } from './config/tuning.js';
 import { mergeSaved, loadSaved } from './config/tuning-store.js';
@@ -18,6 +18,8 @@ import { loadSnowbirdData, createSnowbird } from './world/snowbird/snowbird.js';
 import { setupSnowbirdPlay } from './game/snowbird-play.js';
 import { createSkier } from './skier/skier.js';
 import { createSpray } from './skier/spray.js';
+import { createFeel } from './fx/feel.js';
+import { createSounds } from './audio/sounds.js';
 import { noInput } from './skier/physics.js';
 import { createPoles } from './input/poles.js';
 import { createCameraRig } from './camera/camera-rig.js';
@@ -87,6 +89,12 @@ async function start() {
     fogFar: snowbird ? tuning.snowbird.fogFar : tuning.world.fogFar,
   });
   const quality = createQualityGovernor(tuning.render);
+  // Ski tracks, landing puffs, camera shake and sounds.
+  const feel = createFeel({
+    scene, tuning, spray, camera: cam, sounds: createSounds(tuning),
+    groundAt: (x, z) => slope.shape.heightAt(x, z),
+  });
+  if (new URLSearchParams(location.search).has('probe')) /** @type {any} */ (window).__probeFeel = feel;
   const controls = noInput();
   const savePrefs = () => saveCameraPrefs({ view: cam.view, zoom: cam.zoom });
   createCameraButton({
@@ -110,9 +118,8 @@ async function start() {
   let playback = [];
   let playbackTime = 0;
   let lastGrade = '–';
-  const popup = createLandingPopup();
+  const popup = createLandingPopup(tuning);
   const tracker = createTrickTracker(tuning, () => slope.shape.rails || []);
-  const liveLabel = /** @type {HTMLElement} */ (document.getElementById('trick-live'));
   /** Clears the run's history, popups and trick tracking (after a lift ride or a teleport). */
   function resetRun() {
     history.clear();
@@ -120,6 +127,7 @@ async function start() {
     popup.hide();
     tracker.cancel();
     poles.cancelAll();
+    feel.reset();
   }
   let mapOpen = false;
   const play = snowbird ? setupSnowbirdPlay({
@@ -143,6 +151,7 @@ async function start() {
     const before = playback.length ? playback.slice(shown.index) : [];
     const more = history.rewind(tuning.rewind.seconds);
     if (!more.length) return;
+    feel.reset();
     playback = before.length ? before.concat(more.slice(1)) : more;
     playbackTime = 0;
   });
@@ -167,6 +176,8 @@ async function start() {
     playback = [];
     popup.hide();
     tracker.cancel();
+    feel.reset();
+    feel.clearTracks();
     cam.snap();
   }
 
@@ -255,6 +266,7 @@ async function start() {
         skier.step(dt, poles.sample(controls));
         history.record(skier.state, dt);
         showEvents(tracker.step(skier.state, dt));
+        feel.step(skier.state);
         play?.afterStep(dt);
       } catch (err) {
         failed = true;
@@ -285,12 +297,12 @@ async function start() {
         // On a lift the camera looks up at your cabin from below, like GMA's gondola rides.
         const camState = play?.riding.lift ? Object.assign(rideView, skier.state, { heading: skier.state.heading + Math.PI }) : skier.state;
         cam.update(skier.mesh.position, camState, frameTime);
+        feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift, playback: playback.length > 0 });
         slope.update(cam.camera.position.x, cam.camera.position.z, frameTime);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
         renderer.render(scene, cam.camera);
         if (quality.sample(frameTime, screen.info.pixelRatio)) screen.setPixelCap(quality.cap);
-        const live = skier.state.airborne ? tracker.current() : '';
-        if (liveLabel.textContent !== live) liveLabel.textContent = live;
+        popup.setLive(skier.state.airborne ? tracker.current() : '');
         overlay.update(frameTime, screen.info);
       } catch (err) {
         failed = true; // stop the loop spamming the same error every frame
