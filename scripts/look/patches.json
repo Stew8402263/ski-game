@@ -1,5 +1,5 @@
 {
-  "about": "Colour patches measured by compare.mjs, as [left, top, right, bottom] on an 867 x 669 frame (the inner screen sideways). 'ref' is the GMA shot cropped to that shape; 'lab-old' is the lab with today's look (its sun comes from the other side, so its shade and lit spots are elsewhere); 'lab-a' is the matched look after layer a (sun from the front right, before the long shadows); 'lab' is the matched look from layer b on, at spots showing the same kind of surface as the GMA spots (the lab's trees stand in slightly different places, so a few spots sit elsewhere). 'lab-e' is the same from layer e on, when trunks and the rock band can be measured. null = not visible in that picture.",
+  "about": "Colour patches measured by compare.mjs, as [left, top, right, bottom] on an 867 x 669 frame (the inner screen sideways). 'ref' is the GMA shot cropped to that shape; 'lab-old' is the lab with today's look (its sun comes from the other side, so its shade and lit spots are elsewhere); 'lab-a' is the matched look after layer a (sun from the front right, before the long shadows); 'lab' is the matched look from layer b on, at spots showing the same kind of surface as the GMA spots (the lab's trees stand in slightly different places, so a few spots sit elsewhere). 'lab-e' is the same from layer e on, when trunks and the rock band can be measured. 'lab-f' follows the new skier and spray. null = not visible in that picture.",
   "sets": {
     "ref": {
       "Sunlit snow": [240, 400, 300, 440],
@@ -57,6 +57,18 @@
       "Pine trunk": [186, 431, 190, 435],
       "Skier jacket": [356, 437, 366, 447],
       "Spray": [420, 510, 445, 530],
+      "Dark scrub and rock": [795, 8, 845, 38],
+      "Far snow (top)": [360, 30, 420, 60],
+      "Whole picture": [0, 0, 867, 669]
+    },
+    "lab-f": {
+      "Sunlit snow": [400, 300, 460, 340],
+      "Sunlit snow 2": [560, 300, 660, 350],
+      "Shaded snow": [700, 600, 800, 650],
+      "Lit pine": [182, 332, 200, 350],
+      "Pine trunk": [186, 431, 190, 435],
+      "Skier jacket": [352, 444, 362, 454],
+      "Spray": [432, 548, 457, 573],
       "Dark scrub and rock": [795, 8, 845, 38],
       "Far snow (top)": [360, 30, 420, 60],
       "Whole picture": [0, 0, 867, 669]

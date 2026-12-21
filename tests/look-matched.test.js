@@ -7,6 +7,9 @@ import { tileNoise, reliefHeights, packSlopes, grooveNormals } from '../src/look
 import { blurTaps, tiltMask, MAX_TAPS } from '../src/look/blur.js';
 import { pineGeometry, pineCoreGeometry, PINE_KEYS } from '../src/look/pine.js';
 import { rockGeometry, twigGeometry, ROCK_KEYS } from '../src/look/rocks.js';
+import { figureGeometry, FIGURE_KEYS } from '../src/look/skier-figure.js';
+import { createPlume, sprayAmount } from '../src/look/plume.js';
+import { tuning } from '../src/config/tuning.js';
 import { lookTuning } from '../src/config/tuning-look.js';
 
 describe('the matched look: sun', () => {
@@ -242,5 +245,51 @@ describe('the matched look: pines, rocks and scrub', () => {
     expect(allFinite(g)).toBe(true);
     expect(box(g).max.y).toBeGreaterThan(0.4);
     expect([...PINE_KEYS, ...ROCK_KEYS].sort()).toEqual(Object.keys(T).sort());
+  });
+});
+
+describe('the matched look: skier and spray', () => {
+  const riding = { airborne: false, rail: -1, turnRate: 0.9, speed: 12, skid: 0, brake: 0 };
+
+  it('the skier stands on the snow, crouched, at a person\'s size', () => {
+    const F = lookTuning.lookSkier, g = figureGeometry(F);
+    for (const k of /** @type {const} */ (['body', 'head', 'skis'])) expect(g[k].getAttribute('position').array.every(Number.isFinite)).toBe(true);
+    g.body.computeBoundingBox();
+    g.skis.computeBoundingBox();
+    expect(/** @type {THREE.Box3} */ (g.skis.boundingBox).min.y).toBeCloseTo(0, 1);
+    expect(/** @type {THREE.Box3} */ (g.body.boundingBox).min.y).toBeGreaterThan(0);
+    expect(g.headAt.y).toBeGreaterThan(1);
+    expect(figureGeometry({ ...F, crouchDeg: 0 }).headAt.y).toBeGreaterThan(g.headAt.y);
+    for (const k of FIGURE_KEYS) expect(F[k]).toBeTypeOf('number');
+  });
+
+  it('spray needs a turn, speed and snow under the skis', () => {
+    const P = lookTuning.lookSpray;
+    expect(sprayAmount(riding, P)).toBeCloseTo(1, 6);
+    expect(sprayAmount({ ...riding, turnRate: 0 }, P)).toBe(0);
+    expect(sprayAmount({ ...riding, turnRate: -0.45 }, P)).toBeCloseTo(0.5, 6);
+    expect(sprayAmount({ ...riding, speed: 0 }, P)).toBe(0);
+    expect(sprayAmount({ ...riding, airborne: true }, P)).toBe(0);
+    expect(sprayAmount({ ...riding, rail: 0 }, P)).toBe(0);
+  });
+
+  it('the tail appears while carving, dies away, and clears', () => {
+    const scene = new THREE.Scene();
+    const plume = createPlume(scene, tuning, () => 0);
+    const mesh = /** @type {THREE.Mesh} */ (scene.children[0]);
+    const info = mesh.geometry.getAttribute('aInfo');
+    const alive = () => { let n = 0; for (let i = 0; i < info.count; i++) if (info.getX(i) >= 0) n++; return n; };
+    const at = new THREE.Vector3();
+    const ski = (/** @type {number} */ frames, /** @type {any} */ s) => {
+      for (let i = 0; i < frames; i++) { at.z -= 0.2; plume.update(at, s, 1 / 60); }
+    };
+    ski(60, riding);
+    expect(alive()).toBeGreaterThan(20);
+    expect(alive()).toBeLessThan(info.count); // the pool never runs dry at the default settings
+    ski(120, { ...riding, turnRate: 0 });
+    expect(alive()).toBe(0);
+    ski(30, riding);
+    plume.clear();
+    expect(alive()).toBe(0);
   });
 });

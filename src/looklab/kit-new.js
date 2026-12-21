@@ -1,16 +1,17 @@
-// The matched GMA look in the lab, built up one layer at a time. Done so
-// far: colour and light, shadows, the snow's relief and ski grooves, and
-// haze and tilt-shift blur, and pines, rocks and scrub (src/look/light.js,
-// shadow-fit.js, post.js, snow.js, blur.js, pine.js, rocks.js). Still
-// today's pieces until their layer: skier, spray and falling snow.
+// The matched GMA look in the lab, built up one layer at a time:
+// colour and light, shadows, the snow's relief and ski grooves, and
+// haze and tilt-shift blur, pines, rocks and scrub, and the skier, spray and
+// falling snow (src/look/: light.js, shadow-fit.js, post.js, snow.js, blur.js,
+// pine.js, rocks.js, skier-figure.js, plume.js, flakes.js).
 import * as THREE from 'three';
 import { createLookLight } from '../look/light.js';
 import { createPost } from '../look/post.js';
 import { createSnowSurface } from '../look/snow.js';
-import { createSnowfall } from '../world/look/snowfall.js';
+import { createFigure } from '../look/skier-figure.js';
+import { createPlume } from '../look/plume.js';
+import { createFlakes } from '../look/flakes.js';
 import { palette } from '../world/look/palette.js';
 import { createSkier } from '../skier/skier.js';
-import { createSpray } from '../skier/spray.js';
 import { createTracks } from '../fx/tracks.js';
 import { groundGeometry, labShape } from './lab-ground.js';
 import { feedTrack } from './lab-props.js';
@@ -32,11 +33,16 @@ export function createNewKit(o) {
   const oldTrack = createTracks(scene, tuning, labShape.heightAt, snow.grooves());
   feedTrack(oldTrack, layout.track);
 
-  // Today's skier, spray and falling snow (replaced by their layer), in lit grooves.
-  const skier = createSkier(scene, { shape: labShape, start: { x: 0, z: 0, heading: 0 }, keepInside: () => false }, tuning);
-  const spray = createSpray(scene, tuning);
+  // The rounded skier, leaning harder into turns; the comet-tail spray; soft falling snow.
+  const F = tuning.lookSkier;
+  const figure = createFigure(F);
+  const skierTuning = { ...tuning, skier: Object.create(tuning.skier, {
+    maxLeanDeg: { get: () => F.maxLeanDeg }, leanFactor: { get: () => F.leanFactor },
+  }) };
+  const skier = createSkier(scene, { shape: labShape, start: { x: 0, z: 0, heading: 0 }, keepInside: () => false }, skierTuning, figure.model);
+  const spray = createPlume(scene, tuning, labShape.heightAt);
   const tracks = createTracks(scene, tuning, labShape.heightAt, snow.grooves());
-  const snowfall = createSnowfall(scene, tuning);
+  const snowfall = createFlakes(scene, tuning);
   // Everything lit catches the sun's shadows (as in today's look).
   scene.traverse((obj) => {
     if (obj instanceof THREE.Mesh && !(obj.material instanceof THREE.ShaderMaterial)) obj.receiveShadow = true;
@@ -49,17 +55,18 @@ export function createNewKit(o) {
   return {
     name: 'new',
     skier,
-    update(s, frameTime, pixelRatio, heightPx) {
+    update(s, frameTime, pixelRatio) {
       snow.update();
       props.update();
-      spray.update(skier.mesh.position, s, frameTime, heightPx);
+      figure.update(skier.mesh);
+      spray.update(skier.mesh.position, s, frameTime);
       tracks.update(skier.mesh.position, s, frameTime, true);
       light.update(o.camera, skier.mesh.position);
       snowfall.update(o.camera, frameTime, pixelRatio);
     },
     render() { post.render(scene, o.camera); },
     resize() {},
-    clearTracks() { tracks.clear(); },
+    clearTracks() { tracks.clear(); spray.clear(); },
     afterSettle() {
       for (const a of Object.values(tracks.mesh.geometry.attributes)) {
         /** @type {THREE.BufferAttribute} */ (a).clearUpdateRanges();

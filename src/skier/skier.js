@@ -18,8 +18,9 @@ const smoothstep = (v) => v * v * (3 - 2 * v);
  * @param {{ shape: import('../world/slope.js').WorldShape, start: { x: number, z: number, heading: number }, keepInside: (s: import('./physics.js').SkierState) => boolean }} slope
  *   the world (test slope or Snowbird)
  * @param {Tuning} tuning
+ * @param {{ body: THREE.Mesh, head: THREE.Mesh, skis: THREE.Mesh, headAt?: THREE.Vector3 }} [model] another figure (the look lab's)
  */
-export function createSkier(scene, slope, tuning) {
+export function createSkier(scene, slope, tuning, model = buildSkierModel()) {
   const t = tuning.skier;
   const mesh = new THREE.Group();
   const turn = new THREE.Group(); // swings round when switching back to forwards
@@ -30,10 +31,10 @@ export function createSkier(scene, slope, tuning) {
   tumble.add(lean);
   // The figure: body, head (turns to look back riding switch) and skis
   // (twist for shifties and braking).
-  const model = buildSkierModel();
   lean.add(model.body);
   const head = new THREE.Group();
-  head.position.set(0, HEAD_HEIGHT, -0.12);
+  if (model.headAt) head.position.copy(model.headAt);
+  else head.position.set(0, HEAD_HEIGHT, -0.12);
   head.add(model.head);
   lean.add(head);
   const skis = new THREE.Group();

@@ -38,18 +38,18 @@ Shaded snow is lit only by the sky, so its colour sets the sky light. Sunny snow
 
 GMA's colours compared with each step of the lab, measured as the average over the outlined patches.
 
-| Patch | GMA | Start (today's look) | a: colour and light | b: shadows | c: snow | d: haze and blur | e: trees and rocks |
-|---|---|---|---|---|---|---|---|
-| Sunlit snow | `#8086a8` | `#aaaddd` (ΔE 16.9) | `#8086a8` (ΔE 0) | `#8086a9` (ΔE 0.6) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) |
-| Sunlit snow 2 | `#7f85a7` | `#a7abdb` (ΔE 16.5) | `#8086a8` (ΔE 0.4) | `#8085a8` (ΔE 0.7) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) |
-| Shaded snow | `#446692` | `#778dc9` (ΔE 18.7) | `#456692` (ΔE 0.3) | `#446692` (ΔE 0) | `#446792` (ΔE 0.8) | `#446692` (ΔE 0) | `#446692` (ΔE 0) |
-| Lit pine | `#3f4531` | `#48532f` (ΔE 10.9) | `#3b4b37` (ΔE 4.8) | `#43513a` (ΔE 5.9) | `#3e4e39` (ΔE 5.4) | `#3f4e39` (ΔE 5.1) | `#485038` (ΔE 5.1) |
-| Pine trunk | `#4a3f4d` | not visible | not visible | not visible | not visible | not visible | `#493433` (ΔE 11.9) |
-| Skier jacket | `#375c62` | `#466d70` (ΔE 7.0) | `#39595f` (ΔE 1.8) | `#456667` (ΔE 5.3) | `#446669` (ΔE 4.6) | `#446669` (ΔE 4.6) | `#446669` (ΔE 4.6) |
-| Spray | `#aaa0b7` | `#d2d7f2` (ΔE 19.8) | `#b4b8d3` (ΔE 9.5) | `#b4b8d3` (ΔE 9.5) | `#b5b9d4` (ΔE 9.8) | `#b5b9d4` (ΔE 9.8) | `#b5b9d4` (ΔE 9.8) |
-| Dark scrub and rock | `#506686` | `#6a7caf` (ΔE 14.5) | `#6c7492` (ΔE 8.1) | `#3e5d83` (ΔE 5.9) | `#3e5c80` (ΔE 5.5) | `#586b8d` (ΔE 2.7) | `#5a6885` (ΔE 3.2) |
-| Far snow (top) | `#7e8aaa` | `#9da5d7` (ΔE 14.7) | `#8086a8` (ΔE 2.7) | `#707ea3` (ΔE 5.6) | `#707ea3` (ΔE 5.6) | `#7883a5` (ΔE 2.9) | `#7e86a8` (ΔE 2.3) |
-| Whole picture | `#69799a` | `#9098c0` (ΔE 13.5) | `#6e7895` (ΔE 2.9) | `#677594` (ΔE 1.9) | `#667592` (ΔE 2.8) | `#6a7795` (ΔE 2.0) | `#727d9d` (ΔE 2.6) |
+| Patch | GMA | Start (today's look) | a: colour and light | b: shadows | c: snow | d: haze and blur | e: trees and rocks | f: skier, spray, falling snow |
+|---|---|---|---|---|---|---|---|---|
+| Sunlit snow | `#8086a8` | `#aaaddd` (ΔE 16.9) | `#8086a8` (ΔE 0) | `#8086a9` (ΔE 0.6) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) |
+| Sunlit snow 2 | `#7f85a7` | `#a7abdb` (ΔE 16.5) | `#8086a8` (ΔE 0.4) | `#8085a8` (ΔE 0.7) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) |
+| Shaded snow | `#446692` | `#778dc9` (ΔE 18.7) | `#456692` (ΔE 0.3) | `#446692` (ΔE 0) | `#446792` (ΔE 0.8) | `#446692` (ΔE 0) | `#446692` (ΔE 0) | `#446692` (ΔE 0) |
+| Lit pine | `#3f4531` | `#48532f` (ΔE 10.9) | `#3b4b37` (ΔE 4.8) | `#43513a` (ΔE 5.9) | `#3e4e39` (ΔE 5.4) | `#3f4e39` (ΔE 5.1) | `#485038` (ΔE 5.1) | `#485038` (ΔE 5.1) |
+| Pine trunk | `#4a3f4d` | not visible | not visible | not visible | not visible | not visible | `#493433` (ΔE 11.9) | `#493433` (ΔE 11.9) |
+| Skier jacket | `#375c62` | `#466d70` (ΔE 7.0) | `#39595f` (ΔE 1.8) | `#456667` (ΔE 5.3) | `#446669` (ΔE 4.6) | `#446669` (ΔE 4.6) | `#446669` (ΔE 4.6) | `#2f545f` (ΔE 4.6) |
+| Spray | `#aaa0b7` | `#d2d7f2` (ΔE 19.8) | `#b4b8d3` (ΔE 9.5) | `#b4b8d3` (ΔE 9.5) | `#b5b9d4` (ΔE 9.8) | `#b5b9d4` (ΔE 9.8) | `#b5b9d4` (ΔE 9.8) | `#aea3ba` (ΔE 1.3) |
+| Dark scrub and rock | `#506686` | `#6a7caf` (ΔE 14.5) | `#6c7492` (ΔE 8.1) | `#3e5d83` (ΔE 5.9) | `#3e5c80` (ΔE 5.5) | `#586b8d` (ΔE 2.7) | `#5a6885` (ΔE 3.2) | `#5a6885` (ΔE 3.2) |
+| Far snow (top) | `#7e8aaa` | `#9da5d7` (ΔE 14.7) | `#8086a8` (ΔE 2.7) | `#707ea3` (ΔE 5.6) | `#707ea3` (ΔE 5.6) | `#7883a5` (ΔE 2.9) | `#7e86a8` (ΔE 2.3) | `#7e86a8` (ΔE 2.3) |
+| Whole picture | `#69799a` | `#9098c0` (ΔE 13.5) | `#6e7895` (ΔE 2.9) | `#677594` (ΔE 1.9) | `#667592` (ΔE 2.8) | `#6a7795` (ΔE 2.0) | `#727d9d` (ΔE 2.6) | `#727d9d` (ΔE 2.6) |
 
 The lab's patches sit on the same kind of surface as GMA's (sunny snow, shade, a lit tree), but not always in the same spot, because the lab's trees stand in slightly different places. From layer e on, the pine and trunk patches sit on the big pine's new blades and trunk. From layer b on, the shaded-snow patch sits in the shade band along the bottom, which is solid shade in both pictures.
 
@@ -105,6 +105,7 @@ Picture: `reference/look/00-start.jpg`.
 - **GMA:** a rounded, softly shaded figure: a puffy teal-green jacket (`#375c62`), a dark green beanie with a pompom, orange-tan mittens and short skis. The body leans into the turn, one side lit warm by the sun.
 - **Ours:** blocky, with an orange helmet, a teal jacket (close: ΔE 7), black trousers and orange skis. More upright.
 - **Fix:** layer f.
+- **Done in v0.14.6:** a new, original figure with rounded, softly shaded shapes: a quilted teal jacket, an orange bobble hat, navy trousers, arms held out and poles trailing. It crouches lower and leans harder into turns (up to 48°, from 35°). It's deliberately not GMA's character: it copies the proportions and muted tones, but not the green hat or the orange trousers. Still different: GMA's jacket has a knitted texture and a fuzzy outline, and ours is plain.
 
 ### 7. Spray and tracks
 - **GMA spray:** a long, straight, streaky plume of fine white lines trailing back from the ski tails like a comet tail. It fades into a soft, pinkish-white cloud (`#aaa0b7`), with 3 to 5 small, sharp, faceted snow chunks around it. The plume is see-through.
@@ -113,11 +114,13 @@ Picture: `reference/look/00-start.jpg`.
 - **Ours:** two thin dark lines painted on the snow, with no lip or groove.
 - **Fix:** spray in layer f, tracks in layer c.
 - **Tracks done in v0.14.3:** the old track and the skier's own tracks are drawn as grooves with the snow's light: each groove is a V about 40 cm wide and 10 cm deep, so the wall facing the sun is brighter than the snow and the other wall is as dark as shade, like GMA's old track (measured: 152 and 99, GMA 150 and 100). Their size and depth are in **Look › Snow & tracks**. The game's own tracks are unchanged. Still different: GMA's groove edges are a little bumpy, ours are smooth.
+- **Spray done in v0.14.6:** a short comet tail. Each piece starts as a long white streak along the skier's path and turns into a soft pinkish puff, so the tail ends in a small cloud (ΔE 9.8 to 1.3). A few faceted snow chunks fly out beside it, land and lie on the snow for about a second. Still different: GMA's cloud is lumpier and more solid, and its tail throws a thin dark shadow on the snow.
 
 ### 8. Falling snow
 - **GMA:** sparse, large, soft, out-of-focus discs (about 5 to 20 points across) in lavender-white. They're see-through with a slightly brighter rim, easier to see against the shade, plus a few small sharp flakes.
 - **Ours:** almost invisible tiny dots.
 - **Fix:** layer f.
+- **Done in v0.14.6:** soft lavender and pale-pink discs with a slightly brighter rim (6 to 22 points across) and a few small sharp flakes, all in one draw call. Still different: GMA has a few more discs on screen at once.
 
 ### 9. Distance haze
 - **GMA:** the top of the frame (furthest away) fades toward a pale, slightly warm haze, which softens contrast on the far trees and snow. It's subtle: the far snow (`#7e8aaa`) is only a little lighter and greener than the near snow.
@@ -150,6 +153,8 @@ Each step saves `reference/look/NN-name.jpg` (Before | After | GMA, with the col
 | c. Snow | v0.14.3 | `03-snow.jpg` | The snow has wind ripples, grain and broad bumps that catch the low sun, and ski tracks are lit grooves with a bright wall and a dark wall. The sky light leans 50° towards the sun and the light bounced up from the snow is darker (`#303040`), so relief shows a little in the shade too; the light colours were solved again so sunny and shaded snow still match GMA. New sliders in **Look › Snow & tracks** (snow colour, ripple size and height, grain, bumps, groove depth, width and gap) and **Look › Colour & light** (sky light lean). |
 | d. Haze and blur | v0.14.4 | `04-haze-blur.jpg` | Distance haze, and a tilt-shift blur made at quarter size in the picture pipeline (sharp around the skier, softer at the top, bottom and sides), replacing the CSS edge blur in the lab. Fine wind streaks in the snow. The far-snow and rock patches are now within ΔE 3 of GMA, and the whole picture within ΔE 2. |
 | e. Trees and rocks | v0.14.5 | `05-trees-rocks.jpg` | Slender pines with drooping blades and thin reddish trunks, dark stones and dead twigs, with colours, shape and rock sliders in **Look › Trees & rocks**. The whole-picture score went from ΔE 2.0 to 2.6 because the slimmer trees cover less of the snow with dark green, while GMA's shot also has a dark tip box in it. |
+| f. Skier, spray and falling snow | v0.14.6 | `06-skier-spray-snow.jpg` | The rounded skier with a deeper lean, the comet-tail spray with snow chunks, and soft out-of-focus snowflakes. Settings in **Look › Skier, spray & snowfall**. |
+| Start to finish | v0.14.6 | `07-final.jpg`, `08-three-layouts.jpg` | Today's look, the matched look and GMA together; and the lab in all three iPhone Duo layouts. |
 
 ## Performance (lab)
 
@@ -163,9 +168,20 @@ Budget: under 150 draw calls and 300k triangles, one shadow-casting light, pixel
 | c | 18 | 58,926 | 1 (the snow reads one small texture twice; the grooves are part of the tracks' single draw call) |
 | d | 21 | 58,932 | 4: shrink, blur across, blur down (all at quarter size), then the colour grade |
 | e | 24 | 205,864 | 4 (about 200 pines at 406 triangles each, counted twice because they're also drawn into the shadow map) |
+| f | 25 | 212,824 | 4 |
 
 The cloud computer has no graphics chip, so its timings say nothing about the phone. Corey reads the fps from the lab's stats line on the inner screen.
 
 ## Next session: applying the look to Snowbird
 
-To be filled in when the lab's layers are done.
+The matched look lives in `src/look/` and its settings in `src/config/tuning-look.js`, separate from today's Snowbird look (`src/world/look/`). Suggested order, checking the fps on the phone after each step:
+
+1. **Fps first.** Read the lab's fps on the inner screen. If it's under 60, try edge smoothing at 2 (**Look › Colour grade**), then a 1024 shadow map.
+2. **Light, colour grade, haze and shadows** (`light.js`, `post.js`, `shadow-fit.js`). Snowbird's camera sees much further, so the haze distances and the shadow area need new numbers. Check the sun's direction against Snowbird's real slopes.
+3. **Snow** (`snow.js`). Snowbird's ground already colours pistes and off-piste, so the relief has to work with those colours. Groomed runs may want corduroy lines instead of ripples.
+4. **Pines** (`pine.js`). A pine is 406 triangles, and Snowbird has far more trees than the lab, so it needs a simpler model for distant ones to stay under 300k triangles. Two or three shapes (a tall bare trunk, a dense sapling) would break up the sameness.
+5. **Rocks and scrub** (`rocks.js`).
+6. **Skier, spray and falling snow** (`skier-figure.js`, `plume.js`, `flakes.js`). The spray also needs landing and crash bursts, which the lab doesn't have, and the skier should be checked in flips, on rails and riding switch.
+7. **Remove** today's look and its settings once nothing uses them.
+
+Later, separately: the HUD differences in section 11.
