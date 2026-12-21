@@ -1,4 +1,4 @@
-// Landing popup: the grade (Perfect, Good, Sketchy, Crash) in big yellow
+// Landing popup: the score or grade (Perfect, Good, Sketchy, Crash) in big yellow
 // italic serif letters with a small white label underneath, like GMA's score
 // popups, fading out after a moment. CSS in index.html keeps it off the fold.
 
@@ -8,19 +8,23 @@ export function createLandingPopup() {
   const el = /** @type {HTMLElement} */ (document.getElementById('landing-popup'));
   const title = /** @type {HTMLElement} */ (el.querySelector('.lp-grade'));
   const label = /** @type {HTMLElement} */ (el.querySelector('.lp-label'));
+  const sub = /** @type {HTMLElement} */ (el.querySelector('.lp-sub'));
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
 
   return {
     /**
-     * @param {Grade} grade
-     * @param {string} text small label, e.g. "1.4 s air"
+     * @param {string} big the big yellow text: a grade, or a score like "120p"
+     * @param {string} text white label, e.g. "1.4 s air" or "Switch 540 + Backflip"
      * @param {number} seconds how long it stays
+     * @param {string} [small] a smaller third line, e.g. "Perfect ×1.5"
+     * @param {Grade} [grade] colours a crash
      */
-    show(grade, text, seconds) {
-      title.textContent = grade;
+    show(big, text, seconds, small = '', grade) {
+      title.textContent = big;
       label.textContent = text;
-      el.dataset.grade = grade.toLowerCase();
+      sub.textContent = small;
+      el.dataset.grade = (grade || big).toLowerCase();
       // Restart the pop-in animation.
       el.classList.remove('show');
       void el.offsetWidth;

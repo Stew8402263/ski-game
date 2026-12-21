@@ -6,7 +6,8 @@
 // Heading is the way the skis point, as an angle around the up axis:
 // 0 = straight down the run (-z), positive = turned toward +x (screen right).
 
-import { leavesSnow, takeOff, jumpFromSnow, stepAir } from './air.js';
+import { leavesSnow, takeOff, jumpFromSnow, stepAir, wrap } from './air.js';
+import { bothVertical } from '../tricks/air-gestures.js';
 
 const DEG = Math.PI / 180;
 
@@ -38,6 +39,25 @@ const DEG = Math.PI / 180;
  * @property {number} turnRate radians per second
  * @property {number} brake 0..1
  * @property {boolean} edgeCaught true on the step an edge catch happens
+ * @property {number} qx orientation in the air (quaternion; see tricks/quat.js)
+ * @property {number} qy
+ * @property {number} qz
+ * @property {number} qw
+ * @property {number} wx rotation speed around the skier's own right axis (flips), radians per second
+ * @property {number} wy around their own up axis (spins)
+ * @property {number} wz around their own back axis (rolls)
+ * @property {import('../tricks/air-gestures.js').AirClass} airClass what the thumbs are doing in the air
+ * @property {'' | 'tuck' | 'layout'} airStyle flip style
+ * @property {number} spread long jump: + arms out, − arms in
+ * @property {number} shifty seconds the current shifty has been held (0 = none)
+ * @property {boolean} switch riding backwards
+ * @property {boolean} takeoffSwitch took off riding backwards
+ * @property {number} press seconds of press left (chains tricks across jumps)
+ * @property {boolean} switchLock a pull-down just switched you back to forwards; no braking until it's let go
+ * @property {number} switchBack seconds since switching back to forwards (for the turn-round animation)
+ * @property {boolean} spinTap true on the step a spin tap happens
+ * @property {boolean} spinTapUsed this flight already had its spin tap
+ * @property {number} tapSpin seconds of spin-tap spin left
  */
 
 /**
@@ -49,14 +69,20 @@ const DEG = Math.PI / 180;
  * @property {number} brakeTurn -1..1 which side is braking
  * @property {number} push pole-push strength to apply this step (0 = none)
  * @property {number} jump 1 on the step a jump is asked for (both thumbs together)
+ * @property {number} lHeld 1 while the left thumb is down (air tricks)
+ * @property {number} rHeld
+ * @property {number} lx left thumb drag: + right, scaled to -1..1 by the trick drag distance
+ * @property {number} ly + up
+ * @property {number} rx
+ * @property {number} ry
  */
 
-/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt' | 'normalAt'>} Terrain */
+/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt' | 'normalAt'> & { trees?: import('./air.js').Tree[] }} Terrain */
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
 /** @returns {SkierInput} */
 export function noInput() {
-  return { steer: 0, sharp: 0, brake: 0, brakeTurn: 0, push: 0, jump: 0 };
+  return { steer: 0, sharp: 0, brake: 0, brakeTurn: 0, push: 0, jump: 0, lHeld: 0, rHeld: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
 }
 
 /**
@@ -76,6 +102,8 @@ export function createSkierState(terrain, x, z, speed = 0) {
     speed, skid: 0, sideSpeed: 0, turnRate: 0, brake: 0, edgeCaught: false,
     crashed: false, airborne: false, airTime: 0, popUsed: false, lastPopTiming: 0,
     ux: 0, uy: 1, uz: 0, wobble: 0, grace: 0, landed: null, lastErrors: null,
+    qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0, airClass: 'none', airStyle: '', spread: 0, shifty: 0,
+    switch: false, takeoffSwitch: false, press: 0, switchLock: false, switchBack: 1, spinTap: false, spinTapUsed: false, tapSpin: 0,
   };
 }
 
@@ -105,6 +133,8 @@ export function stepSkier(s, input, terrain, t, dt) {
   const g = t.physics.gravity;
   s.edgeCaught = false;
   s.landed = null;
+  s.spinTap = false;
+  s.switchBack += dt;
   if (s.wobble > 0) s.wobble = Math.max(0, s.wobble - dt);
   if (s.grace > 0) s.grace = Math.max(0, s.grace - dt);
   if (s.airborne) {
@@ -140,8 +170,23 @@ export function stepSkier(s, input, terrain, t, dt) {
     return;
   }
 
+  // Press: holding both thumbs up or down after landing keeps the combo going.
+  if (s.press > 0) {
+    s.press = bothVertical(input, t.tricks) !== 0 ? Math.max(0, s.press - dt) : 0;
+  }
+  // Riding switch, pulling a side down turns you round to forwards.
+  let brakeIn = s.press > 0 ? 0 : input.brake;
+  if (brakeIn <= 0) s.switchLock = false;
+  if (s.switch && brakeIn > 0 && !s.switchLock) {
+    s.switch = false;
+    s.switchLock = true;
+    s.switchBack = 0;
+    s.heading = wrap(s.heading + Math.PI);
+  }
+  if (s.switchLock) brakeIn = 0;
+
   // Turn the skis.
-  s.turnRate = turnRateFor(input, speed, t);
+  s.turnRate = turnRateFor(brakeIn > 0 ? input : { ...input, brakeTurn: 0 }, speed, t);
   s.heading += s.turnRate * dt;
 
   // Ski direction, laid flat along the snow.
@@ -192,7 +237,7 @@ export function stepSkier(s, input, terrain, t, dt) {
 
   // Snow friction, air drag and braking all slow you down.
   speed = Math.hypot(s.vx, s.vy, s.vz);
-  s.brake = clamp01(input.brake);
+  s.brake = clamp01(brakeIn);
   const decel = t.speed.friction * g * n.y + t.speed.drag * speed * speed + t.braking.decel * s.brake;
   rescale(s, Math.max(0, speed - decel * dt));
 
@@ -217,7 +262,8 @@ export function stepSkier(s, input, terrain, t, dt) {
       const limit = e.sideSpeed * (1 + (e.steepFactor - 1) * k);
       const hl = Math.hypot(n.x, n.z) || 1;
       const sl = Math.hypot(dx, dz) || 1;
-      const downhill = (dx * n.x + dz * n.z) / (hl * sl);
+      // Riding switch, the tails lead, so check the way you face.
+      const downhill = ((dx * n.x + dz * n.z) / (hl * sl)) * (s.switch ? -1 : 1);
       if (s.sideSpeed > limit && downhill < e.maxDownhillDot) {
         s.fallTimer = e.fallDuration;
         s.edgeCaught = true;
@@ -242,6 +288,8 @@ function stepFallen(s, terrain, t, dt) {
   move(s, terrain, dt);
   s.speed = Math.hypot(s.vx, s.vy, s.vz);
   s.fallTimer -= dt;
+  s.switch = false;
+  s.press = 0;
   if (s.fallTimer <= 0) {
     s.fallTimer = 0;
     s.crashed = false;

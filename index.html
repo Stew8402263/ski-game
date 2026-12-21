@@ -108,6 +108,15 @@
     }
     #landing-popup[data-grade="crash"] .lp-grade { color: #ff8a65; }
     #landing-popup .lp-label { margin-top: 4px; font: 600 16px/1.2 -apple-system, system-ui, sans-serif; color: #fff; }
+    #landing-popup .lp-sub { margin-top: 2px; font: italic 600 14px/1.2 Georgia, 'Times New Roman', serif; color: #ffe89a; }
+    /* Tricks so far in this flight, small and white under the popup spot. */
+    #trick-live {
+      position: fixed; z-index: 15; pointer-events: none;
+      left: 50%; top: calc(env(safe-area-inset-top) + 18% + 70px); transform: translateX(-50%);
+      font: 600 17px/1.2 -apple-system, system-ui, sans-serif; color: #fff; white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(20, 30, 60, 0.6);
+    }
+    html[data-layout="inner-sideways"] #trick-live { left: 27%; }
     #landing-popup.show { animation: lp-pop var(--lp-time, 1.3s) ease-out forwards; }
     @keyframes lp-pop {
       0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
@@ -211,7 +220,8 @@
     <div class="rp-version"></div>
   </div>
   <div id="update-banner"></div>
-  <div id="landing-popup"><div class="lp-grade"></div><div class="lp-label"></div></div>
+  <div id="landing-popup"><div class="lp-grade"></div><div class="lp-label"></div><div class="lp-sub"></div></div>
+  <div id="trick-live"></div>
   <button id="rewind-btn" aria-label="Rewind">
     <svg viewBox="0 0 28 28" aria-hidden="true" fill="#fff" stroke="#1d3557" stroke-width="1.6" stroke-linejoin="round">
       <path d="M13.5 7.5v13L4 14z"/><path d="M24 7.5v13L14.5 14z"/>

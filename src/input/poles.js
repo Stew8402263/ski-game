@@ -2,7 +2,8 @@
 // screen is the left pole and the right half the right pole (on the inner
 // screen sideways, the halves split at the fold). Two fingers at once work.
 // Pressing both sides at the same time jumps.
-// Arrow keys plus Z / X stand in for touches on a computer; Space jumps.
+// Arrow keys plus Z / X stand in for touches on a computer; Space jumps;
+// I / K / J / L drag both thumbs up / down / left / right (air tricks).
 import { classifyPole, combinePoles, isTap, createPushRhythm } from './gestures.js';
 import { isJumpPair } from '../skier/jump.js';
 
@@ -95,6 +96,7 @@ export function createPoles(el, tuning) {
     if (e.repeat) return;
     if (e.key === 'Shift') keys.add('Shift');
     else if (e.key === ' ') { pendingJump = true; e.preventDefault(); }
+    else if ('ijkl'.includes(e.key.toLowerCase()) && e.key.length === 1) keys.add(e.key.toLowerCase());
     else if (e.key === 'z' || e.key === 'Z') tap(-1, now());
     else if (e.key === 'x' || e.key === 'X') tap(1, now());
     else if (e.key.startsWith('Arrow')) {
@@ -103,7 +105,7 @@ export function createPoles(el, tuning) {
       e.preventDefault();
     }
   });
-  window.addEventListener('keyup', (e) => keys.delete(e.key));
+  window.addEventListener('keyup', (e) => { keys.delete(e.key); keys.delete(e.key.toLowerCase()); });
   window.addEventListener('blur', () => keys.clear());
 
   /** @returns {{ actions: import('./gestures.js').PoleAction[], sides: Side[] }} */
@@ -131,6 +133,25 @@ export function createPoles(el, tuning) {
     return { actions, sides };
   }
 
+  /**
+   * Each thumb's drag for air tricks: x right, y up, scaled so the trick drag
+   * distance is 1. The newest finger on each side wins.
+   * @param {import('../skier/physics.js').SkierInput} out
+   */
+  function airDrags(out) {
+    out.lHeld = 0; out.rHeld = 0; out.lx = 0; out.ly = 0; out.rx = 0; out.ry = 0;
+    const d = Math.max(1, tuning.tricks.dragDist);
+    const c = (/** @type {number} */ v) => Math.max(-1, Math.min(1, v / d));
+    for (const f of fingers.values()) {
+      if (f.side < 0) { out.lHeld = 1; out.lx = c(f.x - f.startX); out.ly = c(f.startY - f.y); }
+      else { out.rHeld = 1; out.rx = c(f.x - f.startX); out.ry = c(f.startY - f.y); }
+    }
+    // Keyboard: I / K = both thumbs up / down, J / L = both left / right.
+    const ky = (keys.has('i') ? 1 : 0) - (keys.has('k') ? 1 : 0);
+    const kx = (keys.has('l') ? 1 : 0) - (keys.has('j') ? 1 : 0);
+    if (ky || kx) { out.lHeld = 1; out.rHeld = 1; out.lx = kx; out.rx = kx; out.ly = ky; out.ry = ky; }
+  }
+
   return {
     status,
     /**
@@ -149,6 +170,7 @@ export function createPoles(el, tuning) {
       pendingPush = 0;
       out.jump = pendingJump ? 1 : 0;
       pendingJump = false;
+      airDrags(out);
       return out;
     },
     /** @param {(x: number, y: number) => boolean} fn checks each tap first; true means it was used for something else */
