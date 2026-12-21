@@ -1,0 +1,154 @@
+// What you do on Snowbird beyond skiing: riding lifts (ski into a bottom
+// station, tap to skip), the piste map with "Go here", the credits screen,
+// and remembering where you've been and your best jumps. main.js calls in
+// here each physics step and each frame.
+import { createRiding } from '../world/snowbird/riding.js';
+import { createMapModel } from '../world/snowbird/map-model.js';
+import {
+  createExplored, loadExplored, saveExplored, loadRecords, saveRecords, recordJump,
+} from '../world/snowbird/explore.js';
+import { createPisteMap } from '../ui/piste-map.js';
+import { createCredits } from '../ui/credits.js';
+import { Y_OFFSET } from '../world/snowbird/snowbird.js';
+
+/** Map cells are this many metres across (changing it forgets saved exploring). */
+const EXPLORE_CELL = 48;
+/** Seconds between saves of the explored map. */
+const SAVE_EVERY = 5;
+
+/** @typedef {ReturnType<typeof import('../world/snowbird/snowbird.js').createSnowbird>} Snowbird */
+
+/**
+ * @param {object} o
+ * @param {Snowbird} o.world
+ * @param {ReturnType<typeof import('../skier/skier.js').createSkier>} o.skier
+ * @param {typeof import('../config/tuning.js').tuning} o.tuning
+ * @param {HTMLCanvasElement} o.canvas
+ * @param {() => void} o.resetRun clears rewind history, popups and trick tracking
+ * @param {(open: boolean) => void} o.onMapToggle
+ */
+export function setupSnowbirdPlay(o) {
+  const { world, skier, tuning } = o;
+  const riding = createRiding(world.lifts, tuning.snowbird);
+  const banner = /** @type {HTMLElement} */ (document.getElementById('ride-banner'));
+  const credits = createCredits(world.map.credits);
+
+  const hf = world.heightfield;
+  const explored = createExplored({ xMin: hf.xMin, xMax: hf.xMax, zMin: hf.zMin, zMax: hf.zMax }, EXPLORE_CELL);
+  loadExplored(explored);
+  const records = loadRecords();
+  let saveTimer = 0;
+  let dirty = false;
+  /** @type {{ x: number, y: number, z: number } | null} */
+  let takeoff = null;
+
+  const model = createMapModel(world.heightfield, world.colorAt, world.lifts);
+  const map = createPisteMap({
+    model,
+    explored,
+    lifts: world.lifts,
+    where: () => skier.state,
+    records: () => records,
+    onGo: (x, z) => goTo(x, z),
+    onToggle: o.onMapToggle,
+    onCredits: () => credits.show(),
+  });
+
+  // A tap anywhere during a ride skips to the top.
+  o.canvas.addEventListener('pointerdown', () => { if (riding.lift) riding.skip(); });
+
+  const hangAt = { x: 0, y: 0, z: 0 };
+  const cabinAt = { x: 0, y: 0, z: 0 };
+
+  /** Puts the skier at a spot, facing downhill. @param {number} x @param {number} z */
+  function goTo(x, z) {
+    riding.cancel();
+    banner.style.display = 'none';
+    world.setRider(null);
+    const n = world.shape.normalAt(x, z, { x: 0, y: 1, z: 0 });
+    const heading = Math.hypot(n.x, n.z) > 0.02 ? Math.atan2(n.x, -n.z) : skier.state.heading;
+    world.prepare(x, z);
+    skier.teleport(x, z, heading);
+    takeoff = null;
+    o.resetRun();
+  }
+
+  return {
+    riding,
+    goTo,
+    map,
+    explored,
+    records,
+    /** True while the run is on hold (riding a lift or looking at the map). */
+    get busy() { return !!riding.lift || map.open; },
+    /**
+     * One physics step while riding: hangs the skier from the cable.
+     * @param {number} dt
+     */
+    stepRide(dt) {
+      const lift = riding.lift;
+      if (!lift) return;
+      const arrived = riding.advance(dt, hangAt);
+      // Ride in a cabin on the up-going cable, 2.5 m to the side of the lift's middle line.
+      const dx = lift.top.x - lift.bottom.x, dz = lift.top.z - lift.bottom.z;
+      const L = Math.hypot(dx, dz) || 1;
+      const heading = Math.atan2(dx, -dz);
+      skier.hang(hangAt.x + (dz / L) * 2.5, hangAt.y, hangAt.z - (dx / L) * 2.5, heading);
+      if (arrived) {
+        banner.style.display = 'none';
+        world.setRider(null);
+        world.prepare(arrived.exit.x, arrived.exit.z);
+        skier.teleport(arrived.exit.x, arrived.exit.z, arrived.exitHeading);
+        o.resetRun();
+      }
+    },
+    /**
+     * After each skiing step: board lifts, mark found places, keep records.
+     * @param {number} dt
+     */
+    afterStep(dt) {
+      const s = skier.state;
+      const boarded = riding.check(s, dt);
+      if (boarded) {
+        banner.textContent = `${boarded.name} · tap to skip`;
+        banner.style.display = 'block';
+        o.resetRun();
+        return;
+      }
+      if (explored.mark(s.x, s.z, tuning.snowbird.exploreRadius)) dirty = true;
+      saveTimer += dt;
+      if (dirty && saveTimer > SAVE_EVERY) {
+        saveExplored(explored);
+        dirty = false;
+        saveTimer = 0;
+      }
+      if (s.airborne && !takeoff) takeoff = { x: s.x, y: s.y, z: s.z };
+      if (!s.airborne && takeoff) {
+        if (s.landed && s.landed.grade !== 'Crash' && recordJump(records, takeoff, s)) saveRecords(records);
+        takeoff = null;
+      }
+    },
+    /** Cancels a ride (Rewind, back to top). */
+    cancelRide() {
+      if (!riding.lift) return;
+      riding.cancel();
+      banner.style.display = 'none';
+      world.setRider(null);
+    },
+    /** Each frame: keeps your cabin around the (smoothly drawn) skier while riding. */
+    render() {
+      const lift = riding.lift;
+      if (!lift) return;
+      const p = skier.mesh.position;
+      cabinAt.x = p.x; cabinAt.y = p.y + 3; cabinAt.z = p.z;
+      world.setRider(cabinAt, Math.atan2(lift.top.x - lift.bottom.x, lift.top.z - lift.bottom.z));
+    },
+    /** For the debug overlay. */
+    debugLine() {
+      const s = skier.state;
+      const lift = riding.lift ? `  riding ${riding.lift.name} ${(riding.progress * 100).toFixed(0)}%` : '';
+      return `where    x ${s.x.toFixed(0)} z ${s.z.toFixed(0)} alt ${(s.y + Y_OFFSET).toFixed(0)} m${lift}\n` +
+        `found    ${(explored.fraction() * 100).toFixed(1)}%`;
+    },
+  };
+}

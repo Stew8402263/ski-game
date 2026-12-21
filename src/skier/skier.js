@@ -7,14 +7,14 @@ import { createSkierState, stepSkier, noInput } from './physics.js';
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
-const START_DISTANCE = 5;
 
 /** @param {number} v 0..1 */
 const smoothstep = (v) => v * v * (3 - 2 * v);
 
 /**
  * @param {THREE.Scene} scene
- * @param {import('../world/slope.js').Slope} slope
+ * @param {{ shape: import('../world/slope.js').WorldShape, start: { x: number, z: number, heading: number }, keepInside: (s: import('./physics.js').SkierState) => boolean }} slope
+ *   the world (test slope or Snowbird)
  * @param {Tuning} tuning
  */
 export function createSkier(scene, slope, tuning) {
@@ -65,7 +65,12 @@ export function createSkier(scene, slope, tuning) {
   const shadowN = { x: 0, y: 1, z: 0 };
 
   const input = noInput();
-  let state = createSkierState(slope.shape, 0, -START_DISTANCE, tuning.speed.restartSpeed);
+  let state = startState();
+  function startState() {
+    const st = createSkierState(slope.shape, slope.start.x, slope.start.z, tuning.speed.restartSpeed);
+    st.heading = slope.start.heading;
+    return st;
+  }
   const prev = { x: state.x, y: state.y, z: state.z, heading: state.heading, ux: 0, uy: 1, uz: 0, airborne: false };
   const prevQ = new THREE.Quaternion();
   const nowQ = new THREE.Quaternion();
@@ -78,7 +83,7 @@ export function createSkier(scene, slope, tuning) {
   let clock = 0;
 
   function backToTop() {
-    state = createSkierState(slope.shape, 0, -START_DISTANCE, tuning.speed.restartSpeed);
+    state = startState();
     settle();
   }
 
@@ -120,14 +125,7 @@ export function createSkier(scene, slope, tuning) {
     savePrev();
     Object.assign(input, controls);
     stepSkier(state, input, slope.shape, tuning, dt);
-    const s = -state.z;
-    if (s > slope.shape.length - 8 || s < -40) backToTop();
-    // Never wander off the edge of the snow.
-    const limit = slope.shape.halfExtent - 4;
-    if (Math.abs(state.x) > limit) {
-      state.x = Math.sign(state.x) * limit;
-      state.vx = 0;
-    }
+    if (slope.keepInside(state)) backToTop();
   }
 
   const up = new THREE.Vector3();
@@ -219,8 +217,33 @@ export function createSkier(scene, slope, tuning) {
     skis.rotation.y = shiftyAngle - state.brake * THREE.MathUtils.degToRad(t.brakeTwistDeg) * Math.sign(state.turnRate || 1);
   }
 
+  /**
+   * Puts the skier standing at a new spot (lift exits, the piste map).
+   * @param {number} x @param {number} z @param {number} heading
+   */
+  function teleport(x, z, heading) {
+    state = createSkierState(slope.shape, x, z, 0);
+    state.heading = heading;
+    settle();
+  }
+
+  /**
+   * Hangs the skier at a point (riding a lift), with no physics.
+   * @param {number} x @param {number} y @param {number} z @param {number} heading
+   */
+  function hang(x, y, z, heading) {
+    savePrev();
+    state.x = x; state.y = y; state.z = z;
+    state.vx = 0; state.vy = 0; state.vz = 0; state.speed = 0;
+    state.heading = heading;
+    state.airborne = false;
+    state.landed = null;
+  }
+
   return {
     get state() { return state; },
+    teleport,
+    hang,
     mesh,
     step,
     render,

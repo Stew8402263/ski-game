@@ -9,6 +9,7 @@
 import { leavesSnow, takeOff, jumpFromSnow, stepAir, wrap } from './air.js';
 import { bothVertical } from '../tricks/air-gestures.js';
 import { stepRail } from './rail.js';
+import { treesAround, treeHit, crashIntoTree } from './obstacles.js';
 
 const DEG = Math.PI / 180;
 
@@ -64,6 +65,7 @@ const DEG = Math.PI / 180;
  * @property {number} railYawRate spin on the bar, radians per second
  * @property {number} railTime seconds on this bar
  * @property {number} railBalance -1..1, tipping (± 1 = falls off)
+ * @property {boolean} hitTree true on the step you crash into a tree
  */
 
 /**
@@ -83,7 +85,11 @@ const DEG = Math.PI / 180;
  * @property {number} ry
  */
 
-/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt' | 'normalAt'> & { trees?: import('./air.js').Tree[], rails?: import('../world/park.js').RailFeature[] }} Terrain */
+/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt' | 'normalAt'> & {
+ *   trees?: import('./air.js').Tree[],
+ *   treesNear?: (x: number, z: number, r: number) => import('./air.js').Tree[],
+ *   rails?: import('../world/park.js').RailFeature[],
+ * }} Terrain */
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
 /** @returns {SkierInput} */
@@ -110,7 +116,7 @@ export function createSkierState(terrain, x, z, speed = 0) {
     ux: 0, uy: 1, uz: 0, wobble: 0, grace: 0, landed: null, lastErrors: null,
     qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0, airClass: 'none', airStyle: '', spread: 0, shifty: 0,
     switch: false, takeoffSwitch: false, press: 0, switchLock: false, switchBack: 1, spinTap: false, spinTapUsed: false, tapSpin: 0,
-    rail: -1, railYaw: 0, railYawRate: 0, railTime: 0, railBalance: 0,
+    rail: -1, railYaw: 0, railYawRate: 0, railTime: 0, railBalance: 0, hitTree: false,
   };
 }
 
@@ -141,6 +147,7 @@ export function stepSkier(s, input, terrain, t, dt) {
   s.edgeCaught = false;
   s.landed = null;
   s.spinTap = false;
+  s.hitTree = false;
   s.switchBack += dt;
   if (s.wobble > 0) s.wobble = Math.max(0, s.wobble - dt);
   if (s.grace > 0) s.grace = Math.max(0, s.grace - dt);
@@ -263,6 +270,8 @@ export function stepSkier(s, input, terrain, t, dt) {
 
   move(s, terrain, dt);
   s.speed = Math.hypot(s.vx, s.vy, s.vz);
+  const tree = treeHit(s, treesAround(terrain, s.x, s.z, 4));
+  if (tree) { crashIntoTree(s, tree, terrain, t); return; }
 
   // Edge catch: skidding hard with the skis across a steep slope.
   const e = t.edgeCatch;

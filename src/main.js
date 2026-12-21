@@ -1,5 +1,5 @@
-// Starts the game: Home Screen app setup, saved tuning, renderer, test slope,
-// skier, pole controls, cameras and camera button, Rewind button and history,
+// Starts the game: Home Screen app setup, saved tuning, renderer, the world
+// (Snowbird, or the test slope with ?testslope), lifts and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
 // landing popup, tuning panel, screen manager, debug overlay, then the
 // fixed-step loop.
 import * as THREE from 'three';
@@ -14,6 +14,8 @@ import { setupUpdateCheck } from './core/update-check.js';
 import { setupAudioUnlock } from './audio/unlock.js';
 import { createRotatePause } from './ui/rotate-pause.js';
 import { createSlope } from './world/slope.js';
+import { loadSnowbirdData, createSnowbird } from './world/snowbird/snowbird.js';
+import { setupSnowbirdPlay } from './game/snowbird-play.js';
 import { createSkier } from './skier/skier.js';
 import { createSpray } from './skier/spray.js';
 import { noInput } from './skier/physics.js';
@@ -29,7 +31,27 @@ import { createTuningPanel } from './ui/tuning-panel.js';
 import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
 
-function start() {
+/**
+ * Snowbird, unless the address has ?testslope or its files can't be loaded.
+ * @param {THREE.Scene} scene
+ */
+async function createWorld(scene) {
+  if (new URLSearchParams(location.search).has('testslope')) return { slope: createSlope(scene, tuning), snowbird: null };
+  const loading = /** @type {HTMLElement} */ (document.getElementById('loading'));
+  loading.style.display = 'block';
+  try {
+    const data = await loadSnowbirdData();
+    const snowbird = createSnowbird(scene, tuning, data);
+    return { slope: snowbird, snowbird };
+  } catch (err) {
+    showError(err, 'Snowbird (using the test slope instead)');
+    return { slope: createSlope(scene, tuning), snowbird: null };
+  } finally {
+    loading.style.display = 'none';
+  }
+}
+
+async function start() {
   setupAppShell();
   setupAudioUnlock();
   setupUpdateCheck({ version: VERSION });
@@ -39,16 +61,23 @@ function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 
   const scene = new THREE.Scene();
-  const slope = createSlope(scene, tuning);
+  const { slope, snowbird } = await createWorld(scene);
+  slope.prepare(slope.start.x, slope.start.z);
   const skier = createSkier(scene, slope, tuning);
   // Opt-in measuring hook (add ?probe to the address): lets test scripts read the skier's state.
   if (new URLSearchParams(location.search).has('probe')) {
     /** @type {any} */ (window).__probe = () => skier.state;
     /** @type {any} */ (window).__probeGround = (/** @type {number} */ x, /** @type {number} */ z) => slope.shape.heightAt(x, z);
+    /** @type {any} */ (window).__probeCam = () => cam.camera;
+    /** @type {any} */ (window).__probeDraws = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
   }
   const spray = createSpray(scene, tuning);
   const poles = createPoles(canvas, tuning);
   const cam = createCameraRig(slope, tuning, loadCameraPrefs());
+  if (snowbird) {
+    cam.camera.far = tuning.snowbird.viewDistance;
+    cam.camera.updateProjectionMatrix();
+  }
   const controls = noInput();
   const savePrefs = () => saveCameraPrefs({ view: cam.view, zoom: cam.zoom });
   createCameraButton({
@@ -75,7 +104,28 @@ function start() {
   const popup = createLandingPopup();
   const tracker = createTrickTracker(tuning, () => slope.shape.rails || []);
   const liveLabel = /** @type {HTMLElement} */ (document.getElementById('trick-live'));
+  /** Clears the run's history, popups and trick tracking (after a lift ride or a teleport). */
+  function resetRun() {
+    history.clear();
+    playback = [];
+    popup.hide();
+    tracker.cancel();
+    poles.cancelAll();
+  }
+  let mapOpen = false;
+  const play = snowbird ? setupSnowbirdPlay({
+    world: snowbird, skier, tuning, canvas, resetRun,
+    onMapToggle(open) {
+      mapOpen = open;
+      document.documentElement.classList.toggle('map-open', open);
+      poles.cancelAll();
+    },
+  }) : null;
+  /** @type {HTMLElement} */ (document.getElementById('map-btn')).style.display = play ? 'flex' : 'none';
+  if (play && new URLSearchParams(location.search).has('probe')) /** @type {any} */ (window).__probePlay = play;
+
   createRewindButton(() => {
+    if (play?.busy) return;
     poles.cancelAll();
     popup.hide();
     tracker.cancel();
@@ -100,6 +150,9 @@ function start() {
   }
 
   function backToTop() {
+    play?.cancelRide();
+    play?.map.setOpen(false);
+    slope.prepare(slope.start.x, slope.start.z);
     skier.backToTop();
     history.clear();
     playback = [];
@@ -144,7 +197,8 @@ function start() {
     innerMinShortSide: tuning.layout.innerMinShortSide,
     extra() {
       const s = skier.state;
-      return `speed    ${(s.speed * 3.6).toFixed(0)} km/h  skid ${(s.skid * 100).toFixed(0)}%\n` +
+      return (snowbird && play ? `${snowbird.debugLine()}\n${play.debugLine()}\n` : 'world    test slope\n') +
+        `speed    ${(s.speed * 3.6).toFixed(0)} km/h  skid ${(s.skid * 100).toFixed(0)}%\n` +
         `air      ${s.airborne ? 'flying' : 'snow'} ${s.airTime.toFixed(2)} s  pop ${s.lastPopTiming.toFixed(2)}\n` +
         `trick    ${s.airClass}${s.airStyle ? ' ' + s.airStyle : ''}${s.switch ? '  SWITCH' : ''}${s.press > 0 ? '  press' : ''}  score ${tracker.total}\n` +
         `landing  ${lastGrade}${s.lastErrors ? `  tilt ${s.lastErrors.tiltDeg.toFixed(0)}° yaw ${s.lastErrors.yawDeg.toFixed(0)}°` : ''}\n` +
@@ -175,6 +229,8 @@ function start() {
     loop?.setPaused(pause);
   });
 
+  /** @type {import('./skier/physics.js').SkierState} */
+  const rideView = /** @type {any} */ ({});
   let failed = false;
   loop = startLoop({
     stepsPerSecond: tuning.physics.stepsPerSecond,
@@ -182,13 +238,15 @@ function start() {
     step(dt) {
       if (failed) return;
       try {
-        if (playback.length) {
-          poles.sample(controls); // swallow taps made during the playback
+        if (playback.length || mapOpen || play?.riding.lift) {
+          poles.sample(controls); // swallow taps made during playback, the map or a ride
+          play?.stepRide(dt);
           return;
         }
         skier.step(dt, poles.sample(controls));
         history.record(skier.state, dt);
         showEvents(tracker.step(skier.state, dt));
+        play?.afterStep(dt);
       } catch (err) {
         failed = true;
         showError(err, 'physics');
@@ -206,10 +264,19 @@ function start() {
     render(alpha, frameTime) {
       if (failed) return;
       try {
+        if (play && mapOpen) {
+          play.map.render(renderer, screen.info.width, screen.info.height);
+          overlay.update(frameTime, screen.info);
+          return;
+        }
         if (playback.length) stepPlayback(frameTime);
         skier.render(alpha, frameTime);
+        play?.render();
         spray.update(skier.mesh.position, skier.state, frameTime);
-        cam.update(skier.mesh.position, skier.state, frameTime);
+        // On a lift the camera looks up at your cabin from below, like GMA's gondola rides.
+        const camState = play?.riding.lift ? Object.assign(rideView, skier.state, { heading: skier.state.heading + Math.PI }) : skier.state;
+        cam.update(skier.mesh.position, camState, frameTime);
+        slope.update(cam.camera.position.x, cam.camera.position.z, frameTime);
         renderer.render(scene, cam.camera);
         const live = skier.state.airborne ? tracker.current() : '';
         if (liveLabel.textContent !== live) liveLabel.textContent = live;
@@ -223,8 +290,4 @@ function start() {
   screen.emit();
 }
 
-try {
-  start();
-} catch (err) {
-  showError(err, 'start');
-}
+start().catch((err) => showError(err, 'start'));

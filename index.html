@@ -125,6 +125,59 @@
       75% { opacity: 1; }
       100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
     }
+    #map-btn {
+      position: fixed; z-index: 20; width: 44px; height: 44px; padding: 0;
+      top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 118px);
+      border: none; border-radius: 22px; background: rgba(255, 255, 255, 0.35);
+      display: none; align-items: center; justify-content: center; touch-action: none;
+    }
+    #map-btn svg { width: 26px; height: 26px; }
+    #map-btn.on { background: rgba(255, 255, 255, 0.75); }
+    html.map-open #rewind-btn, html.map-open #cam-btn, html.map-open #tune-btn, html.map-open #map-btn, html.map-open #trick-live { display: none !important; }
+    #map-ui { position: fixed; inset: 0; z-index: 21; display: none; }
+    #map-ui .map-surface { position: absolute; inset: 0; touch-action: none; }
+    #map-ui .map-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    #map-ui .map-tag {
+      position: absolute; left: 0; top: 0; white-space: nowrap; padding: 2px 7px; border-radius: 9px;
+      font: 600 12px/1.3 -apple-system, system-ui, sans-serif; color: #fff; background: rgba(20, 24, 34, 0.6);
+    }
+    #map-ui .map-tag.you { background: #e53935; }
+    #map-ui .map-tag.record { color: #ffe27a; font-style: italic; }
+    #map-ui .map-title {
+      position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 16px);
+      font: italic 700 26px/1 Georgia, 'Times New Roman', serif; color: #ffd94a; pointer-events: none;
+    }
+    html[data-layout="inner-sideways"] #map-ui .map-title { left: 27%; }
+    #map-ui .map-hint {
+      position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); text-align: center;
+      font: 500 13px/1.3 -apple-system, system-ui, sans-serif; color: rgba(255, 255, 255, 0.8); pointer-events: none;
+    }
+    #map-ui button {
+      position: absolute; border: none; border-radius: 20px; padding: 9px 16px;
+      font: 600 15px/1 -apple-system, system-ui, sans-serif; background: rgba(255, 255, 255, 0.85); color: #1d3557;
+    }
+    #map-ui .map-close { top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 10px); }
+    #map-ui .map-credits { top: calc(env(safe-area-inset-top) + 10px); left: calc(env(safe-area-inset-left) + 10px); }
+    #map-ui .map-go {
+      display: none; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 46px);
+      background: #ffd94a; font-size: 17px;
+    }
+    html[data-layout="inner-sideways"] #map-ui .map-go { left: 27%; }
+    #credits {
+      position: fixed; inset: 0; z-index: 29; display: none; flex-direction: column; align-items: center; justify-content: center;
+      padding: calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 20px);
+      background: rgba(20, 24, 34, 0.94); color: #fff; text-align: center;
+    }
+    #credits h2 { font: italic 700 26px Georgia, serif; color: #ffd94a; margin: 0 0 8px; }
+    #credits .cr-body { max-width: 440px; font: 14px/1.45 -apple-system, system-ui, sans-serif; }
+    #credits button { margin-top: 12px; font-size: 16px; padding: 8px 22px; border-radius: 18px; border: none; }
+    #ride-banner, #loading {
+      position: fixed; z-index: 19; display: none; left: 50%; transform: translateX(-50%);
+      top: calc(env(safe-area-inset-top) + 64px); padding: 8px 14px; border-radius: 16px; white-space: nowrap;
+      background: rgba(20, 24, 34, 0.6); color: #fff; font: 600 14px/1.2 -apple-system, system-ui, sans-serif; pointer-events: none;
+    }
+    html[data-layout="inner-sideways"] #ride-banner { left: 27%; }
+    #loading { top: 45%; font-size: 18px; }
     #tune-btn.on { background: rgba(255, 255, 255, 0.75); }
     #tune-btn svg { width: 24px; height: 24px; }
     #tune-panel {
@@ -242,6 +295,23 @@
       <circle cx="9" cy="6" r="2" fill="#fff"/><circle cx="15" cy="12" r="2" fill="#fff"/><circle cx="7" cy="18" r="2" fill="#fff"/>
     </svg>
   </button>
+  <button id="map-btn" aria-label="Piste map">
+    <svg viewBox="0 0 26 26" aria-hidden="true" fill="#fff" stroke="#1d3557" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M3 7l6-2.5 8 2.5 6-2.5v15l-6 2.5-8-2.5-6 2.5z"/><path d="M9 4.5v15M17 7v15" fill="none"/>
+    </svg>
+  </button>
+  <div id="map-ui">
+    <div class="map-surface"></div>
+    <div class="map-labels"></div>
+    <div class="map-title">Snowbird</div>
+    <div class="map-hint"></div>
+    <button class="map-credits">Credits</button>
+    <button class="map-close">✕ Close</button>
+    <button class="map-go">Go here</button>
+  </div>
+  <div id="credits"><h2>Credits</h2><div class="cr-body"></div><button>Close</button></div>
+  <div id="ride-banner"></div>
+  <div id="loading">Loading Snowbird…</div>
   <div id="tune-panel"></div>
   <div id="copy-box">
     <div>Select all, copy, and paste this to Claude</div>

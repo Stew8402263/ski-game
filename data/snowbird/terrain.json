@@ -1,0 +1,20 @@
+{
+ "source": "AWS Terrain Tiles (Terrarium, USGS 3DEP), zoom 14",
+ "origin": {
+  "lat": 40.566,
+  "lon": -111.656
+ },
+ "metresPerDegree": {
+  "lat": 110574.0,
+  "lon": 84565.05629357682
+ },
+ "cell": 8.0,
+ "nx": 929,
+ "nz": 773,
+ "xMin": -3712.8624769171206,
+ "zMin": -3088.0719999998555,
+ "base": 2182,
+ "scale": 0.1,
+ "minHeight": 2182.1724824240546,
+ "maxHeight": 3501.1253303627263
+}
