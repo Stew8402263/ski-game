@@ -1,22 +1,20 @@
 // The matched GMA look in the lab, built up one layer at a time. Done so
 // far: colour and light, shadows, the snow's relief and ski grooves, and
-// haze and tilt-shift blur (src/look/light.js, shadow-fit.js, post.js,
-// snow.js, blur.js). Still today's pieces until their layer: trees and
-// rocks, skier, spray and falling snow.
+// haze and tilt-shift blur, and pines, rocks and scrub (src/look/light.js,
+// shadow-fit.js, post.js, snow.js, blur.js, pine.js, rocks.js). Still
+// today's pieces until their layer: skier, spray and falling snow.
 import * as THREE from 'three';
 import { createLookLight } from '../look/light.js';
 import { createPost } from '../look/post.js';
 import { createSnowSurface } from '../look/snow.js';
 import { createSnowfall } from '../world/look/snowfall.js';
 import { palette } from '../world/look/palette.js';
-import { castsShadow, partsMaterial } from '../world/look/parts.js';
-import { pineGeometry } from '../world/snowbird/trees-mesh.js';
-import { rockGeometry } from '../world/snowbird/props-mesh.js';
 import { createSkier } from '../skier/skier.js';
 import { createSpray } from '../skier/spray.js';
 import { createTracks } from '../fx/tracks.js';
 import { groundGeometry, labShape } from './lab-ground.js';
-import { feedTrack, instances } from './lab-props.js';
+import { feedTrack } from './lab-props.js';
+import { createLookProps } from './props-new.js';
 
 /** @typedef {import('./lab-kits.js').KitInput} KitInput */
 
@@ -26,15 +24,11 @@ export function createNewKit(o) {
   const light = createLookLight(scene, renderer, tuning, labShape.heightAt);
   const post = createPost(renderer, tuning);
 
-  // The snow with its relief; today's pines and rocks (replaced by their layer).
+  // The snow with its relief, and GMA-style pines, rocks and dead scrub.
   const snow = createSnowSurface(tuning);
   const ground = new THREE.Mesh(groundGeometry(palette.offPiste), snow.ground);
   scene.add(ground);
-  const trees = instances(pineGeometry(), partsMaterial(), layout.trees.map((t) => ({ ...t, scale: t.height / 6 })));
-  const rocks = instances(rockGeometry(), partsMaterial(), layout.rocks.map((r) => ({ ...r, scale: r.size / 2 })));
-  castsShadow(trees);
-  castsShadow(rocks);
-  scene.add(trees, rocks);
+  const props = createLookProps(scene, tuning, layout);
   const oldTrack = createTracks(scene, tuning, labShape.heightAt, snow.grooves());
   feedTrack(oldTrack, layout.track);
 
@@ -57,6 +51,7 @@ export function createNewKit(o) {
     skier,
     update(s, frameTime, pixelRatio, heightPx) {
       snow.update();
+      props.update();
       spray.update(skier.mesh.position, s, frameTime, heightPx);
       tracks.update(skier.mesh.position, s, frameTime, true);
       light.update(o.camera, skier.mesh.position);
@@ -73,6 +68,6 @@ export function createNewKit(o) {
     },
     get blurOn() { return post.blurOn; },
     setBlurAllowed(v) { post.setBlurAllowed(v); },
-    dispose() { post.dispose(); snow.dispose(); },
+    dispose() { post.dispose(); snow.dispose(); props.dispose(); },
   };
 }

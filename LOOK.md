@@ -38,20 +38,20 @@ Shaded snow is lit only by the sky, so its colour sets the sky light. Sunny snow
 
 GMA's colours compared with each step of the lab, measured as the average over the outlined patches.
 
-| Patch | GMA | Start (today's look) | a: colour and light | b: shadows | c: snow | d: haze and blur |
-|---|---|---|---|---|---|---|
-| Sunlit snow | `#8086a8` | `#aaaddd` (ΔE 16.9) | `#8086a8` (ΔE 0) | `#8086a9` (ΔE 0.6) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) |
-| Sunlit snow 2 | `#7f85a7` | `#a7abdb` (ΔE 16.5) | `#8086a8` (ΔE 0.4) | `#8085a8` (ΔE 0.7) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) |
-| Shaded snow | `#446692` | `#778dc9` (ΔE 18.7) | `#456692` (ΔE 0.3) | `#446692` (ΔE 0) | `#446792` (ΔE 0.8) | `#446692` (ΔE 0) |
-| Lit pine | `#3f4531` | `#48532f` (ΔE 10.9) | `#3b4b37` (ΔE 4.8) | `#43513a` (ΔE 5.9) | `#3e4e39` (ΔE 5.4) | `#3f4e39` (ΔE 5.1) |
-| Pine trunk | `#4a3f4d` | not visible | not visible | not visible | not visible | not visible |
-| Skier jacket | `#375c62` | `#466d70` (ΔE 7.0) | `#39595f` (ΔE 1.8) | `#456667` (ΔE 5.3) | `#446669` (ΔE 4.6) | `#446669` (ΔE 4.6) |
-| Spray | `#aaa0b7` | `#d2d7f2` (ΔE 19.8) | `#b4b8d3` (ΔE 9.5) | `#b4b8d3` (ΔE 9.5) | `#b5b9d4` (ΔE 9.8) | `#b5b9d4` (ΔE 9.8) |
-| Dark scrub and rock | `#506686` | `#6a7caf` (ΔE 14.5) | `#6c7492` (ΔE 8.1) | `#3e5d83` (ΔE 5.9) | `#3e5c80` (ΔE 5.5) | `#586b8d` (ΔE 2.7) |
-| Far snow (top) | `#7e8aaa` | `#9da5d7` (ΔE 14.7) | `#8086a8` (ΔE 2.7) | `#707ea3` (ΔE 5.6) | `#707ea3` (ΔE 5.6) | `#7883a5` (ΔE 2.9) |
-| Whole picture | `#69799a` | `#9098c0` (ΔE 13.5) | `#6e7895` (ΔE 2.9) | `#677594` (ΔE 1.9) | `#667592` (ΔE 2.8) | `#6a7795` (ΔE 2.0) |
+| Patch | GMA | Start (today's look) | a: colour and light | b: shadows | c: snow | d: haze and blur | e: trees and rocks |
+|---|---|---|---|---|---|---|---|
+| Sunlit snow | `#8086a8` | `#aaaddd` (ΔE 16.9) | `#8086a8` (ΔE 0) | `#8086a9` (ΔE 0.6) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) | `#7f85a7` (ΔE 0.4) |
+| Sunlit snow 2 | `#7f85a7` | `#a7abdb` (ΔE 16.5) | `#8086a8` (ΔE 0.4) | `#8085a8` (ΔE 0.7) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) | `#8287a9` (ΔE 0.9) |
+| Shaded snow | `#446692` | `#778dc9` (ΔE 18.7) | `#456692` (ΔE 0.3) | `#446692` (ΔE 0) | `#446792` (ΔE 0.8) | `#446692` (ΔE 0) | `#446692` (ΔE 0) |
+| Lit pine | `#3f4531` | `#48532f` (ΔE 10.9) | `#3b4b37` (ΔE 4.8) | `#43513a` (ΔE 5.9) | `#3e4e39` (ΔE 5.4) | `#3f4e39` (ΔE 5.1) | `#485038` (ΔE 5.1) |
+| Pine trunk | `#4a3f4d` | not visible | not visible | not visible | not visible | not visible | `#493433` (ΔE 11.9) |
+| Skier jacket | `#375c62` | `#466d70` (ΔE 7.0) | `#39595f` (ΔE 1.8) | `#456667` (ΔE 5.3) | `#446669` (ΔE 4.6) | `#446669` (ΔE 4.6) | `#446669` (ΔE 4.6) |
+| Spray | `#aaa0b7` | `#d2d7f2` (ΔE 19.8) | `#b4b8d3` (ΔE 9.5) | `#b4b8d3` (ΔE 9.5) | `#b5b9d4` (ΔE 9.8) | `#b5b9d4` (ΔE 9.8) | `#b5b9d4` (ΔE 9.8) |
+| Dark scrub and rock | `#506686` | `#6a7caf` (ΔE 14.5) | `#6c7492` (ΔE 8.1) | `#3e5d83` (ΔE 5.9) | `#3e5c80` (ΔE 5.5) | `#586b8d` (ΔE 2.7) | `#5a6885` (ΔE 3.2) |
+| Far snow (top) | `#7e8aaa` | `#9da5d7` (ΔE 14.7) | `#8086a8` (ΔE 2.7) | `#707ea3` (ΔE 5.6) | `#707ea3` (ΔE 5.6) | `#7883a5` (ΔE 2.9) | `#7e86a8` (ΔE 2.3) |
+| Whole picture | `#69799a` | `#9098c0` (ΔE 13.5) | `#6e7895` (ΔE 2.9) | `#677594` (ΔE 1.9) | `#667592` (ΔE 2.8) | `#6a7795` (ΔE 2.0) | `#727d9d` (ΔE 2.6) |
 
-The lab's patches sit on the same kind of surface as GMA's (sunny snow, shade, a lit tree), but not always in the same spot, because the lab's trees stand in slightly different places. From layer b on, the shaded-snow patch sits in the shade band along the bottom, which is solid shade in both pictures.
+The lab's patches sit on the same kind of surface as GMA's (sunny snow, shade, a lit tree), but not always in the same spot, because the lab's trees stand in slightly different places. From layer e on, the pine and trunk patches sit on the big pine's new blades and trunk. From layer b on, the shaded-snow patch sits in the shade band along the bottom, which is solid shade in both pictures.
 
 After layer b, the skier's jacket and the far snow moved away from GMA: the jacket now catches more of the side sun (the skier's own colours come in layer f), and the far-snow patch is crossed by tree shadows where GMA's is sunny (the haze in layer d lightens it).
 
@@ -93,11 +93,13 @@ Picture: `reference/look/00-start.jpg`.
 - **GMA:** a dark outcrop of rock and scrub in the top-right corner: rough, mottled grey-brown with snow caught in it, and softened by the screen blur. Small reddish dead twigs poke out of the snow at the top left and top middle.
 - **Ours:** two tiny dark specks. The rocks are almost invisible, and there are no twigs.
 - **Fix:** layer e.
+- **Done in v0.14.5:** a band of dark, faceted stones with snow caught on their level facets sits in the top-right corner, with dead twigs among them, and a few reddish twig clumps poke out at the left and top. Still different: GMA's outcrop is a rough, continuous patch of rock, while ours is made of separate stones that read as small dark triangles.
 
 ### 5. Trees
 - **GMA:** slender pines. A thin, dark reddish-brown trunk shows for the bottom third to half. The branches are long, flat, drooping blades in tiers, olive to yellow-green on top in the sun and dark green underneath. Silhouettes are narrow and ragged, with snow showing through the gaps. Some tops bend over, and some trees are tall with long bare trunks (top right). One small sapling grows in the open.
 - **Ours:** fat, wide cones of big triangular facets with no visible trunk. Too saturated, and the silhouettes are solid.
 - **Fix:** layer e.
+- **Done in v0.14.5:** new pines, drawn in code: a thin reddish trunk, bare for the bottom third, with 11 tiers of flat blades. Each blade is narrow at the trunk, widest at a blunt, slanted tip, folded down its middle and bent at a knee, so the low sun lights its halves differently. Tree shadows are now ragged like GMA's. Trees this airy let sun through, so the forests off the right edge also get a solid core that is never drawn and only casts shadow, which keeps the big shade areas solid. Still different: all our pines are the same model at different sizes, so there are no very tall bare trunks, bent tops or dense saplings, and our trunk is a little redder than GMA's (ΔE 12).
 
 ### 6. Skier
 - **GMA:** a rounded, softly shaded figure: a puffy teal-green jacket (`#375c62`), a dark green beanie with a pompom, orange-tan mittens and short skis. The body leans into the turn, one side lit warm by the sun.
@@ -147,6 +149,7 @@ Each step saves `reference/look/NN-name.jpg` (Before | After | GMA, with the col
 | b. Shadows | v0.14.2 | `02-shadows.jpg` | The sun is now 26° high, straight from the right. The shadow area follows the camera, so shadows are long and crisp, with sliders for sharpness (map size), edge softness, speckle fixes (bias) and darkness in **Look › Shadows**. Forests just off the right edge cast the big shade areas GMA has in the top right and along the bottom. The light colours were solved again for the new sun angle, so sunny and shaded snow still match GMA (ΔE 0.6 and 0). |
 | c. Snow | v0.14.3 | `03-snow.jpg` | The snow has wind ripples, grain and broad bumps that catch the low sun, and ski tracks are lit grooves with a bright wall and a dark wall. The sky light leans 50° towards the sun and the light bounced up from the snow is darker (`#303040`), so relief shows a little in the shade too; the light colours were solved again so sunny and shaded snow still match GMA. New sliders in **Look › Snow & tracks** (snow colour, ripple size and height, grain, bumps, groove depth, width and gap) and **Look › Colour & light** (sky light lean). |
 | d. Haze and blur | v0.14.4 | `04-haze-blur.jpg` | Distance haze, and a tilt-shift blur made at quarter size in the picture pipeline (sharp around the skier, softer at the top, bottom and sides), replacing the CSS edge blur in the lab. Fine wind streaks in the snow. The far-snow and rock patches are now within ΔE 3 of GMA, and the whole picture within ΔE 2. |
+| e. Trees and rocks | v0.14.5 | `05-trees-rocks.jpg` | Slender pines with drooping blades and thin reddish trunks, dark stones and dead twigs, with colours, shape and rock sliders in **Look › Trees & rocks**. The whole-picture score went from ΔE 2.0 to 2.6 because the slimmer trees cover less of the snow with dark green, while GMA's shot also has a dark tip box in it. |
 
 ## Performance (lab)
 
@@ -159,6 +162,7 @@ Budget: under 150 draw calls and 300k triangles, one shadow-casting light, pixel
 | b | 18 | 58,926 | 1, plus the sun's 2048 × 2048 shadow map (the off-screen forests add about 10k triangles) |
 | c | 18 | 58,926 | 1 (the snow reads one small texture twice; the grooves are part of the tracks' single draw call) |
 | d | 21 | 58,932 | 4: shrink, blur across, blur down (all at quarter size), then the colour grade |
+| e | 24 | 205,864 | 4 (about 200 pines at 406 triangles each, counted twice because they're also drawn into the shadow map) |
 
 The cloud computer has no graphics chip, so its timings say nothing about the phone. Corey reads the fps from the lab's stats line on the inner screen.
 

@@ -69,6 +69,40 @@ export const lookTuning = {
     glow: 0,
     glowFrom: 0.6,
   },
+  lookTrees: {
+    /** Pine colours: the trunk, and the range the branch blades are picked from. */
+    trunkColor: 0x6a2c26,
+    needleLight: 0x827833,
+    needleDark: 0x4a5024,
+    /** Branch tiers up the trunk, and blades in each tier. */
+    tiers: 11,
+    blades: 6,
+    /** Share of the tree's height with a bare trunk at the bottom. */
+    bareTrunk: 0.36,
+    /** Longest blade (share of the tree's height) and the top blade's length (share of the longest). */
+    crown: 0.18,
+    topBlade: 0.5,
+    /** How far the blades droop below level, and how much more past their middle (degrees). */
+    droopDeg: 32,
+    tipDroopDeg: 14,
+    /** Blade width (share of its length) and how far its edges fold down (share of its width). */
+    bladeWidth: 0.24,
+    fold: 0.25,
+    /** Trunk radius at the snow, as a share of the height. */
+    trunkWidth: 0.011,
+    /** Randomness in the blades' angles and lengths (0 = perfectly even). */
+    jitter: 0.5,
+    /** The forests just off screen get a solid core that only casts shadow, so their shade is solid: its width (share of the crown, 0 = none). */
+    forestCore: 0.8,
+    /** Rocks: their colour, the snow on top, how level a facet must be to hold snow, and how lumpy they are. */
+    rockColor: 0x35302f,
+    rockSnow: 0xf3f0fb,
+    snowCap: 0.93,
+    rough: 0.45,
+    /** Dead scrub: twig colour, and twigs per clump. */
+    twigColor: 0xa0603a,
+    twigs: 7,
+  },
   lookGrade: {
     /** Overall brightness (1 = as drawn). */
     exposure: 0.8,
@@ -156,6 +190,27 @@ export const lookRanges = {
   'lookBlur.edge': [0, 1, 0.01, 'Blur at the sides'],
   'lookBlur.glow': [0, 1, 0.01, 'Soft glow'],
   'lookBlur.glowFrom': [0, 1, 0.01, 'Glow starts at brightness'],
+  'lookTrees.trunkColor': [0, 0xffffff, 0, 'Pine trunk colour'],
+  'lookTrees.needleLight': [0, 0xffffff, 0, 'Pine blades, lightest'],
+  'lookTrees.needleDark': [0, 0xffffff, 0, 'Pine blades, darkest'],
+  'lookTrees.tiers': [2, 16, 1, 'Pine branch tiers'],
+  'lookTrees.blades': [2, 12, 1, 'Blades per tier'],
+  'lookTrees.bareTrunk': [0, 0.8, 0.01, 'Bare trunk (share of height)'],
+  'lookTrees.crown': [0.05, 0.6, 0.01, 'Longest blade (share of height)'],
+  'lookTrees.topBlade': [0.05, 1, 0.01, 'Top blade (share of longest)'],
+  'lookTrees.droopDeg': [-20, 80, 1, 'Blade droop (°)'],
+  'lookTrees.tipDroopDeg': [-20, 80, 1, 'Extra droop at the tip (°)'],
+  'lookTrees.bladeWidth': [0.05, 0.6, 0.01, 'Blade width (share of length)'],
+  'lookTrees.fold': [0, 1, 0.01, 'Blade fold'],
+  'lookTrees.trunkWidth': [0.002, 0.05, 0.001, 'Trunk thickness (share of height)'],
+  'lookTrees.jitter': [0, 1, 0.01, 'Blade randomness'],
+  'lookTrees.forestCore': [0, 1.5, 0.01, 'Off-screen forest shade core'],
+  'lookTrees.rockColor': [0, 0xffffff, 0, 'Rock colour'],
+  'lookTrees.rockSnow': [0, 0xffffff, 0, 'Snow on rocks'],
+  'lookTrees.snowCap': [-1, 1, 0.01, 'Snow on rocks: how level (1 = none)'],
+  'lookTrees.rough': [0, 1, 0.01, 'Rock lumpiness'],
+  'lookTrees.twigColor': [0, 0xffffff, 0, 'Dead twig colour'],
+  'lookTrees.twigs': [1, 16, 1, 'Twigs per clump'],
   'lookGrade.exposure': [0, 2, 0.01, 'Brightness'],
   'lookGrade.contrast': [0.5, 1.5, 0.01, 'Contrast'],
   'lookGrade.saturation': [0, 2, 0.01, 'Colour strength'],
@@ -192,5 +247,6 @@ export const lookLabels = {
   lookSnow: 'Look › Snow & tracks',
   lookHaze: 'Look › Haze & blur',
   lookBlur: 'Look › Haze & blur',
+  lookTrees: 'Look › Trees & rocks',
   lookLab: 'Look › Lab camera & skier',
 };

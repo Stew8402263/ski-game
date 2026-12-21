@@ -5,6 +5,9 @@ import { srgbToLinear, hexToLinear, hexToSrgb, tintFactor } from '../src/look/co
 import { lightBasis, fitShadowBox, groundCorners } from '../src/look/shadow-fit.js';
 import { tileNoise, reliefHeights, packSlopes, grooveNormals } from '../src/look/snow-maps.js';
 import { blurTaps, tiltMask, MAX_TAPS } from '../src/look/blur.js';
+import { pineGeometry, pineCoreGeometry, PINE_KEYS } from '../src/look/pine.js';
+import { rockGeometry, twigGeometry, ROCK_KEYS } from '../src/look/rocks.js';
+import { lookTuning } from '../src/config/tuning-look.js';
 
 describe('the matched look: sun', () => {
   it('points the way the azimuth and height say', () => {
@@ -185,5 +188,59 @@ describe('the matched look: tilt-shift blur', () => {
     expect(tiltMask(0.5, -1, o)).toBe(1);
     expect(tiltMask(0, 0.55, o)).toBeCloseTo(0.2, 9); // the side edge only
     expect(tiltMask(0.5, 0.55, { ...o, edge: 1 })).toBe(0);
+  });
+});
+
+describe('the matched look: pines, rocks and scrub', () => {
+  const T = lookTuning.lookTrees;
+  /** @param {THREE.BufferGeometry} g */
+  const box = (g) => { g.computeBoundingBox(); return /** @type {THREE.Box3} */ (g.boundingBox); };
+  /** @param {THREE.BufferGeometry} g */
+  const allFinite = (g) => ['position', 'normal'].every((k) => g.getAttribute(k).array.every(Number.isFinite));
+
+  it('a pine is 1 m tall, slender, stands on the ground and is the same every time', () => {
+    const g = pineGeometry(T), b = box(g);
+    expect(allFinite(g)).toBe(true);
+    expect(b.min.y).toBeGreaterThan(-0.01);
+    expect(b.max.y).toBeCloseTo(1, 1);
+    expect(Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)).toBeLessThan(T.crown * 1.4);
+    expect(Array.from(pineGeometry(T).getAttribute('position').array)).toEqual(Array.from(g.getAttribute('position').array));
+  });
+
+  it('a pine costs 6 triangles a blade plus its trunk', () => {
+    const tris = pineGeometry(T).getAttribute('position').count / 3;
+    expect(tris).toBe(T.tiers * T.blades * 6 + 10);
+    expect(tris).toBeLessThan(500);
+  });
+
+  it('the shadow-only core fills the crown and leaves the trunk bare', () => {
+    const b = box(pineCoreGeometry(T));
+    expect(b.min.y).toBeCloseTo(T.bareTrunk, 5);
+    expect(b.max.y).toBeCloseTo(1, 5);
+  });
+
+  it('snow lies only on rock facets that face up', () => {
+    const snow = new THREE.Color(T.rockSnow);
+    /** Snowy facets. @param {number} snowCap */
+    const snowy = (snowCap) => {
+      const g = rockGeometry({ ...T, snowCap }), c = g.getAttribute('color'), n = g.getAttribute('normal');
+      expect(allFinite(g)).toBe(true);
+      let count = 0;
+      for (let i = 0; i < c.count; i += 3) {
+        if (Math.abs(c.getX(i) - snow.r) > 1e-4) continue;
+        count++;
+        expect(n.getY(i)).toBeGreaterThan(snowCap - 1e-4);
+      }
+      return count;
+    };
+    expect(snowy(1)).toBe(0);
+    expect(snowy(0.3)).toBeGreaterThan(snowy(0.8));
+  });
+
+  it('twigs grow up out of the snow, and every shape setting is one the sliders change', () => {
+    const g = twigGeometry(T);
+    expect(allFinite(g)).toBe(true);
+    expect(box(g).max.y).toBeGreaterThan(0.4);
+    expect([...PINE_KEYS, ...ROCK_KEYS].sort()).toEqual(Object.keys(T).sort());
   });
 });

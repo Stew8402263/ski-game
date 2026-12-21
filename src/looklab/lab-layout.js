@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { groundHeight } from './lab-world.js';
 import { aimLabCamera } from './lab-camera.js';
 
-/** @typedef {{ x: number, y: number, z: number, height: number, turn: number }} TreeSpot */
+/** @typedef {{ x: number, y: number, z: number, height: number, turn: number, shade?: boolean }} TreeSpot */
 /** @typedef {{ x: number, y: number, z: number, size: number, turn: number }} RockSpot */
 
 /** Trees in the reference: base on screen [x, y] and height in metres. */
@@ -48,6 +48,18 @@ const REF_ROCKS = /** @type {[number, number, number][]} */ ([
   [0.04, 0.30, 0.5], [0.07, 0.31, 0.4], // scrub at the left
   [0.39, 0.012, 0.5],
 ]);
+
+/**
+ * The matched look's rocks and dead scrub (today's look keeps REF_ROCKS):
+ * single spots [x, y, size], and the dark band of rocks and twigs in the top
+ * right, scattered along a line from one point to another.
+ */
+const REF_STONES = /** @type {[number, number, number][]} */ ([[0.075, 0.295, 1]]);
+const REF_TWIGS = /** @type {[number, number, number][]} */ ([
+  [0.02, 0.30, 1.8], [0.045, 0.305, 1.6], [0.389, 0.015, 1.6], [0.177, 0.027, 1.4],
+]);
+/** [from x, from y, to x, to y, half-width (down the screen), rocks, twig clumps] */
+const REF_BAND = /** @type {[number, number, number, number, number, number, number]} */ ([0.87, 0.07, 1.08, -0.02, 0.04, 90, 14]);
 
 /** The old double track crossing the frame, top left to bottom right. */
 const REF_TRACK = /** @type {[number, number][]} */ ([
@@ -114,12 +126,24 @@ export function buildLayout(c, pathX, span) {
   for (const [sx, y0, y1, gap, h0, h1] of SHADE_COLUMNS) {
     for (let sy = y0; sy <= y1 + 1e-9; sy += gap) {
       const at = onGround(camera, sx + (rndShade() - 0.5) * gap, sy + (rndShade() - 0.5) * gap * 0.5);
-      trees.push({ ...at, height: h0 + rndShade() * (h1 - h0), turn: rndShade() * Math.PI * 2 });
+      trees.push({ ...at, height: h0 + rndShade() * (h1 - h0), turn: rndShade() * Math.PI * 2, shade: true });
     }
   }
   /** @type {RockSpot[]} */
   const rocks = REF_ROCKS.map(([sx, sy, size]) => ({ ...onGround(camera, sx, sy), size, turn: rnd() * Math.PI * 2 }));
   const track = REF_TRACK.map(([sx, sy]) => onGround(camera, sx, sy));
+  const rndBand = random(11);
+  /** @type {RockSpot[]} */
+  const stones = REF_STONES.map(([sx, sy, size]) => ({ ...onGround(camera, sx, sy), size, turn: rndBand() * Math.PI * 2 }));
+  /** @type {RockSpot[]} */
+  const twigs = REF_TWIGS.map(([sx, sy, size]) => ({ ...onGround(camera, sx, sy), size, turn: rndBand() * Math.PI * 2 }));
+  const [x0, y0, x1, y1, half, nRocks, nTwigs] = REF_BAND;
+  for (let i = 0; i < nRocks + nTwigs; i++) {
+    const f = rndBand();
+    const at = onGround(camera, x0 + (x1 - x0) * f + (rndBand() - 0.5) * 0.01, y0 + (y1 - y0) * f + (rndBand() - 0.5) * 2 * half);
+    const spot = { ...at, size: 0.5 + rndBand() * 1.3, turn: rndBand() * Math.PI * 2 };
+    (i < nRocks ? stones : twigs).push(spot);
+  }
 
   // The rest of the run: trees either side of the skier's line, but none in the reference frame.
   const p = new THREE.Vector3();
@@ -139,5 +163,5 @@ export function buildLayout(c, pathX, span) {
       trees.push({ x, y, z: zz, height, turn: rnd() * Math.PI * 2 });
     }
   }
-  return { trees, rocks, track };
+  return { trees, rocks, track, stones, twigs };
 }
