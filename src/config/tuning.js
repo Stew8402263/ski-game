@@ -1,5 +1,7 @@
 // Every feel number lives here. The tuning panel (src/ui/tuning-panel.js)
 // shows each number listed in `ranges` as a slider and edits this object live.
+// Slider ranges and folder names live in tuning-ranges.js and are re-exported here.
+export { ranges, groupLabels } from './tuning-ranges.js';
 
 export const tuning = {
   physics: {
@@ -96,6 +98,60 @@ export const tuning = {
     /** Slowing while fallen, metres per second squared. */
     fallDecel: 9,
   },
+  air: {
+    /** Two thumbs pressed this close together (seconds) count as a jump. */
+    jumpPairTime: 0.12,
+    /** Upward speed a jump adds anywhere, metres per second. */
+    popSpeed: 3.5,
+    /** Extra jump speed when timed right at a lip, metres per second. */
+    lipPopSpeed: 4,
+    /** A jump this many seconds before reaching a lip still gets some lip bonus. */
+    lipWindow: 0.3,
+    /** A jump this many seconds after flying off a lip still pops (a little late). */
+    lateWindow: 0.12,
+    /** A sharp drop in the snow's pitch of at least this many degrees counts as a lip. */
+    lipBreakDeg: 12,
+    /** How hard it is to leave the ground over a crest (1 = real physics, higher = stickier). */
+    stickiness: 1.5,
+    /** Holding one side in the air slowly twists the skis, radians per second (0 = off). */
+    twistRate: 2.5,
+    /** How quickly the skis tilt to match the slope below while flying (per second). */
+    levelRate: 4,
+  },
+  landing: {
+    /** Skis within this many degrees of lined up = Perfect. */
+    perfectDeg: 10,
+    /** Within this many degrees = Good. */
+    goodDeg: 22,
+    /** Within this many degrees = Sketchy. More than this is a crash. */
+    sketchyDeg: 40,
+    /** Hops shorter than this (seconds) aren't graded and never crash. */
+    minAirTime: 0.35,
+    /** Speed added by a Perfect landing, metres per second. */
+    perfectBoost: 1.5,
+    /** Fraction of your speed lost on a Sketchy landing. */
+    sketchySpeedLoss: 0.25,
+    /** Seconds the skier wobbles after a Sketchy landing. */
+    wobbleTime: 0.7,
+    /** Seconds tumbling and lying in the snow after a crash. */
+    crashDuration: 2.5,
+    /** Slowing while tumbling, metres per second squared. */
+    crashDecel: 6,
+    /** No edge catches for this many seconds after landing. */
+    edgeGrace: 0.5,
+    /** Seconds the landing grade stays on screen. */
+    popupTime: 1.3,
+  },
+  rewind: {
+    /** Each tap of Rewind goes back this many seconds. */
+    seconds: 3,
+    /** How much history is kept, seconds. */
+    historySeconds: 30,
+    /** Snapshots saved per second. */
+    snapshotsPerSecond: 20,
+    /** How long the quick reverse playback takes, seconds. */
+    playbackTime: 0.35,
+  },
   skier: {
     /** Capsule radius and middle length in metres. */
     radius: 0.28,
@@ -108,6 +164,16 @@ export const tuning = {
     maxLeanDeg: 35,
     /** How far the skis twist sideways at full braking, degrees. */
     brakeTwistDeg: 60,
+    /** How far the skier rocks after a Sketchy landing, degrees. */
+    wobbleDeg: 14,
+    /** Wobbles per second after a Sketchy landing. */
+    wobbleRate: 3,
+    /** How fast the skier cartwheels when crashing, turns per metre travelled. */
+    tumbleSpin: 0.12,
+    /** Shadow under the skier: size (m), darkness (0 to 1), and how fast it fades with height. */
+    shadowSize: 0.7,
+    shadowOpacity: 0.3,
+    shadowFade: 0.15,
   },
   spray: {
     /** Snow puffs per second at a full skid. */
@@ -149,6 +215,25 @@ export const tuning = {
     bankWidth: 25,
     /** Distance between marker poles in metres. */
     markerSpacing: 25,
+  },
+  jumps: {
+    /** Where each kicker's lip is, metres down the run (0 = no kicker). */
+    smallAt: 110,
+    /** Lip height and ramp length in metres. */
+    smallHeight: 1,
+    smallLength: 6,
+    mediumAt: 370,
+    mediumHeight: 1.8,
+    mediumLength: 9,
+    largeAt: 470,
+    largeHeight: 3,
+    largeLength: 13,
+    /** Kicker width in metres. */
+    width: 12,
+    /** How far across the run the kickers sit, metres (0 = middle). */
+    offsetX: 0,
+    /** Back face length = lip height × this. Smaller = steeper drop behind the lip. */
+    backScale: 1.2,
   },
   mountainView: {
     /** Look-down angle to the snow in degrees (90 = straight down). GMA: about 55–70. */
@@ -256,6 +341,7 @@ export const tuning = {
     skyColor: 0x9fd3f5,
     snowColor: 0xf4f8fc,
     bankColor: 0xdfe8f2,
+    kickerColor: 0xc9d9f0,
     fogNear: 60,
     fogFar: 420,
   },
@@ -270,141 +356,3 @@ export const tuning = {
 /** The values above, before any saved changes are applied. */
 export const tuningDefaults = /** @type {Tuning} */ (JSON.parse(JSON.stringify(tuning)));
 
-/**
- * Tuning panel sliders: 'group.key' → [min, max, step, label].
- * Each group becomes a folder; the order here is the order on screen.
- * @type {Record<string, [number, number, number, string]>}
- */
-export const ranges = {
-  'controls.turnRampTime': [0, 1, 0.01, 'Turn ramp-in (s)'],
-  'controls.sharpDragDist': [10, 150, 1, 'Sharp turn drag (pt)'],
-  'controls.brakeDragDist': [10, 150, 1, 'Brake pull start (pt)'],
-  'controls.brakeFullDist': [20, 300, 1, 'Brake pull full (pt)'],
-  'controls.brakeMinStrength': [0, 1, 0.01, 'Brake starting strength'],
-  'controls.tapMaxTime': [0.05, 0.5, 0.01, 'Tap max time (s)'],
-  'controls.tapMaxMove': [2, 60, 1, 'Tap max move (pt)'],
-
-  'turning.turnRate': [0.2, 5, 0.05, 'Turn rate'],
-  'turning.sharpTurnRate': [0.5, 10, 0.1, 'Sharp turn rate'],
-  'turning.speedFalloff': [0, 0.2, 0.005, 'Slower turns at speed'],
-
-  'carving.carveSlipDeg': [1, 45, 0.5, 'Carve angle limit (°)'],
-  'carving.skidBlendDeg': [1, 45, 0.5, 'Carve → skid blend (°)'],
-  'carving.carveGrip': [0.5, 20, 0.1, 'Carve grip'],
-  'carving.skidGrip': [0, 10, 0.1, 'Skid grip'],
-  'carving.skidFriction': [0, 2, 0.01, 'Skid friction'],
-
-  'physics.gravity': [3, 20, 0.01, 'Gravity'],
-  'speed.friction': [0, 0.3, 0.001, 'Snow friction'],
-  'speed.drag': [0, 0.03, 0.0001, 'Air drag'],
-  'speed.restartSpeed': [0, 20, 0.5, 'Start speed (m/s)'],
-  'speed.minSpeed': [0, 2, 0.05, 'Min speed for carving'],
-
-  'pushing.impulse': [0, 5, 0.05, 'Push strength (m/s)'],
-  'pushing.maxSpeed': [1, 25, 0.5, 'Push fades out at (m/s)'],
-  'pushing.idealInterval': [0.1, 1, 0.01, 'Ideal tap rhythm (s)'],
-  'pushing.rhythmWindow': [0.02, 0.6, 0.01, 'Rhythm window (s)'],
-  'pushing.firstTapStrength': [0, 1, 0.01, 'First tap strength'],
-  'pushing.sameSideStrength': [0, 1, 0.01, 'Same-side tap strength'],
-  'pushing.rhythmBonus': [1, 3, 0.05, 'Rhythm bonus'],
-  'pushing.rhythmStreak': [1, 10, 1, 'Taps for full bonus'],
-
-  'braking.decel': [0, 20, 0.1, 'Brake power'],
-  'braking.turnRate': [0, 2, 0.05, 'Turn toward brake side'],
-
-  'edgeCatch.enabled': [0, 1, 1, 'Edge catches on (1) / off (0)'],
-  'edgeCatch.minSlopeDeg': [0, 45, 0.5, 'Min slope (°)'],
-  'edgeCatch.sideSpeed': [1, 30, 0.5, 'Skid speed to catch (m/s)'],
-  'edgeCatch.steepFactor': [0.1, 1, 0.01, 'Steep slope factor'],
-  'edgeCatch.maxDownhillDot': [-1, 1, 0.01, 'Skis across hill limit'],
-  'edgeCatch.fallDuration': [0.2, 5, 0.1, 'Time down (s)'],
-  'edgeCatch.fallDecel': [0, 30, 0.5, 'Slowing while down'],
-
-  'skier.leanFactor': [0, 0.15, 0.005, 'Lean into turns'],
-  'skier.maxLeanDeg': [0, 60, 1, 'Max lean (°)'],
-  'skier.leanRate': [1, 40, 0.5, 'Lean speed'],
-  'skier.brakeTwistDeg': [0, 90, 1, 'Ski twist when braking (°)'],
-
-  'spray.rate': [0, 400, 5, 'Spray amount'],
-  'spray.lifetime': [0.1, 2, 0.05, 'Spray lifetime (s)'],
-  'spray.size': [0.05, 1.5, 0.05, 'Spray puff size'],
-  'spray.speed': [0, 10, 0.1, 'Spray speed'],
-
-  'slope.width': [20, 150, 1, 'Run width (m)'],
-  'slope.gentleLength': [20, 500, 5, 'Gentle length'],
-  'slope.gentleAngle': [0, 20, 0.5, 'Gentle pitch (°)'],
-  'slope.mediumLength': [20, 600, 5, 'Medium length'],
-  'slope.mediumAngle': [5, 30, 0.5, 'Medium pitch (°)'],
-  'slope.steepLength': [20, 500, 5, 'Steep length'],
-  'slope.steepAngle': [15, 45, 0.5, 'Steep pitch (°)'],
-  'slope.flatLength': [0, 400, 5, 'Flat length'],
-  'slope.bumpyLength': [20, 500, 5, 'Bumpy length'],
-  'slope.bumpyAngle': [0, 30, 0.5, 'Bumpy pitch (°)'],
-  'slope.runoutLength': [10, 300, 5, 'Runout length'],
-  'slope.runoutAngle': [-15, 10, 0.5, 'Runout pitch (°)'],
-  'slope.blendLength': [2, 80, 1, 'Pitch blend (m)'],
-  'slope.rollerCount': [0, 8, 1, 'Rollers'],
-  'slope.rollerHeight': [0, 4, 0.1, 'Roller height (m)'],
-  'slope.rollerWidth': [2, 20, 0.5, 'Roller width (m)'],
-  'slope.mogulHeight': [0, 2.5, 0.05, 'Mogul height (m)'],
-  'slope.mogulSpacing': [3, 15, 0.5, 'Mogul spacing (m)'],
-  'slope.bankHeight': [0, 20, 0.5, 'Edge bank height (m)'],
-  'slope.bankWidth': [5, 60, 1, 'Edge bank width (m)'],
-
-  'mountainView.pitchDeg': [20, 89, 1, 'Look-down angle to snow (°)'],
-  'mountainView.maxPitchDeg': [45, 90, 1, 'Steepest look-down (°)'],
-  'mountainView.slopeSampleDist': [2, 40, 1, 'Slope measured over (m)'],
-  'mountainView.distance': [5, 60, 0.5, 'Distance (m)'],
-  'mountainView.skierScreenTall': [0.3, 0.9, 0.01, 'Skier height on screen, upright'],
-  'mountainView.skierScreenWide': [0.3, 0.9, 0.01, 'Skier height on screen, sideways'],
-  'mountainView.aimHeight': [0, 3, 0.1, 'Aim above feet (m)'],
-  'mountainView.fovTall': [20, 100, 1, 'Field of view, upright'],
-  'mountainView.fovWide': [20, 100, 1, 'Field of view, sideways'],
-  'mountainView.turnFollowRate': [0.1, 5, 0.05, 'Turn follow rate'],
-  'mountainView.followRate': [0.5, 20, 0.5, 'Follow rate'],
-  'mountainView.heightRate': [0.5, 20, 0.5, 'Up-down follow rate'],
-  'mountainView.speedPullStart': [0, 30, 0.5, 'Pull back above (m/s)'],
-  'mountainView.speedPullPerMs': [0, 2, 0.05, 'Pull back per m/s (m)'],
-  'mountainView.speedPullMax': [0, 30, 0.5, 'Most pull back (m)'],
-  'mountainView.speedPullRate': [0.1, 5, 0.1, 'Pull back speed'],
-  'mountainView.nearScale': [0.2, 1, 0.01, 'Near zoom distance ×'],
-
-  'chaseView.behind': [2, 30, 0.5, 'Behind (m)'],
-  'chaseView.above': [0.5, 20, 0.5, 'Above (m)'],
-  'chaseView.lookAhead': [0, 30, 0.5, 'Look ahead (m)'],
-  'chaseView.lookHeight': [0, 5, 0.1, 'Aim above snow (m)'],
-  'chaseView.fovTall': [20, 100, 1, 'Field of view, upright'],
-  'chaseView.fovWide': [20, 100, 1, 'Field of view, sideways'],
-  'chaseView.turnFollowRate': [0.2, 10, 0.1, 'Turn follow rate'],
-  'chaseView.followRate': [0.5, 20, 0.5, 'Follow rate'],
-  'chaseView.heightRate': [0.5, 20, 0.5, 'Up-down follow rate'],
-  'chaseView.nearScale': [0.2, 1, 0.01, 'Near zoom distance ×'],
-
-  'camera.scaleOuterUpright': [0.5, 2, 0.01, 'Distance ×, outer screen'],
-  'camera.scaleInnerUpright': [0.5, 2, 0.01, 'Distance ×, inner upright'],
-  'camera.scaleInnerSideways': [0.5, 2, 0.01, 'Distance ×, inner sideways'],
-  'camera.zoomRate': [0.5, 20, 0.5, 'Zoom speed'],
-  'camera.tapRadius': [10, 150, 1, 'Skier tap size (pt)'],
-  'camera.tapAimHeight': [0, 3, 0.1, 'Skier tap centre above feet (m)'],
-  'camera.groundClearance': [0.5, 10, 0.5, 'Ground clearance (m)'],
-  'camera.minTravelSpeed': [0, 5, 0.1, 'Follow skis below (m/s)'],
-  'camera.snapDistance': [5, 200, 1, 'Jump instead of glide over (m)'],
-};
-
-/** Folder names for the tuning panel, by group. */
-export const groupLabels = {
-  controls: 'Controls',
-  turning: 'Turning',
-  carving: 'Carving & skidding',
-  physics: 'Gravity',
-  speed: 'Speed & drag',
-  pushing: 'Pushing (get speed)',
-  braking: 'Braking',
-  edgeCatch: 'Edge catch',
-  skier: 'Skier look',
-  spray: 'Snow spray',
-  slope: 'Test slope',
-  mountainView: 'Mountain view camera',
-  chaseView: 'Chase view camera',
-  camera: 'Camera framing & zoom',
-};

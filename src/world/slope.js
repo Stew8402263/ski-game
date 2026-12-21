@@ -1,8 +1,10 @@
 // The test slope: one long run with gentle, medium and steep sections, a flat
 // area, rollers and a mogul field, with banks at the edges, marker poles and
-// cone "trees". Rebuilds itself when the slope numbers change in the panel.
+// cone "trees", plus three kickers (small, medium, large) with orange poles
+// at each lip. Rebuilds itself when the slope numbers change in the panel.
 import * as THREE from 'three';
 import { createTerrainShape } from './terrain-shape.js';
+import { kickerHeight } from './kickers.js';
 
 /**
  * @typedef {object} Slope
@@ -16,12 +18,16 @@ import { createTerrainShape } from './terrain-shape.js';
  * @param {number} pad
  */
 function rowDistances(shape, pad) {
-  const fine = 1.25, coarse = 2.5;
+  const fine = 1.25, coarse = 2.5, kicker = 0.5;
   /** @param {number} s */
   const bumpy = (s) => s > shape.bumpy.start - 5 && s < shape.bumpy.end + 5;
+  /** @param {number} s */
+  const onKicker = (s) => shape.kickers.some((k) => s > k.lip - k.length - 2 && s < k.lip + k.back + 2);
   const rows = [];
-  for (let s = -pad; s <= shape.length + pad; s += bumpy(s) ? fine : coarse) rows.push(s);
-  return rows;
+  for (let s = -pad; s <= shape.length + pad; s += onKicker(s) ? kicker : bumpy(s) ? fine : coarse) rows.push(s);
+  // Put a row exactly on each lip, so the edge stays sharp.
+  for (const k of shape.kickers) rows.push(k.lip);
+  return rows.sort((a, b) => a - b);
 }
 
 /**
@@ -34,7 +40,13 @@ function columnPositions(shape) {
   for (let x = -shape.halfExtent; x < -half; x += 4) cols.push(x);
   for (let x = -half; x < half; x += 1.75) cols.push(x);
   for (let x = half; x <= shape.halfExtent; x += 4) cols.push(x);
-  return cols;
+  // Columns on each kicker's side edges, so its walls are crisp.
+  for (const k of shape.kickers) {
+    for (const edge of [-1, 1]) {
+      for (const d of [0, 0.75, 1.5]) cols.push(k.x + edge * (k.halfWidth - d));
+    }
+  }
+  return [...new Set(cols)].sort((a, b) => a - b);
 }
 
 /**
@@ -63,7 +75,7 @@ export function createSlope(scene, tuning) {
 
   /** @type {Slope} */
   const slope = {
-    shape: createTerrainShape(tuning.slope),
+    shape: createTerrainShape(tuning.slope, tuning.jumps),
     rebuild,
   };
 
@@ -77,6 +89,7 @@ export function createSlope(scene, tuning) {
     const col = new Float32Array(nr * nc * 3);
     const run = new THREE.Color(w.snowColor);
     const bank = new THREE.Color(w.bankColor);
+    const kick = new THREE.Color(w.kickerColor);
     const c = new THREE.Color();
     for (let i = 0; i < nr; i++) {
       for (let j = 0; j < nc; j++) {
@@ -85,6 +98,10 @@ export function createSlope(scene, tuning) {
         pos[k] = x; pos[k + 1] = shape.heightAt(x, z); pos[k + 2] = z;
         const edge = Math.min(1, Math.max(0, (Math.abs(x) - s.width / 2 + 2) / 6));
         c.copy(run).lerp(bank, edge);
+        // Kickers: tinted a little bluer the higher they rise, so they read from above.
+        let rise = 0;
+        for (const kk of shape.kickers) rise = Math.max(rise, kickerHeight(kk, x, rows[i]) / kk.height);
+        if (rise > 0) c.lerp(kick, Math.min(1, rise));
         col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
       }
     }
@@ -104,7 +121,8 @@ export function createSlope(scene, tuning) {
 
     // Marker poles along both edges of the run (one draw call).
     const poleCount = Math.max(1, Math.floor(shape.length / s.markerSpacing));
-    const poles = new THREE.InstancedMesh(poleGeo, poleMat, poleCount * 2);
+    const lipPoles = shape.kickers.length * 2;
+    const poles = new THREE.InstancedMesh(poleGeo, poleMat, poleCount * 2 + lipPoles);
     const m = new THREE.Matrix4();
     const p = new THREE.Vector3();
     const q = new THREE.Quaternion();
@@ -121,6 +139,17 @@ export function createSlope(scene, tuning) {
         poles.setColorAt(i * 2 + side, i % 2 === 0 ? orange : blue);
       }
     }
+    // Orange poles at both ends of each kicker's lip.
+    shape.kickers.forEach((k, i) => {
+      for (let side = 0; side < 2; side++) {
+        const x = k.x + (side === 0 ? -1 : 1) * (k.halfWidth + 0.6);
+        const z = -k.lip;
+        p.set(x, shape.heightAt(x, z) + 0.8, z);
+        m.compose(p, q, one);
+        poles.setMatrixAt(poleCount * 2 + i * 2 + side, m);
+        poles.setColorAt(poleCount * 2 + i * 2 + side, orange);
+      }
+    });
     group.add(poles);
 
     // Cone "trees" on the banks (one draw call).
@@ -148,7 +177,7 @@ export function createSlope(scene, tuning) {
       if (child instanceof THREE.Mesh && !(child instanceof THREE.InstancedMesh)) child.geometry.dispose();
       if (child instanceof THREE.InstancedMesh) child.dispose();
     }
-    slope.shape = createTerrainShape(tuning.slope);
+    slope.shape = createTerrainShape(tuning.slope, tuning.jumps);
     build();
   }
 

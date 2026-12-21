@@ -1,8 +1,10 @@
 // Turns touches on the game canvas into pole actions. The left half of the
 // screen is the left pole and the right half the right pole (on the inner
 // screen sideways, the halves split at the fold). Two fingers at once work.
-// Arrow keys plus Z / X stand in for touches on a computer.
+// Pressing both sides at the same time jumps.
+// Arrow keys plus Z / X stand in for touches on a computer; Space jumps.
 import { classifyPole, combinePoles, isTap, createPushRhythm } from './gestures.js';
+import { isJumpPair } from '../skier/jump.js';
 
 /** @typedef {import('./gestures.js').Side} Side */
 
@@ -15,6 +17,7 @@ import { classifyPole, combinePoles, isTap, createPushRhythm } from './gestures.
  * @property {number} y
  * @property {number} startTime seconds
  * @property {number} maxMove furthest the finger got from where it started, points
+ * @property {boolean} jumped part of a two-thumb jump, so letting go isn't a pole push
  */
 
 /**
@@ -26,6 +29,9 @@ export function createPoles(el, tuning) {
   const fingers = new Map();
   const rhythm = createPushRhythm();
   let pendingPush = 0;
+  let pendingJump = false;
+  /** When each side was last pressed, and whether that press already made a jump. */
+  const lastDown = { left: -Infinity, right: -Infinity, leftUsed: false, rightUsed: false };
   let splitX = window.innerWidth / 2;
   /** @type {Set<string>} */
   const keys = new Set();
@@ -45,11 +51,25 @@ export function createPoles(el, tuning) {
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
-    fingers.set(e.pointerId, {
-      side: e.clientX < splitX ? -1 : 1,
-      startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
-      startTime: now(), maxMove: 0,
-    });
+    /** @type {Side} */
+    const side = e.clientX < splitX ? -1 : 1;
+    const t = now();
+    /** @type {Finger} */
+    const finger = {
+      side, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
+      startTime: t, maxMove: 0, jumped: false,
+    };
+    // Jump: this press comes right after a press on the other side.
+    const otherTime = side < 0 ? lastDown.right : lastDown.left;
+    const otherUsed = side < 0 ? lastDown.rightUsed : lastDown.leftUsed;
+    if (!otherUsed && isJumpPair(t, otherTime, tuning.air.jumpPairTime)) {
+      pendingJump = true;
+      finger.jumped = true;
+      for (const f of fingers.values()) if (f.side !== side && f.startTime === otherTime) f.jumped = true;
+      if (side < 0) lastDown.rightUsed = true; else lastDown.leftUsed = true;
+    }
+    if (side < 0) { lastDown.left = t; lastDown.leftUsed = finger.jumped; } else { lastDown.right = t; lastDown.rightUsed = finger.jumped; }
+    fingers.set(e.pointerId, finger);
   });
   el.addEventListener('pointermove', (e) => {
     const f = fingers.get(e.pointerId);
@@ -63,7 +83,7 @@ export function createPoles(el, tuning) {
     if (!f) return;
     fingers.delete(e.pointerId);
     const t = now();
-    if (e.type !== 'pointerup' || !isTap(t - f.startTime, f.maxMove, tuning.controls)) return;
+    if (f.jumped || e.type !== 'pointerup' || !isTap(t - f.startTime, f.maxMove, tuning.controls)) return;
     if (tapFilter(f.startX, f.startY)) return;
     tap(f.side, t);
   };
@@ -74,6 +94,7 @@ export function createPoles(el, tuning) {
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.key === 'Shift') keys.add('Shift');
+    else if (e.key === ' ') { pendingJump = true; e.preventDefault(); }
     else if (e.key === 'z' || e.key === 'Z') tap(-1, now());
     else if (e.key === 'x' || e.key === 'X') tap(1, now());
     else if (e.key.startsWith('Arrow')) {
@@ -126,6 +147,8 @@ export function createPoles(el, tuning) {
       out.brakeTurn = c.brakeTurn;
       out.push = pendingPush;
       pendingPush = 0;
+      out.jump = pendingJump ? 1 : 0;
+      pendingJump = false;
       return out;
     },
     /** @param {(x: number, y: number) => boolean} fn checks each tap first; true means it was used for something else */
@@ -137,6 +160,8 @@ export function createPoles(el, tuning) {
       fingers.clear();
       keys.clear();
       pendingPush = 0;
+      pendingJump = false;
+      lastDown.left = lastDown.right = -Infinity;
       rhythm.reset();
     },
   };

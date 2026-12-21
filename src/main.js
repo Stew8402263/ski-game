@@ -1,6 +1,7 @@
 // Starts the game: Home Screen app setup, saved tuning, renderer, test slope,
-// skier, pole controls, cameras and camera button, tuning panel, screen manager, debug overlay,
-// then the fixed-step loop.
+// skier, pole controls, cameras and camera button, Rewind button and history,
+// landing popup, tuning panel, screen manager, debug overlay, then the
+// fixed-step loop.
 import * as THREE from 'three';
 import { tuning, tuningDefaults, ranges, groupLabels } from './config/tuning.js';
 import { mergeSaved, loadSaved } from './config/tuning-store.js';
@@ -20,6 +21,9 @@ import { createPoles } from './input/poles.js';
 import { createCameraRig } from './camera/camera-rig.js';
 import { loadCameraPrefs, saveCameraPrefs } from './camera/camera-prefs.js';
 import { createCameraButton } from './ui/camera-button.js';
+import { createRewindHistory, playbackFrame } from './skier/rewind.js';
+import { createRewindButton } from './ui/rewind-button.js';
+import { createLandingPopup } from './ui/landing-popup.js';
 import { createTuningPanel } from './ui/tuning-panel.js';
 import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
@@ -39,6 +43,7 @@ function start() {
   // Opt-in measuring hook (add ?probe to the address): lets test scripts read the skier's state.
   if (new URLSearchParams(location.search).has('probe')) {
     /** @type {any} */ (window).__probe = () => skier.state;
+    /** @type {any} */ (window).__probeGround = (/** @type {number} */ x, /** @type {number} */ z) => slope.shape.heightAt(x, z);
   }
   const spray = createSpray(scene, tuning);
   const poles = createPoles(canvas, tuning);
@@ -60,9 +65,56 @@ function start() {
     return true;
   });
 
+  // Rewind: history of the run, and the quick reverse playback.
+  const history = createRewindHistory(tuning.rewind);
+  /** @type {import('./skier/physics.js').SkierState[]} snapshots being played back, newest first */
+  let playback = [];
+  let playbackTime = 0;
+  let lastGrade = '–';
+  const popup = createLandingPopup();
+  createRewindButton(() => {
+    poles.cancelAll();
+    popup.hide();
+    // Tapping again during playback carries on further back from where it has got to.
+    const shown = playbackFrame(playbackTime, tuning.rewind.playbackTime, playback.length);
+    const before = playback.length ? playback.slice(shown.index) : [];
+    const more = history.rewind(tuning.rewind.seconds);
+    if (!more.length) return;
+    playback = before.length ? before.concat(more.slice(1)) : more;
+    playbackTime = 0;
+  });
+
+  /** @param {number} frameTime */
+  function stepPlayback(frameTime) {
+    playbackTime += frameTime;
+    const f = playbackFrame(playbackTime, tuning.rewind.playbackTime, playback.length);
+    skier.restore(playback[f.index], true);
+    if (f.done) {
+      playback = [];
+      playbackTime = 0;
+    }
+  }
+
   function backToTop() {
     skier.backToTop();
+    history.clear();
+    playback = [];
+    popup.hide();
     cam.snap();
+  }
+
+  /** Landing grades and crashes pop up on screen. */
+  function showEvents() {
+    const s = skier.state;
+    const time = tuning.landing.popupTime;
+    if (s.landed) {
+      lastGrade = s.landed.grade;
+      const label = s.landed.grade === 'Crash' ? 'Bad landing' : `${s.landed.airTime.toFixed(1)} s air`;
+      popup.show(s.landed.grade, label, time);
+    } else if (s.edgeCaught) {
+      lastGrade = 'Crash (edge)';
+      popup.show('Crash', 'Edge cut', time);
+    }
   }
   createTuningPanel({
     tuning, defaults: tuningDefaults, ranges, groupLabels, version: VERSION,
@@ -80,6 +132,9 @@ function start() {
     extra() {
       const s = skier.state;
       return `speed    ${(s.speed * 3.6).toFixed(0)} km/h  skid ${(s.skid * 100).toFixed(0)}%\n` +
+        `air      ${s.airborne ? 'flying' : 'snow'} ${s.airTime.toFixed(2)} s  pop ${s.lastPopTiming.toFixed(2)}\n` +
+        `landing  ${lastGrade}${s.lastErrors ? `  tilt ${s.lastErrors.tiltDeg.toFixed(0)}° yaw ${s.lastErrors.yawDeg.toFixed(0)}°` : ''}\n` +
+        `rewind   ${history.seconds.toFixed(1)} s saved\n` +
         `poles    L ${poles.status.left}  R ${poles.status.right}\n` +
         `camera   ${cam.view} ${cam.zoom}\n` +
         `draws    ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
@@ -113,7 +168,13 @@ function start() {
     step(dt) {
       if (failed) return;
       try {
+        if (playback.length) {
+          poles.sample(controls); // swallow taps made during the playback
+          return;
+        }
         skier.step(dt, poles.sample(controls));
+        history.record(skier.state, dt);
+        showEvents();
       } catch (err) {
         failed = true;
         showError(err, 'physics');
@@ -131,6 +192,7 @@ function start() {
     render(alpha, frameTime) {
       if (failed) return;
       try {
+        if (playback.length) stepPlayback(frameTime);
         skier.render(alpha, frameTime);
         spray.update(skier.mesh.position, skier.state, frameTime);
         cam.update(skier.mesh.position, skier.state, frameTime);

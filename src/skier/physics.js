@@ -1,9 +1,12 @@
 // Skier physics, "arcade-real": gravity along the snow, carving vs skidding,
-// friction, air drag, braking, pole pushes and edge catches. Pure maths with
-// no Three.js, so it is easy to test. Runs at a fixed 120 steps per second.
+// friction, air drag, braking, pole pushes and edge catches. Jumps, flying and
+// landings are in air.js. Pure maths with no Three.js, so it is easy to test.
+// Runs at a fixed 120 steps per second.
 //
 // Heading is the way the skis point, as an angle around the up axis:
 // 0 = straight down the run (-z), positive = turned toward +x (screen right).
+
+import { leavesSnow, takeOff, jumpFromSnow, stepAir } from './air.js';
 
 const DEG = Math.PI / 180;
 
@@ -16,7 +19,19 @@ const DEG = Math.PI / 180;
  * @property {number} vy
  * @property {number} vz
  * @property {number} heading radians
- * @property {number} fallTimer seconds left lying in the snow after an edge catch
+ * @property {number} fallTimer seconds left lying in the snow after an edge catch or crash
+ * @property {boolean} crashed true while tumbling after a crash landing (false for an edge catch)
+ * @property {boolean} airborne true while flying
+ * @property {number} airTime seconds since leaving the snow (kept after landing)
+ * @property {boolean} popUsed true once this flight has had its jump
+ * @property {number} lastPopTiming 0..1 how well the last jump was timed to a lip
+ * @property {number} ux up direction of the skis (the snow's when on it)
+ * @property {number} uy
+ * @property {number} uz
+ * @property {number} wobble seconds of Sketchy-landing wobble left
+ * @property {number} grace seconds left with no edge catches, after landing
+ * @property {{ grade: import('../tricks/landing.js').Grade, airTime: number } | null} landed set on the step a graded landing happens
+ * @property {import('../tricks/landing.js').LandingErrors | null} lastErrors how far off the last touchdown was
  * @property {number} speed results of the last step, for drawing and the HUD
  * @property {number} skid 0 = clean carve, 1 = full skid
  * @property {number} sideSpeed sideways sliding speed, m/s
@@ -33,6 +48,7 @@ const DEG = Math.PI / 180;
  * @property {number} brake 0..1 pull-down braking
  * @property {number} brakeTurn -1..1 which side is braking
  * @property {number} push pole-push strength to apply this step (0 = none)
+ * @property {number} jump 1 on the step a jump is asked for (both thumbs together)
  */
 
 /** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt' | 'normalAt'>} Terrain */
@@ -40,7 +56,7 @@ const DEG = Math.PI / 180;
 
 /** @returns {SkierInput} */
 export function noInput() {
-  return { steer: 0, sharp: 0, brake: 0, brakeTurn: 0, push: 0 };
+  return { steer: 0, sharp: 0, brake: 0, brakeTurn: 0, push: 0, jump: 0 };
 }
 
 /**
@@ -52,9 +68,14 @@ export function noInput() {
  * @returns {SkierState}
  */
 export function createSkierState(terrain, x, z, speed = 0) {
+  // Start moving along the snow (not off it), straight down the run.
+  const m = terrain.normalAt(x, z, { x: 0, y: 1, z: 0 });
+  const dl = Math.hypot(m.y, m.z) || 1;
   return {
-    x, y: terrain.heightAt(x, z), z, vx: 0, vy: 0, vz: -speed, heading: 0, fallTimer: 0,
+    x, y: terrain.heightAt(x, z), z, vx: 0, vy: (m.z / dl) * speed, vz: (-m.y / dl) * speed, heading: 0, fallTimer: 0,
     speed, skid: 0, sideSpeed: 0, turnRate: 0, brake: 0, edgeCaught: false,
+    crashed: false, airborne: false, airTime: 0, popUsed: false, lastPopTiming: 0,
+    ux: 0, uy: 1, uz: 0, wobble: 0, grace: 0, landed: null, lastErrors: null,
   };
 }
 
@@ -83,16 +104,39 @@ const n = { x: 0, y: 1, z: 0 };
 export function stepSkier(s, input, terrain, t, dt) {
   const g = t.physics.gravity;
   s.edgeCaught = false;
+  s.landed = null;
+  if (s.wobble > 0) s.wobble = Math.max(0, s.wobble - dt);
+  if (s.grace > 0) s.grace = Math.max(0, s.grace - dt);
+  if (s.airborne) {
+    stepAir(s, input, terrain, t, dt);
+    return;
+  }
   terrain.normalAt(s.x, s.z, n);
+
+  // Leave the snow when it drops away faster than gravity can pull you down
+  // to follow it: off a lip, or over a crest taken fast.
+  const vn = s.vx * n.x + s.vy * n.y + s.vz * n.z;
+  if (s.fallTimer <= 0 && leavesSnow(vn, n.y, t, dt)) {
+    takeOff(s);
+    stepAir(s, input, terrain, t, dt);
+    return;
+  }
+  s.ux = n.x; s.uy = n.y; s.uz = n.z;
 
   // Keep the velocity flat along the snow, without losing speed over bumps.
   let speed = Math.hypot(s.vx, s.vy, s.vz);
-  const vn = s.vx * n.x + s.vy * n.y + s.vz * n.z;
   s.vx -= vn * n.x; s.vy -= vn * n.y; s.vz -= vn * n.z;
   rescale(s, speed);
 
   if (s.fallTimer > 0) {
     stepFallen(s, terrain, t, dt);
+    return;
+  }
+
+  // Both thumbs together: jump.
+  if (input.jump > 0) {
+    jumpFromSnow(s, terrain, n, t);
+    stepAir(s, input, terrain, t, dt);
     return;
   }
 
@@ -166,7 +210,7 @@ export function stepSkier(s, input, terrain, t, dt) {
 
   // Edge catch: skidding hard with the skis across a steep slope.
   const e = t.edgeCatch;
-  if (e.enabled >= 0.5 && s.skid > 0) {
+  if (e.enabled >= 0.5 && s.skid > 0 && s.grace <= 0) {
     const steep = Math.acos(Math.min(1, n.y)) / DEG;
     if (steep >= e.minSlopeDeg) {
       const k = clamp01((steep - e.minSlopeDeg) / Math.max(1e-6, 45 - e.minSlopeDeg));
@@ -183,13 +227,14 @@ export function stepSkier(s, input, terrain, t, dt) {
 }
 
 /**
- * Lying in the snow after an edge catch: slide to a stop, then get up
+ * Lying in the snow (or tumbling) after an edge catch or crash: slide to a stop, then get up
  * facing the way you were going (or downhill).
  * @param {SkierState} s @param {Terrain} terrain @param {Tuning} t @param {number} dt
  */
 function stepFallen(s, terrain, t, dt) {
   const speed = Math.hypot(s.vx, s.vy, s.vz);
-  rescale(s, Math.max(0, speed - t.edgeCatch.fallDecel * dt));
+  const decel = s.crashed ? t.landing.crashDecel : t.edgeCatch.fallDecel;
+  rescale(s, Math.max(0, speed - decel * dt));
   s.turnRate = 0;
   s.skid = 0;
   s.sideSpeed = 0;
@@ -199,6 +244,7 @@ function stepFallen(s, terrain, t, dt) {
   s.fallTimer -= dt;
   if (s.fallTimer <= 0) {
     s.fallTimer = 0;
+    s.crashed = false;
     terrain.normalAt(s.x, s.z, n);
     if (s.speed > 0.5) s.heading = Math.atan2(s.vx, -s.vz);
     else if (Math.hypot(n.x, n.z) > 1e-4) s.heading = Math.atan2(n.x, -n.z);

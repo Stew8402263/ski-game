@@ -16,7 +16,10 @@ The left half of the screen is the left ski pole, the right half the right pole.
 - Press and hold a side to turn that way. Drag a side outward for a sharp turn.
 - Pull a side down to brake.
 - Tap left, right, left, right in a rhythm to get speed.
-- On a computer: arrow keys turn (Shift for sharp), down arrow brakes, Z and X are left and right taps.
+- Tap both sides at the same time to jump. Jumping right at a kicker's lip goes farther.
+- In the air (for now, until air tricks): hold a side to slowly twist the skis. Land with the skis lined up for a Perfect; crooked landings are Good, Sketchy or a Crash.
+- The Rewind button (top left) jumps back a few seconds. Tap it as often as you like.
+- On a computer: arrow keys turn (Shift for sharp), down arrow brakes, Z and X are left and right taps, Space jumps.
 
 ## Add it to your Home Screen
 
