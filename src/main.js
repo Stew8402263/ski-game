@@ -1,7 +1,8 @@
 // Starts the game: Home Screen app setup, saved tuning, renderer, the world
 // (Snowbird, or the test slope with ?testslope), lifts and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
 // landing popup, game feel extras (tracks, puffs, shake, sounds; fx/feel.js),
-// tuning panel, screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/.
+// tuning panel, menus and saving (start screen, pause menu, HUD, bests; game/menus.js),
+// screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/.
 import * as THREE from 'three';
 import { tuning, tuningDefaults, ranges, groupLabels } from './config/tuning.js';
 import { mergeSaved, loadSaved } from './config/tuning-store.js';
@@ -34,6 +35,7 @@ import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
 import { createLook } from './world/look/look.js';
 import { createQualityGovernor } from './core/quality.js';
+import { setupMenus } from './game/menus.js';
 
 /**
  * Snowbird, unless the address has ?testslope or its files can't be loaded.
@@ -97,7 +99,7 @@ async function start() {
   if (new URLSearchParams(location.search).has('probe')) /** @type {any} */ (window).__probeFeel = feel;
   const controls = noInput();
   const savePrefs = () => saveCameraPrefs({ view: cam.view, zoom: cam.zoom });
-  createCameraButton({
+  const camButton = createCameraButton({
     getView: () => cam.view,
     onPress() {
       cam.setView(cam.view === 'mountain' ? 'chase' : 'mountain');
@@ -122,6 +124,7 @@ async function start() {
   const tracker = createTrickTracker(tuning, () => slope.shape.rails || []);
   /** Clears the run's history, popups and trick tracking (after a lift ride or a teleport). */
   function resetRun() {
+    menus.keeper.resetRun();
     history.clear();
     playback = [];
     popup.hide();
@@ -178,21 +181,24 @@ async function start() {
     tracker.cancel();
     feel.reset();
     feel.clearTracks();
+    menus.keeper.resetRun();
     cam.snap();
   }
 
   /**
    * Trick scores, landing grades and crashes pop up on screen.
    * @param {import('./tricks/tracker.js').TrickEvent | null} ev
+   * @param {string[]} beaten best scores just beaten
    */
-  function showEvents(ev) {
+  function showEvents(ev, beaten) {
     const s = skier.state;
     const time = tuning.landing.popupTime;
     if (ev && ev.grade !== 'Crash' && ev.points > 0) {
       lastGrade = ev.grade;
       const mult = ev.multiplier > 1.001 ? `  ×${+ev.multiplier.toFixed(2)}` : '';
       const chain = ev.chainJumps > 1 ? `  · chain ${ev.chainTotal}p` : '';
-      popup.show(`${ev.points}p`, ev.name, tuning.tricks.popupTime, `${ev.grade}${mult}${chain}`, ev.grade);
+      const best = beaten.includes('trick') ? '  · New best!' : '';
+      popup.show(`${ev.points}p`, ev.name, tuning.tricks.popupTime, `${ev.grade}${mult}${chain}${best}`, ev.grade);
     } else if (s.landed) {
       lastGrade = s.landed.grade;
       const label = s.landed.grade === 'Crash' ? (ev && ev.name ? `${ev.name} · bad landing` : 'Bad landing') : `${s.landed.airTime.toFixed(1)} s air`;
@@ -202,7 +208,7 @@ async function start() {
       popup.show('Crash', 'Edge cut', time);
     }
   }
-  createTuningPanel({
+  const tuningPanel = createTuningPanel({
     tuning, defaults: tuningDefaults, ranges, groupLabels, version: VERSION,
     onSlopeChange() {
       slope.rebuild();
@@ -229,10 +235,22 @@ async function start() {
     },
   });
   const rotatePause = createRotatePause({ version: VERSION });
+  /** @type {{ setPaused: (p: boolean) => void, redraw: () => void } | null} */
+  let loop = null;
+  /** Stops physics and drawing while the phone is sideways or the pause menu is open. */
+  function applyPause() {
+    const p = rotatePause.shown || menus.paused;
+    if (p) poles.cancelAll();
+    loop?.setPaused(p);
+  }
+  const menus = setupMenus({
+    tuning, ranges, version: VERSION, cam, tuningPanel, play,
+    onCameraChange() { savePrefs(); camButton.refresh(); },
+    onRestart: backToTop,
+    onPauseChange: applyPause,
+  });
 
   const screen = createScreen({ maxPixelRatio: tuning.render.maxPixelRatio, layout: tuning.layout });
-  /** @type {{ setPaused: (p: boolean) => void } | null} */
-  let loop = null;
   screen.onChange((info, prev) => {
     renderer.setPixelRatio(info.pixelRatio);
     renderer.setSize(info.width, info.height, false);
@@ -244,9 +262,14 @@ async function start() {
       poles.cancelAll();
     }
     overlay.refresh(info);
-    const pause = needsUpright(info.layout);
-    rotatePause.set(pause);
-    loop?.setPaused(pause);
+    rotatePause.set(needsUpright(info.layout));
+    applyPause();
+    // Where the fold is, so menus can keep off it (css/menus.css).
+    const root = document.documentElement.style;
+    root.setProperty('--fold-x', (info.fold && info.fold.axis === 'x' ? info.fold.position : info.width / 2) + 'px');
+    root.setProperty('--fold-y', (info.fold && info.fold.axis === 'y' ? info.fold.position : info.height / 2) + 'px');
+    root.setProperty('--fold-gap', tuning.layout.foldClearance + 'px');
+    loop?.redraw(); // the resize cleared the picture; redraw it under a pause
   });
 
   /** @type {import('./skier/physics.js').SkierState} */
@@ -258,14 +281,15 @@ async function start() {
     step(dt) {
       if (failed) return;
       try {
-        if (playback.length || mapOpen || play?.riding.lift) {
+        if (menus.starting || playback.length || mapOpen || play?.riding.lift) {
           poles.sample(controls); // swallow taps made during playback, the map or a ride
           play?.stepRide(dt);
           return;
         }
         skier.step(dt, poles.sample(controls));
         history.record(skier.state, dt);
-        showEvents(tracker.step(skier.state, dt));
+        const ev = tracker.step(skier.state, dt);
+        showEvents(ev, menus.keeper.step(ev, skier.state));
         feel.step(skier.state);
         play?.afterStep(dt);
       } catch (err) {
@@ -303,6 +327,7 @@ async function start() {
         renderer.render(scene, cam.camera);
         if (quality.sample(frameTime, screen.info.pixelRatio)) screen.setPixelCap(quality.cap);
         popup.setLive(skier.state.airborne ? tracker.current() : '');
+        menus.hud.update(menus.keeper.run, poles.status);
         overlay.update(frameTime, screen.info);
       } catch (err) {
         failed = true; // stop the loop spamming the same error every frame

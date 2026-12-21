@@ -4,7 +4,7 @@
 // Pressing both sides at the same time jumps.
 // Arrow keys plus Z / X stand in for touches on a computer; Space jumps;
 // I / K / J / L drag both thumbs up / down / left / right (air tricks).
-import { classifyPole, combinePoles, isTap, createPushRhythm } from './gestures.js';
+import { classifyPole, combinePoles, isTap, createPushRhythm, sensitiveControls } from './gestures.js';
 import { isJumpPair } from '../skier/jump.js';
 
 /** @typedef {import('./gestures.js').Side} Side */
@@ -41,6 +41,8 @@ export function createPoles(el, tuning) {
   let tapFilter = () => false;
   /** Last gesture names, for the debug overlay. */
   const status = { left: '–', right: '–' };
+  /** The controls with the sensitivity setting applied, refilled each step. */
+  const scaled = { ...tuning.controls };
 
   const now = () => performance.now() / 1000;
 
@@ -111,7 +113,7 @@ export function createPoles(el, tuning) {
   /** @returns {{ actions: import('./gestures.js').PoleAction[], sides: Side[] }} */
   function gather() {
     const t = now();
-    const c = tuning.controls;
+    const c = sensitiveControls(tuning.controls, scaled);
     /** @type {import('./gestures.js').PoleAction[]} */
     const actions = [];
     /** @type {Side[]} */
@@ -140,7 +142,7 @@ export function createPoles(el, tuning) {
    */
   function airDrags(out) {
     out.lHeld = 0; out.rHeld = 0; out.lx = 0; out.ly = 0; out.rx = 0; out.ry = 0;
-    const d = Math.max(1, tuning.tricks.dragDist);
+    const d = Math.max(1, tuning.tricks.dragDist / Math.max(0.1, tuning.controls.sensitivity));
     const c = (/** @type {number} */ v) => Math.max(-1, Math.min(1, v / d));
     for (const f of fingers.values()) {
       if (f.side < 0) { out.lHeld = 1; out.lx = c(f.x - f.startX); out.ly = c(f.startY - f.y); }

@@ -8,6 +8,8 @@ import { fxRanges, fxLabels } from './tuning-fx.js';
  * @type {Record<string, [number, number, number, string]>}
  */
 export const ranges = {
+  'controls.sensitivity': [0.5, 2, 0.05, 'Control sensitivity'],
+  'controls.sensitivityTurnShare': [0, 1, 0.05, 'Sensitivity → turn speed'],
   'controls.turnRampTime': [0, 1, 0.01, 'Turn ramp-in (s)'],
   'controls.sharpDragDist': [10, 150, 1, 'Sharp turn drag (pt)'],
   'controls.brakeDragDist': [10, 150, 1, 'Brake pull start (pt)'],
