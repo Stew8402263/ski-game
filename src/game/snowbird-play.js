@@ -19,6 +19,21 @@ const SAVE_EVERY = 5;
 /** @typedef {ReturnType<typeof import('../world/snowbird/snowbird.js').createSnowbird>} Snowbird */
 
 /**
+ * Fills a tip card: a yellow serif title over a line of white text.
+ * @param {HTMLElement} el @param {string} title @param {string} text
+ */
+function showCard(el, title, text) {
+  const t = document.createElement('div');
+  t.className = 'card-title';
+  t.textContent = title;
+  const b = document.createElement('div');
+  b.className = 'card-text';
+  b.textContent = text;
+  el.replaceChildren(t, b);
+  el.style.display = 'block';
+}
+
+/**
  * @param {object} o
  * @param {Snowbird} o.world
  * @param {ReturnType<typeof import('../skier/skier.js').createSkier>} o.skier
@@ -110,8 +125,7 @@ export function setupSnowbirdPlay(o) {
       const s = skier.state;
       const boarded = riding.check(s, dt);
       if (boarded) {
-        banner.textContent = `${boarded.name} · tap to skip`;
-        banner.style.display = 'block';
+        showCard(banner, boarded.name, 'Tap anywhere to skip to the top.');
         o.resetRun();
         return;
       }

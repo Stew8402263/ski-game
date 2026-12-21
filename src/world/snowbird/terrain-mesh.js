@@ -16,11 +16,12 @@ import * as THREE from 'three';
 /**
  * @param {THREE.Group} group
  * @param {Heightfield} hf
- * @param {(i: number, j: number, out: THREE.Color) => void} colorAt snow colour at a grid point
+ * @param {(i: number, j: number, out: THREE.Color) => number | void} colorAt snow colour at a grid point; returns 1 on groomed runs
  * @param {ChunkOptions} o
+ * @param {THREE.Material} [material] defaults to plain vertex colours
  */
-export function createTerrainMesh(group, hf, colorAt, o) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+export function createTerrainMesh(group, hf, colorAt, o, material) {
+  const mat = material || new THREE.MeshLambertMaterial({ vertexColors: true });
   const C = o.chunkCells;
   const ci = Math.ceil((hf.nx - 1) / C), cj = Math.ceil((hf.nz - 1) / C);
   /** @type {{ mesh: THREE.Mesh | null, lod: number, cx: number, cz: number, i0: number, j0: number }[]} */
@@ -47,6 +48,7 @@ export function createTerrainMesh(group, hf, colorAt, o) {
     // One extra ring all round for the skirt.
     const W = cols + 2, H = rows + 2;
     const pos = new Float32Array(W * H * 3), nor = new Float32Array(W * H * 3), col = new Float32Array(W * H * 3);
+    const groom = new Float32Array(W * H);
     for (let r = 0; r < H; r++) {
       const rr = Math.max(0, Math.min(rows - 1, r - 1));
       const j = Math.min(j1, j0 + rr * step);
@@ -63,7 +65,7 @@ export function createTerrainMesh(group, hf, colorAt, o) {
         const dz = (hf.sample(i, j + s) - hf.sample(i, j - s)) / (2 * s * hf.cell);
         const len = Math.hypot(dx, 1, dz);
         nor[k] = -dx / len; nor[k + 1] = 1 / len; nor[k + 2] = -dz / len;
-        colorAt(i, j, color);
+        groom[r * W + c] = colorAt(i, j, color) || 0;
         col[k] = color.r; col[k + 1] = color.g; col[k + 2] = color.b;
       }
     }
@@ -80,6 +82,7 @@ export function createTerrainMesh(group, hf, colorAt, o) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('groom', new THREE.BufferAttribute(groom, 1));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     geo.computeBoundingSphere();
     return geo;
@@ -113,6 +116,7 @@ export function createTerrainMesh(group, hf, colorAt, o) {
           ch.mesh.geometry = geo;
         } else {
           ch.mesh = new THREE.Mesh(geo, mat);
+          ch.mesh.receiveShadow = true;
           group.add(ch.mesh);
         }
         ch.lod = lod;

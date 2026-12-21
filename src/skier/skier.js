@@ -1,9 +1,11 @@
-// The skier: physics state plus a simple model (capsule body and two skis)
+// The skier: physics state plus the low-poly model (skier-model.js)
 // that leans into turns, twists the skis when braking, flies off jumps,
 // wobbles after a Sketchy landing, tumbles in a crash and tips over after an
 // edge catch. Drawing blends between the last two physics steps.
 import * as THREE from 'three';
 import { createSkierState, stepSkier, noInput } from './physics.js';
+import { buildSkierModel, HEAD_HEIGHT } from './skier-model.js';
+import { castsShadow } from '../world/look/parts.js';
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
@@ -26,33 +28,21 @@ export function createSkier(scene, slope, tuning) {
   turn.add(tumble);
   const lean = new THREE.Group(); // tilts the body and skis into turns
   tumble.add(lean);
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(t.radius, t.bodyLength, 4, 12),
-    new THREE.MeshLambertMaterial({ color: 0xe53935 }),
-  );
-  body.position.y = t.bodyLength / 2 + t.radius + 0.05;
-  lean.add(body);
-  // Head with goggles, so you can see which way the skier faces (and looks
-  // over their shoulder riding switch).
+  // The figure: body, head (turns to look back riding switch) and skis
+  // (twist for shifties and braking).
+  const model = buildSkierModel();
+  lean.add(model.body);
   const head = new THREE.Group();
-  head.position.y = t.bodyLength + t.radius * 2 + 0.12;
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), new THREE.MeshLambertMaterial({ color: 0x1d3557 }));
-  head.add(skull);
-  const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), new THREE.MeshLambertMaterial({ color: 0xffb703 }));
-  goggles.position.set(0, 0.02, -0.15);
-  head.add(goggles);
+  head.position.set(0, HEAD_HEIGHT, -0.12);
+  head.add(model.head);
   lean.add(head);
   const skis = new THREE.Group();
-  const skiGeo = new THREE.BoxGeometry(0.11, 0.04, 1.7);
-  const skiMat = new THREE.MeshLambertMaterial({ color: 0x1e3a5f });
-  for (const x of [-0.14, 0.14]) {
-    const ski = new THREE.Mesh(skiGeo, skiMat);
-    ski.position.set(x, 0.03, -0.1);
-    skis.add(ski);
-  }
+  skis.add(model.skis);
   lean.add(skis);
+  castsShadow(mesh);
   scene.add(mesh);
-  // A soft round shadow on the snow under the skier, so you can see how high you fly.
+  // A faint round shadow straight under the skier (as well as the sun's
+  // shadow), so you can see how high you fly.
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({
@@ -198,11 +188,12 @@ export function createSkier(scene, slope, tuning) {
     // Shadow: on the snow below, fading and shrinking the higher you fly.
     const ground = slope.shape.heightAt(x, z);
     const height = Math.max(0, mesh.position.y - ground);
-    const fade = 1 / (1 + height * t.shadowFade);
+    // Only while flying: on the snow the sun's shadow is enough.
+    const fade = Math.min(1, height / 1.5) / (1 + height * t.shadowFade);
     slope.shape.normalAt(x, z, shadowN);
     shadow.position.set(x, ground + 0.02, z);
     shadow.quaternion.setFromUnitVectors(shadowUp, up.set(shadowN.x, shadowN.y, shadowN.z));
-    shadow.scale.setScalar(t.shadowSize * (0.6 + 0.4 * fade));
+    shadow.scale.setScalar(t.shadowSize * (0.6 + 0.4 / (1 + height * t.shadowFade)));
     /** @type {THREE.MeshBasicMaterial} */ (shadow.material).opacity = t.shadowOpacity * fade;
     // Switch: look back over the shoulder. Shifty: twist the skis. Press: tip the skis.
     const kt = tuning.tricks;

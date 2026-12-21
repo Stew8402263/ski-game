@@ -269,8 +269,7 @@ export const tuning = {
     playbackTime: 0.35,
   },
   skier: {
-    /** Capsule radius and middle length in metres. */
-    radius: 0.28,
+    /** Body length in metres (sets how high the skier bounces when tumbling). */
     bodyLength: 0.8,
     /** How much the skier leans into turns. */
     leanFactor: 0.04,
@@ -292,7 +291,7 @@ export const tuning = {
     tumbleSpin: 0.12,
     /** Shadow under the skier: size (m), darkness (0 to 1), and how fast it fades with height. */
     shadowSize: 0.7,
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.25,
     shadowFade: 0.15,
   },
   spray: {
@@ -396,6 +395,8 @@ export const tuning = {
     treeMaxSize: 1.5,
     /** Trees are drawn within this many metres of the camera. */
     treeDrawRadius: 420,
+    /** Trees within this many metres get full detail; farther ones are simpler. */
+    treeDetailRadius: 160,
     /** Most trees drawn at once. */
     treeMaxDrawn: 4000,
     /** Hitting a tree within this many metres × its size of its trunk crashes you. */
@@ -424,6 +425,15 @@ export const tuning = {
     exploreRadius: 150,
     /** The camera draws this far, metres. */
     viewDistance: 8000,
+    /** Boulders: metres between possible spots, chance of one on steep rocky ground and in open snow. */
+    rockSpacing: 14,
+    cliffRocks: 0.3,
+    openRocks: 0.015,
+    /** Boulders are drawn within this many metres of the camera. */
+    rockDrawRadius: 450,
+    /** Lodges round lift stations up to this many metres above the lowest station, and how many per station. */
+    lodgeBaseRise: 120,
+    lodgesPerStation: 3,
   },
   snowbirdPark: {
     /** Where the park starts: metres east and south of the map centre (Gad Valley, near Mid-Gad). */
@@ -543,6 +553,43 @@ export const tuning = {
   render: {
     /** Highest pixel ratio used, to keep big screens fast. */
     maxPixelRatio: 2,
+    /** If the frame rate stays below this, the pixel ratio steps down to keep things smooth. */
+    lowFps: 50,
+    /** Never drop the pixel ratio below this. */
+    minPixelRatio: 1,
+  },
+  look: {
+    /** The low sun: compass direction it shines from (degrees) and height above the horizon (degrees). */
+    sunAzimuthDeg: 235,
+    sunElevationDeg: 27,
+    /** Sunlight and sky-light brightness. */
+    sunIntensity: 3.3,
+    skyIntensity: 1.9,
+    /** Shadows are drawn in a square this many metres either side of the view's centre. */
+    shadowRange: 75,
+    /** Shadow sharpness: texture size in pixels (bigger = crisper but slower). */
+    shadowMapSize: 2048,
+    /** The shadow square sits this many metres ahead of the skier, towards the top of the screen. */
+    shadowAhead: 18,
+    /** Trees within this many metres of the view's centre cast shadows. */
+    treeShadowRadius: 110,
+    /** Snow surface: fine grain, groomed corduroy lines, wind ripples, old ski tracks (0 = off). */
+    grain: 0.06,
+    corduroy: 0.06,
+    corduroySpacing: 0.4,
+    ripples: 0.03,
+    oldTracks: 0.22,
+    /** Falling snow: flakes, their size in points, how fast they fall (m/s). */
+    flakes: 350,
+    flakeSize: 3.5,
+    fallSpeed: 1.2,
+    /** Big soft out-of-focus snowflakes close to the camera. */
+    bokehCount: 18,
+    bokehSize: 70,
+    bokehOpacity: 0.14,
+    /** Tilt-shift: blur at the top and edges of the screen, in points (0 = off), and how much of the middle stays sharp (0 to 1). */
+    tiltShiftBlur: 2.5,
+    tiltShiftClear: 0.55,
   },
   world: {
     skyColor: 0x9fd3f5,
