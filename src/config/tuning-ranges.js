@@ -1,6 +1,7 @@
 // Tuning panel sliders and folder names for every number in tuning.js.
 // The effects and sound sliders live in tuning-fx.js and are spread in here.
 import { fxRanges, fxLabels } from './tuning-fx.js';
+import { lookRanges, lookLabels } from './tuning-look.js';
 
 /**
  * Tuning panel sliders: 'group.key' → [min, max, step, label].
@@ -294,6 +295,7 @@ export const ranges = {
   'camera.minTravelSpeed': [0, 5, 0.1, 'Follow skis below (m/s)'],
   'camera.snapDistance': [5, 200, 1, 'Jump instead of glide over (m)'],
 
+  ...lookRanges,
   'look.sunAzimuthDeg': [0, 360, 1, 'Sun direction (°)'],
   'look.sunElevationDeg': [5, 85, 1, 'Sun height (°)'],
   'look.sunIntensity': [0, 6, 0.05, 'Sunlight'],
@@ -355,6 +357,7 @@ export const groupLabels = {
   mountainView: 'Mountain view camera',
   chaseView: 'Chase view camera',
   camera: 'Camera framing & zoom',
-  look: 'Look: light, snow & effects',
+  ...lookLabels,
+  look: 'Look › Snowbird (old look)',
   render: 'Performance',
 };

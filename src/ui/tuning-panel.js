@@ -1,8 +1,10 @@
 // The tuning panel: a lil-gui slider for every feel number, opened with the
 // sliders button in the top-right corner. Changes apply live, are saved on
 // the phone, and "Copy values" copies the changed numbers to paste to Claude.
+// Folder names like "Look › Shadows" go inside an outer "Look" folder, and
+// colours (step 0) get a colour picker.
 import GUI from 'lil-gui';
-import { getPath, setPath, changedValues, save } from '../config/tuning-store.js';
+import { getPath, setPath, changedValues, save, isColorRange, folderPath, valuesForCopy } from '../config/tuning-store.js';
 
 /**
  * @param {object} opts
@@ -50,25 +52,37 @@ export function createTuningPanel(opts) {
   gui.add(actions, 'top').name('⬆️ Back to top');
   gui.add(actions, 'reset').name('↩️ Reset to defaults');
 
-  /** @type {Record<string, GUI>} */
+  /** @type {Record<string, GUI>} folders by group */
   const folders = {};
-  for (const [path, [min, max, step, label]] of Object.entries(ranges)) {
+  /** @type {Record<string, GUI>} outer folders by name */
+  const outer = {};
+  /** @param {string} group */
+  function folderFor(group) {
+    if (folders[group]) return folders[group];
+    const [parent, name] = folderPath(groupLabels[group] || group);
+    if (parent && !outer[parent]) {
+      outer[parent] = gui.addFolder(parent);
+      outer[parent].close();
+    }
+    const f = (parent ? outer[parent] : gui).addFolder(name);
+    f.close();
+    return (folders[group] = f);
+  }
+  for (const [path, range] of Object.entries(ranges)) {
+    const [min, max, step, label] = range;
     const group = path.split('.')[0];
     const obj = /** @type {Record<string, any>} */ (tuning)[group];
     const key = path.split('.')[1];
     if (!obj || typeof obj[key] !== 'number') continue;
-    if (!folders[group]) {
-      folders[group] = gui.addFolder(groupLabels[group] || group);
-      folders[group].close();
-    }
-    const ctl = folders[group].add(obj, key, min, max, step).name(label);
+    const folder = folderFor(group);
+    const ctl = (isColorRange(range) ? folder.addColor(obj, key) : folder.add(obj, key, min, max, step)).name(label);
     ctl.onChange(persist);
     if (group === 'slope' || group === 'jumps' || group === 'park') ctl.onFinishChange(slopeChanged);
   }
   gui.add(actions, 'close').name('✕ Close panel');
 
   function copyValues() {
-    const text = JSON.stringify({ version, changed: changedValues(tuning, defaults, ranges) }, null, 2);
+    const text = JSON.stringify({ version, changed: valuesForCopy(changedValues(tuning, defaults, ranges), ranges) }, null, 2);
     const done = () => {
       copyCtl.name('✅ Copied!');
       setTimeout(() => copyCtl.name('📋 Copy values'), 1500);

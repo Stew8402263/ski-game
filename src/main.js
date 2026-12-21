@@ -2,7 +2,8 @@
 // (Snowbird, or the test slope with ?testslope), lifts and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
 // landing popup, game feel extras (tracks, puffs, shake, sounds; fx/feel.js),
 // tuning panel, menus and saving (start screen, pause menu, HUD, bests; game/menus.js),
-// screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/.
+// screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snowfall, blur) is in world/look/;
+// the look lab (pause menu → Look lab, or ?looklab) is in looklab/.
 import * as THREE from 'three';
 import { tuning, tuningDefaults, ranges, groupLabels } from './config/tuning.js';
 import { mergeSaved, loadSaved } from './config/tuning-store.js';
@@ -36,6 +37,7 @@ import { showError } from './ui/error-box.js';
 import { createLook } from './world/look/look.js';
 import { createQualityGovernor } from './core/quality.js';
 import { setupMenus } from './game/menus.js';
+import { createLookLab } from './looklab/look-lab.js';
 
 /**
  * Snowbird, unless the address has ?testslope or its files can't be loaded.
@@ -95,6 +97,8 @@ async function start() {
     fogFar: snowbird ? tuning.snowbird.fogFar : tuning.world.fogFar,
   });
   const quality = createQualityGovernor(tuning.render);
+  // The look lab: its own little scene for matching GMA's art style.
+  const lab = createLookLab({ renderer, tuning, defaults: tuningDefaults, showError });
   // Ski tracks, landing puffs, camera shake and sounds.
   const feel = createFeel({
     scene, tuning, spray, camera: cam, sounds: createSounds(tuning),
@@ -253,6 +257,8 @@ async function start() {
     onCameraChange() { savePrefs(); camButton.refresh(); },
     onRestart: backToTop,
     onPauseChange: applyPause,
+    // Closing the lab goes back to the pause menu, over a fresh picture of the run.
+    onLookLab() { lab.open(() => { menus.pause.set(true); loop?.redraw(); }); },
   });
 
   const screen = createScreen({ maxPixelRatio: tuning.render.maxPixelRatio, layout: tuning.layout });
@@ -260,6 +266,7 @@ async function start() {
     renderer.setPixelRatio(info.pixelRatio);
     renderer.setSize(info.width, info.height, false);
     cam.resize(info.width, info.height, info.layout);
+    lab.resize(info);
     // The left and right poles meet at the fold on the inner screen sideways.
     poles.setSplit(info.fold && info.fold.axis === 'x' ? info.fold.position : info.width / 2);
     if (!prev || prev.layout !== info.layout) {
@@ -288,7 +295,7 @@ async function start() {
     step(dt) {
       if (failed) return;
       try {
-        if (menus.starting || playback.length || mapOpen || play?.riding.lift) {
+        if (menus.starting || playback.length || mapOpen || lab.isOpen || play?.riding.lift) {
           poles.sample(controls); // swallow taps made during playback, the map or a ride
           play?.stepRide(dt);
           return;
@@ -316,6 +323,14 @@ async function start() {
     render(alpha, frameTime) {
       if (failed) return;
       try {
+        if (lab.isOpen) {
+          try { lab.render(frameTime); } catch (err) { showError(err, 'look lab'); lab.close(); }
+          const change = quality.sample(frameTime, screen.info.pixelRatio, lab.blurOn);
+          if (change === 'ratio') screen.setPixelCap(quality.cap);
+          if (change === 'blur') { lab.setBlurAllowed(false); look.setBlurAllowed(false); }
+          overlay.update(frameTime, screen.info);
+          return;
+        }
         if (play && mapOpen) {
           play.map.render(renderer, screen.info.width, screen.info.height);
           overlay.update(frameTime, screen.info);
@@ -345,6 +360,7 @@ async function start() {
     },
   });
   screen.emit();
+  if (new URLSearchParams(location.search).has('looklab')) lab.open();
   warmOfflineCache();
 }
 

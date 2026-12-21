@@ -1,0 +1,41 @@
+{
+  "about": "Colour patches measured by compare.mjs, as [left, top, right, bottom] on an 867 x 669 frame (the inner screen sideways). 'ref' is the GMA shot cropped to that shape; 'lab-old' is the lab with today's look (its sun comes from the other side, so its shade and lit spots are elsewhere); 'lab' is the lab with the matched look (laid out like the GMA shot, so it uses the same spots). null = not visible in that picture.",
+  "sets": {
+    "ref": {
+      "Sunlit snow": [240, 400, 300, 440],
+      "Sunlit snow 2": [200, 480, 260, 520],
+      "Shaded snow": [620, 140, 760, 240],
+      "Lit pine": [100, 250, 130, 280],
+      "Pine trunk": [177, 408, 183, 422],
+      "Skier jacket": [366, 450, 376, 460],
+      "Spray": [425, 515, 450, 540],
+      "Dark scrub and rock": [790, 5, 840, 35],
+      "Far snow (top)": [360, 30, 420, 60],
+      "Whole picture": [0, 0, 867, 669]
+    },
+    "lab-old": {
+      "Sunlit snow": [600, 400, 700, 470],
+      "Sunlit snow 2": [700, 300, 780, 360],
+      "Shaded snow": [250, 300, 300, 330],
+      "Lit pine": [105, 225, 125, 255],
+      "Pine trunk": null,
+      "Skier jacket": [356, 437, 366, 447],
+      "Spray": [420, 510, 445, 530],
+      "Dark scrub and rock": [800, 14, 812, 24],
+      "Far snow (top)": [360, 30, 420, 60],
+      "Whole picture": [0, 0, 867, 669]
+    },
+    "lab": {
+      "Sunlit snow": [240, 400, 300, 440],
+      "Sunlit snow 2": [200, 480, 260, 520],
+      "Shaded snow": [620, 140, 760, 240],
+      "Lit pine": [100, 250, 130, 280],
+      "Pine trunk": [177, 408, 183, 422],
+      "Skier jacket": [366, 450, 376, 460],
+      "Spray": [425, 515, 450, 540],
+      "Dark scrub and rock": [790, 5, 840, 35],
+      "Far snow (top)": [360, 30, 420, 60],
+      "Whole picture": [0, 0, 867, 669]
+    }
+  }
+}

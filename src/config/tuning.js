@@ -2,11 +2,12 @@
 // shows each number listed in `ranges` as a slider and edits this object live.
 // Slider ranges and folder names live in tuning-ranges.js and are re-exported here.
 // Effects and sounds are in tuning-fx.js; camera, screen and look in tuning-view.js;
-// the Snowbird mountain in tuning-snowbird.js.
+// the Snowbird mountain in tuning-snowbird.js; the look lab and matched look in tuning-look.js.
 export { ranges, groupLabels } from './tuning-ranges.js';
 import { fxTuning } from './tuning-fx.js';
 import { viewTuning } from './tuning-view.js';
 import { snowbirdTuning } from './tuning-snowbird.js';
+import { lookTuning } from './tuning-look.js';
 
 export const tuning = {
   physics: {
@@ -378,6 +379,7 @@ export const tuning = {
   },
   ...snowbirdTuning,
   ...viewTuning,
+  ...lookTuning,
 };
 
 /** @typedef {typeof tuning} Tuning */
