@@ -1,4 +1,5 @@
-// Snow spray: puffy clumps thrown out when skidding, braking or catching an edge.
+// Snow spray: puffy clumps thrown out when carving hard, skidding, braking or
+// catching an edge, plus bursts for landing puffs (see fx/feel.js).
 // A fixed pool of points drawn in one draw call. Purely visual, so it runs
 // on drawn frames rather than physics steps.
 import * as THREE from 'three';
@@ -8,7 +9,7 @@ const POOL = 400;
 // Puffy clumps: each puff is a lumpy disc, lit white on top and lavender-
 // blue underneath, growing and fading as it flies.
 const vertexShader = `
-  attribute float aLife; attribute float aSeed;
+  attribute float aLife; attribute float aSeed; attribute float aScale;
   uniform float uSize; uniform float uHalfHeight;
   varying float vLife; varying float vSeed;
   void main() {
@@ -16,7 +17,7 @@ const vertexShader = `
     gl_Position = projectionMatrix * mv;
     vLife = aLife; vSeed = aSeed;
     float grow = 0.55 + 0.75 * (1.0 - aLife);
-    gl_PointSize = aLife > 0.0 ? uSize * (0.6 + 0.8 * aSeed) * grow * projectionMatrix[1][1] * uHalfHeight / max(0.5, -mv.z) : 0.0;
+    gl_PointSize = aLife > 0.0 ? uSize * aScale * (0.6 + 0.8 * aSeed) * grow * projectionMatrix[1][1] * uHalfHeight / max(0.5, -mv.z) : 0.0;
   }`;
 const fragmentShader = `
   varying float vLife; varying float vSeed;
@@ -50,6 +51,10 @@ export function createSpray(scene, tuning) {
   lifeAttr.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aLife', lifeAttr);
   geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+  const scales = new Float32Array(POOL).fill(1);
+  const scaleAttr = new THREE.BufferAttribute(scales, 1);
+  scaleAttr.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('aScale', scaleAttr);
   const mat = new THREE.ShaderMaterial({
     vertexShader, fragmentShader, transparent: true, depthWrite: false,
     uniforms: { uSize: { value: tuning.spray.size }, uHalfHeight: { value: 400 } },
@@ -66,6 +71,41 @@ export function createSpray(scene, tuning) {
   for (let i = 0; i < POOL; i++) seeds[i] = rand();
 
   /**
+   * One puff, flying from (x, y, z) at velocity (vx, vy, vz).
+   * @param {number} x @param {number} y @param {number} z
+   * @param {number} vx @param {number} vy @param {number} vz
+   * @param {number} lifetime seconds @param {number} scale size compared to spray
+   */
+  function emit(x, y, z, vx, vy, vz, lifetime, scale) {
+    const i = next;
+    next = (next + 1) % POOL;
+    life[i] = maxLife[i] = lifetime * (0.6 + 0.4 * rand());
+    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+    vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz;
+    scales[i] = scale;
+    scaleDirty = true;
+  }
+  let scaleDirty = false;
+
+  /**
+   * A ring of puffs bursting out low across the snow (landings and crashes).
+   * @param {number} x @param {number} y @param {number} z where
+   * @param {number} count @param {number} speed spread speed, m/s
+   * @param {number} scale puff size compared to spray
+   * @param {number} vx @param {number} vz the skier's velocity, carried a little
+   */
+  function burst(x, y, z, count, speed, scale, vx = 0, vz = 0) {
+    for (let k = 0; k < count; k++) {
+      const a = rand() * Math.PI * 2;
+      const out = speed * (0.4 + 0.8 * rand());
+      const r = 0.15 + 0.35 * rand();
+      emit(x + Math.cos(a) * r, y + 0.25 + 0.2 * rand(), z + Math.sin(a) * r,
+        Math.cos(a) * out + vx * 0.35, speed * (0.6 + 0.6 * rand()), Math.sin(a) * out + vz * 0.35,
+        tuning.spray.lifetime * 1.2, scale * (0.7 + 0.6 * rand()));
+    }
+  }
+
+  /**
    * @param {THREE.Vector3} at skier position
    * @param {import('./physics.js').SkierState} s
    * @param {number} frameTime seconds
@@ -76,25 +116,28 @@ export function createSpray(scene, tuning) {
     mat.uniforms.uSize.value = sp.size;
     mat.uniforms.uHalfHeight.value = heightPx / 2;
     const dt = Math.min(frameTime, 0.1);
-    // How hard we're spraying: skids, braking, and a burst on an edge catch.
-    const amount = Math.min(1.5, s.skid * Math.min(1, s.sideSpeed / 6) +
-      s.brake * Math.min(1, s.speed / 6) + (s.fallTimer > 0 ? Math.min(1, s.speed / 8) : 0));
+    // How hard we're spraying: skids, braking, hard carves, and a burst on an edge catch.
+    const onSnow = !s.airborne && s.rail < 0;
+    const carve = (1 - s.skid) * Math.min(1, Math.abs(s.turnRate) / sp.carveTurnFull) *
+      Math.min(1, s.speed / sp.carveSpeedFull) * sp.carve;
+    const amount = sp.enabled < 0.5 ? 0 : Math.min(1.5, (onSnow ? s.skid * Math.min(1, s.sideSpeed / 6) +
+      s.brake * Math.min(1, s.speed / 6) + carve : 0) + (s.fallTimer > 0 ? Math.min(1, s.speed / 8) : 0));
     owed += amount * sp.rate * dt;
     const speed = Math.hypot(s.vx, s.vz) || 1;
     const dirX = s.vx / speed, dirZ = s.vz / speed;
+    // Spray flies out to the outside of the turn (the way the skis slide).
+    const outside = s.turnRate > 0 ? -1 : 1;
     while (owed >= 1) {
       owed -= 1;
-      const i = next;
-      next = (next + 1) % POOL;
-      life[i] = maxLife[i] = sp.lifetime * (0.6 + 0.4 * rand());
-      pos[i * 3] = at.x + (rand() - 0.5) * 0.6;
-      pos[i * 3 + 1] = at.y + 0.1;
-      pos[i * 3 + 2] = at.z + (rand() - 0.5) * 0.6;
       const out = sp.speed * (0.5 + rand());
-      const sideSign = rand() < 0.5 ? -1 : 1;
-      vel[i * 3] = dirX * s.speed * 0.5 + -dirZ * out * sideSign * 0.6;
-      vel[i * 3 + 1] = out * 0.8;
-      vel[i * 3 + 2] = dirZ * s.speed * 0.5 + dirX * out * sideSign * 0.6;
+      const side = rand() < 0.8 ? outside : -outside;
+      emit(at.x + (rand() - 0.5) * 0.6, at.y + 0.1, at.z + (rand() - 0.5) * 0.6,
+        dirX * s.speed * 0.5 + -dirZ * out * side * 0.6, out * 0.8, dirZ * s.speed * 0.5 + dirX * out * side * 0.6,
+        sp.lifetime, 1);
+    }
+    if (scaleDirty) {
+      scaleAttr.needsUpdate = true;
+      scaleDirty = false;
     }
     for (let i = 0; i < POOL; i++) {
       if (life[i] <= 0) {
@@ -115,5 +158,5 @@ export function createSpray(scene, tuning) {
     lifeAttr.needsUpdate = true;
   }
 
-  return { update };
+  return { update, burst };
 }

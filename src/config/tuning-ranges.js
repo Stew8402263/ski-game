@@ -1,4 +1,6 @@
 // Tuning panel sliders and folder names for every number in tuning.js.
+// The effects and sound sliders live in tuning-fx.js and are spread in here.
+import { fxRanges, fxLabels } from './tuning-fx.js';
 
 /**
  * Tuning panel sliders: 'group.key' → [min, max, step, label].
@@ -149,10 +151,7 @@ export const ranges = {
   'skier.shadowOpacity': [0, 1, 0.01, 'Shadow darkness'],
   'skier.shadowFade': [0, 1, 0.01, 'Shadow fades with height'],
 
-  'spray.rate': [0, 400, 5, 'Spray amount'],
-  'spray.lifetime': [0.1, 2, 0.05, 'Spray lifetime (s)'],
-  'spray.size': [0.05, 1.5, 0.05, 'Spray puff size'],
-  'spray.speed': [0, 10, 0.1, 'Spray speed'],
+  ...fxRanges,
 
   'slope.width': [20, 150, 1, 'Run width (m)'],
   'slope.gentleLength': [20, 500, 5, 'Gentle length'],
@@ -333,7 +332,7 @@ export const groupLabels = {
   landing: 'Landing & crashes',
   rewind: 'Rewind',
   skier: 'Skier look',
-  spray: 'Snow spray',
+  ...fxLabels,
   snowbird: 'Snowbird mountain',
   snowbirdPark: 'Snowbird park',
   slope: 'Test slope',
