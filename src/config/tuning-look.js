@@ -6,17 +6,31 @@
 export const lookTuning = {
   lookLight: {
     /** Where the low sun shines from: 0 = downhill (the top of the screen in the lab), 90 = the right, degrees. */
-    sunAzimuthDeg: 65,
+    sunAzimuthDeg: 88,
     /** The sun's height above the horizon, degrees (low = long shadows). */
-    sunElevationDeg: 18,
+    sunElevationDeg: 26,
     /** Sunlight colour and brightness. */
-    sunColor: 0xffdfd2,
-    sunIntensity: 1.68,
+    sunColor: 0xffdbce,
+    sunIntensity: 1.8,
     /** Light from the blue sky, which colours the shade, and its brightness. */
-    skyColor: 0x63a9ff,
-    skyIntensity: 1,
+    skyColor: 0x63abff,
+    skyIntensity: 1.04,
     /** Light bounced back up from the snow (lights things from below). */
     bounceColor: 0x9a9cc0,
+  },
+  lookShadow: {
+    /** Shadow map size in pixels: bigger = sharper shadows but slower. */
+    mapSize: 2048,
+    /** Edge softness, in shadow-map pixels (0 = hard). */
+    softness: 1,
+    /** Small offsets that stop speckled self-shadowing ("acne"): along the sunlight, and out from the surface (m). */
+    bias: -0.0003,
+    normalBias: 0.02,
+    /** 1 = full shadow, 0 = none. */
+    darkness: 1,
+    /** Extra metres around the ground the camera sees, and the furthest ground that gets shadows (m). */
+    margin: 8,
+    maxDistance: 150,
   },
   lookGrade: {
     /** Overall brightness (1 = as drawn). */
@@ -78,6 +92,13 @@ export const lookRanges = {
   'lookLight.skyColor': [0, 0xffffff, 0, 'Sky light colour'],
   'lookLight.skyIntensity': [0, 5, 0.05, 'Sky light brightness'],
   'lookLight.bounceColor': [0, 0xffffff, 0, 'Light bounced up from the snow'],
+  'lookShadow.mapSize': [1024, 4096, 1024, 'Shadow sharpness (map px)'],
+  'lookShadow.softness': [0, 6, 0.1, 'Shadow edge softness'],
+  'lookShadow.bias': [-0.005, 0.005, 0.0001, 'Shadow bias (fixes speckles)'],
+  'lookShadow.normalBias': [0, 0.3, 0.005, 'Shadow normal bias (m)'],
+  'lookShadow.darkness': [0, 1, 0.01, 'Shadow darkness'],
+  'lookShadow.margin': [0, 40, 1, 'Shadow area margin (m)'],
+  'lookShadow.maxDistance': [40, 400, 10, 'Shadows reach (m)'],
   'lookGrade.exposure': [0, 2, 0.01, 'Brightness'],
   'lookGrade.contrast': [0.5, 1.5, 0.01, 'Contrast'],
   'lookGrade.saturation': [0, 2, 0.01, 'Colour strength'],
@@ -110,5 +131,6 @@ export const lookRanges = {
 export const lookLabels = {
   lookLight: 'Look › Colour & light',
   lookGrade: 'Look › Colour grade',
+  lookShadow: 'Look › Shadows',
   lookLab: 'Look › Lab camera & skier',
 };

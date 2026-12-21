@@ -27,12 +27,19 @@ const REF_TREES = /** @type {[number, number, number][]} */ ([
 ]);
 
 /**
- * Trees just off screen whose shadows fall into the frame: the big shade
- * at the top right and the band along the bottom.
+ * Forests just off the right of the screen whose long shadows make GMA's
+ * big shade: the top right, and the band along the bottom. The sun is on
+ * the right, so shadows run sideways: trees stacked closely down the screen
+ * merge their shadows into one solid shade. Each column: across, from and
+ * to (down the screen), the gap between trees, and the tallest and
+ * shortest tree in metres.
  */
-const SHADE_TREES = /** @type {[number, number, number][]} */ ([
-  [1.15, 0.12, 16], [1.25, 0.25, 17], [1.2, 0.38, 15], [1.35, 0.05, 16],
-  [1.2, 0.95, 15], [1.3, 1.05, 16], [1.25, 0.8, 14], [1.4, 0.9, 15],
+const SHADE_COLUMNS = /** @type {[number, number, number, number, number, number][]} */ ([
+  [1.1, -0.6, 0.33, 0.035, 15, 18],
+  [1.2, -0.6, 0.3, 0.035, 15, 18],
+  [1.32, -0.6, 0.3, 0.035, 15, 18],
+  [1.45, 0.98, 1.5, 0.05, 19, 22],
+  [1.58, 0.98, 1.5, 0.05, 19, 22],
 ]);
 
 /** Rocks and dark scrub: on screen [x, y] and size in metres. */
@@ -99,8 +106,16 @@ export function buildLayout(c, pathX, span) {
   const rnd = random(5);
   /** @type {TreeSpot[]} */
   const trees = [];
-  for (const [sx, sy, height] of [...REF_TREES, ...SHADE_TREES]) {
+  for (const [sx, sy, height] of REF_TREES) {
     trees.push({ ...onGround(camera, sx, sy), height, turn: rnd() * Math.PI * 2 });
+  }
+  // Their own random numbers, so changing these forests leaves the other trees where they are.
+  const rndShade = random(7);
+  for (const [sx, y0, y1, gap, h0, h1] of SHADE_COLUMNS) {
+    for (let sy = y0; sy <= y1 + 1e-9; sy += gap) {
+      const at = onGround(camera, sx + (rndShade() - 0.5) * gap, sy + (rndShade() - 0.5) * gap * 0.5);
+      trees.push({ ...at, height: h0 + rndShade() * (h1 - h0), turn: rndShade() * Math.PI * 2 });
+    }
   }
   /** @type {RockSpot[]} */
   const rocks = REF_ROCKS.map(([sx, sy, size]) => ({ ...onGround(camera, sx, sy), size, turn: rnd() * Math.PI * 2 }));

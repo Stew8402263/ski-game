@@ -1,7 +1,7 @@
 // The matched GMA look in the lab, built up one layer at a time. Done so
-// far: colour and light (src/look/light.js, src/look/post.js). Still today's
-// pieces until their layer: snow and tracks, trees and rocks, skier, spray,
-// falling snow and the CSS edge blur.
+// far: colour and light, and shadows (src/look/light.js, shadow-fit.js,
+// post.js). Still today's pieces until their layer: snow and tracks, trees
+// and rocks, skier, spray, falling snow and the CSS edge blur.
 import * as THREE from 'three';
 import { createLookLight } from '../look/light.js';
 import { createPost } from '../look/post.js';
@@ -25,7 +25,7 @@ let snow = null;
 /** @param {KitInput} o @returns {import('./lab-kits.js').Kit} */
 export function createNewKit(o) {
   const { scene, tuning, layout, renderer } = o;
-  const light = createLookLight(scene, renderer, tuning);
+  const light = createLookLight(scene, renderer, tuning, labShape.heightAt);
   const post = createPost(renderer, tuning);
 
   // Today's snow, pines, rocks and tracks (replaced by their layers).

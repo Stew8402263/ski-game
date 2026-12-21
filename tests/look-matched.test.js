@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
 import { sunDirection } from '../src/look/light.js';
 import { srgbToLinear, hexToLinear, hexToSrgb, tintFactor } from '../src/look/composite.js';
+import { lightBasis, fitShadowBox, groundCorners } from '../src/look/shadow-fit.js';
 
 describe('the matched look: sun', () => {
   it('points the way the azimuth and height say', () => {
@@ -43,5 +45,58 @@ describe('the matched look: colour grade', () => {
       const half = tintFactor(hex, 0.5);
       half.forEach((v, i) => expect(v).toBeCloseTo((1 + t[i]) / 2, 9));
     }
+  });
+});
+
+describe('the matched look: shadow box', () => {
+  const sun = sunDirection(88, 26, { x: 0, y: 0, z: 0 });
+
+  it('uses the same axes as three.js aims the shadow camera', () => {
+    const { r, u, f } = lightBasis(sun);
+    const cam = new THREE.OrthographicCamera();
+    cam.position.set(sun.x * 10, sun.y * 10, sun.z * 10);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    const e = cam.matrixWorld.elements;
+    [r.x, r.y, r.z].forEach((v, i) => expect(v).toBeCloseTo(e[i], 9));
+    [u.x, u.y, u.z].forEach((v, i) => expect(v).toBeCloseTo(e[4 + i], 9));
+    [f.x, f.y, f.z].forEach((v, i) => expect(v).toBeCloseTo(-e[8 + i], 9));
+  });
+
+  it('covers every point with the margin, in whole steps, sliding in whole shadow pixels', () => {
+    const pts = [{ x: -20, y: 8, z: -30 }, { x: 25, y: -5, z: 10 }, { x: 3, y: 0, z: 40 }, { x: -7, y: 2, z: 0 }];
+    const o = { margin: 3, step: 2, mapSize: 2048 };
+    const box = fitShadowBox(pts, sun, o);
+    const { r, u } = box.basis;
+    for (const p of pts) {
+      const x = p.x * r.x + p.y * r.y + p.z * r.z, y = p.x * u.x + p.y * u.y + p.z * u.z;
+      expect(Math.abs(x - box.cx)).toBeLessThanOrEqual(box.hw - o.margin + 1e-6 + (2 * box.hw) / o.mapSize);
+      expect(Math.abs(y - box.cy)).toBeLessThanOrEqual(box.hh - o.margin + 1e-6 + (2 * box.hh) / o.mapSize);
+    }
+    expect(box.hw / o.step).toBeCloseTo(Math.round(box.hw / o.step), 9);
+    expect(box.hh / o.step).toBeCloseTo(Math.round(box.hh / o.step), 9);
+    const tx = (2 * box.hw) / o.mapSize;
+    expect(box.cx / tx).toBeCloseTo(Math.round(box.cx / tx), 6);
+  });
+
+  it('finds where the camera sees the ground, and stops at the far limit when it misses', () => {
+    const flat = () => 0;
+    const cam = new THREE.PerspectiveCamera(40, 1.3, 0.1, 1000);
+    cam.position.set(0, 30, 10);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    const out = Array.from({ length: 5 }, () => ({ x: 0, y: 0, z: 0 }));
+    groundCorners(cam, flat, 150, out);
+    for (const p of out) expect(p.y).toBeCloseTo(0, 1); // to within a few centimetres
+    expect(out[4].x).toBeCloseTo(0, 1); // the middle of the screen is where it looks
+    expect(out[4].z).toBeCloseTo(0, 1);
+    cam.lookAt(0, 30, -100); // level: the top corners never reach the ground
+    cam.updateMatrixWorld();
+    groundCorners(cam, flat, 150, out);
+    // so the top-right one is the ground straight below the point 150 m along its ray
+    const ray = new THREE.Vector3(1, 1, 0.5).unproject(cam).sub(cam.position).normalize();
+    expect(out[2].x).toBeCloseTo(cam.position.x + ray.x * 150, 6);
+    expect(out[2].z).toBeCloseTo(cam.position.z + ray.z * 150, 6);
+    expect(out[2].y).toBe(0);
   });
 });
