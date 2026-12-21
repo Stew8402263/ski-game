@@ -94,6 +94,8 @@ export function setupSnowbirdPlay(o) {
     map,
     explored,
     records,
+    /** Opens the credits screen. */
+    showCredits() { credits.show(); },
     /** True while the run is on hold (riding a lift or looking at the map). */
     get busy() { return !!riding.lift || map.open; },
     /**

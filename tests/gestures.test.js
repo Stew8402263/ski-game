@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { tuningDefaults } from '../src/config/tuning.js';
-import { classifyPole, combinePoles, isTap, createPushRhythm } from '../src/input/gestures.js';
+import { classifyPole, combinePoles, isTap, createPushRhythm, sensitiveControls, turnBoost } from '../src/input/gestures.js';
 
 const c = tuningDefaults.controls;
 const p = tuningDefaults.pushing;
@@ -93,5 +93,26 @@ describe('push rhythm', () => {
     r.tap(1, ideal, p);
     expect(r.tap(-1, 5, p)).toBe(p.firstTapStrength);
     expect(r.streak).toBe(0);
+  });
+});
+
+describe('control sensitivity', () => {
+  it('leaves the controls alone at 1', () => {
+    const s = sensitiveControls({ ...c, sensitivity: 1 });
+    expect(s.sharpDragDist).toBe(c.sharpDragDist);
+    expect(s.turnRampTime).toBe(c.turnRampTime);
+    expect(turnBoost({ sensitivity: 1, sensitivityTurnShare: 0.5 })).toBe(1);
+  });
+  it('shortens drags and ramp-in when higher, but not taps', () => {
+    const s = sensitiveControls({ ...c, sensitivity: 2 });
+    expect(s.sharpDragDist).toBeCloseTo(c.sharpDragDist / 2);
+    expect(s.brakeFullDist).toBeCloseTo(c.brakeFullDist / 2);
+    expect(s.turnRampTime).toBeCloseTo(c.turnRampTime / 2);
+    expect(s.tapMaxMove).toBe(c.tapMaxMove);
+  });
+  it('speeds turns by the share of the sensitivity', () => {
+    expect(turnBoost({ sensitivity: 2, sensitivityTurnShare: 0.5 })).toBeCloseTo(1.5);
+    expect(turnBoost({ sensitivity: 0.5, sensitivityTurnShare: 1 })).toBeCloseTo(0.5);
+    expect(turnBoost({ sensitivity: 2, sensitivityTurnShare: 0 })).toBe(1);
   });
 });

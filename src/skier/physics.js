@@ -10,6 +10,7 @@ import { leavesSnow, takeOff, jumpFromSnow, stepAir, wrap } from './air.js';
 import { bothVertical } from '../tricks/air-gestures.js';
 import { stepRail } from './rail.js';
 import { treesAround, treeHit, crashIntoTree } from './obstacles.js';
+import { turnBoost } from '../input/gestures.js';
 
 const DEG = Math.PI / 180;
 
@@ -127,7 +128,8 @@ export function createSkierState(terrain, x, z, speed = 0) {
  * @param {Tuning} t
  */
 export function turnRateFor(input, speed, t) {
-  const want = input.steer * t.turning.turnRate + input.sharp * t.turning.sharpTurnRate +
+  const boost = turnBoost(t.controls);
+  const want = (input.steer * t.turning.turnRate + input.sharp * t.turning.sharpTurnRate) * boost +
     input.brakeTurn * t.braking.turnRate;
   return want / (1 + speed * t.turning.speedFalloff);
 }

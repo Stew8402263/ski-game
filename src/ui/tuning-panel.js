@@ -102,5 +102,9 @@ export function createTuningPanel(opts) {
   return {
     get open() { return open; },
     setOpen,
+    /** Shows values changed elsewhere (e.g. sensitivity in the pause menu). */
+    refresh() { for (const c of gui.controllersRecursive()) c.updateDisplay(); },
+    /** Saves the changed values on the phone. */
+    persist,
   };
 }

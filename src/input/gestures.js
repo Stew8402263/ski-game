@@ -115,3 +115,28 @@ export function createPushRhythm() {
     get streak() { return streak; },
   };
 }
+
+/**
+ * Applies the control sensitivity setting: above 1, drags need less distance
+ * and holds ramp in faster (taps stay the same). Pure, unit tested.
+ * @param {Tuning['controls']} c
+ * @param {Tuning['controls']} [out] reused to avoid garbage
+ * @returns {Tuning['controls']}
+ */
+export function sensitiveControls(c, out = { ...c }) {
+  const s = Math.max(0.1, c.sensitivity);
+  Object.assign(out, c);
+  out.sharpDragDist = c.sharpDragDist / s;
+  out.brakeDragDist = c.brakeDragDist / s;
+  out.brakeFullDist = c.brakeFullDist / s;
+  out.turnRampTime = c.turnRampTime / s;
+  return out;
+}
+
+/**
+ * How much faster turns are for the sensitivity setting: 1 at sensitivity 1.
+ * @param {{ sensitivity: number, sensitivityTurnShare: number }} c
+ */
+export function turnBoost(c) {
+  return Math.max(0.1, 1 + (c.sensitivity - 1) * c.sensitivityTurnShare);
+}

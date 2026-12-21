@@ -32,6 +32,13 @@ export const tuning = {
     tapMaxTime: 0.28,
     /** A tap may move at most this many points. */
     tapMaxMove: 18,
+    /**
+     * Control sensitivity (also in the pause menu). Above 1, shorter drags
+     * and quicker holds do the same thing, and turns are a bit faster.
+     */
+    sensitivity: 1,
+    /** How much of the sensitivity goes into turn speed (0 = none, 1 = all). */
+    sensitivityTurnShare: 0.5,
   },
   turning: {
     /** Turn rate when pressing and holding, radians per second. */

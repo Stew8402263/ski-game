@@ -73,7 +73,7 @@
     html[data-layout="inner-sideways"] #update-banner { left: calc(env(safe-area-inset-left) + 10px); transform: none; }
     #tune-btn {
       position: fixed; z-index: 20; width: 44px; height: 44px; padding: 0;
-      top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 10px);
+      top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 172px);
       border: none; border-radius: 22px; background: transparent;
       display: flex; align-items: center; justify-content: center; touch-action: manipulation;
     }
@@ -83,7 +83,7 @@
     }
     #cam-btn {
       position: fixed; z-index: 20; width: 44px; height: 44px; padding: 0;
-      top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 64px);
+      top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 118px);
       border: none; border-radius: 22px; background: transparent;
       display: flex; align-items: center; justify-content: center; touch-action: manipulation;
     }
@@ -163,7 +163,7 @@
     }
     #map-btn {
       position: fixed; z-index: 20; width: 44px; height: 44px; padding: 0;
-      top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 118px);
+      top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 64px);
       border: none; border-radius: 22px; background: transparent;
       display: none; align-items: center; justify-content: center; touch-action: none;
     }
@@ -297,6 +297,9 @@
     })();
   </script>
 
+  <!-- Start screen, pause menu and the rest of the HUD. -->
+  <link rel="stylesheet" href="./css/menus.css">
+
   <script type="importmap">
     {
       "imports": {
@@ -350,6 +353,45 @@
       <path d="M6 17l4.5-6.5 3 4 2-2.5L20 17z" fill="#fff" stroke="none"/>
     </svg>
   </button>
+  <button id="pause-btn" aria-label="Pause">
+    <svg viewBox="0 0 26 26" aria-hidden="true" fill="#fff">
+      <rect x="6.5" y="5" width="4.6" height="16" rx="1.8"/><rect x="14.9" y="5" width="4.6" height="16" rx="1.8"/>
+    </svg>
+  </button>
+  <div id="run-score"><span class="rs-num"></span><span class="rs-label">this run</span></div>
+  <!-- See-through ski-pole grips marking the left and right touch zones. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pole-grip" viewBox="0 0 40 70">
+    <path d="M17 9C4 6-2 24 6 35c3 4 7 5 11 4" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M16 5c4-3 11-3 14 1l1 37c-4 4-12 4-16 0z" fill="#fff"/>
+    <path d="M16 14l14-3M16 22l15-3M16 30l15-3M16 38l15-3" stroke="rgba(40,50,80,0.3)" stroke-width="2.2"/>
+    <rect x="21" y="45" width="4.4" height="24" rx="2.2" fill="#fff"/></symbol></svg>
+  <svg id="pole-left" class="pole-icon" viewBox="0 0 40 70" aria-hidden="true"><use href="#pole-grip"/></svg>
+  <svg id="pole-right" class="pole-icon flip" viewBox="0 0 40 70" aria-hidden="true"><use href="#pole-grip"/></svg>
+  <div id="start-screen" class="menu-screen">
+    <div class="menu-card menu-main start-main">
+      <div class="start-title">Snowbird</div>
+      <div class="start-sub">A little skiing game</div>
+      <button class="menu-btn primary">Tap to ski</button>
+      <div class="start-hint">Hold a side to turn · tap both sides to jump</div>
+      <div class="menu-foot"><button class="menu-link" data-act="credits">Credits</button><span class="menu-version"></span></div>
+    </div>
+    <div class="menu-card menu-bests"><div class="menu-subtitle">Your bests</div><div class="bests-list"></div></div>
+  </div>
+  <div id="pause-menu" class="menu-screen">
+    <div class="menu-card menu-main">
+      <div class="menu-title">Paused</div>
+      <button class="menu-btn primary" data-act="resume">Resume</button>
+      <div class="menu-row"><span class="menu-label">Camera</span>
+        <div class="seg"><button data-cam="mountain">Mountain</button><button data-cam="chase">Chase</button></div></div>
+      <div class="menu-row"><span class="menu-label">Sensitivity</span>
+        <div class="stepper"><button data-sens="-1" aria-label="Less sensitive">−</button><span class="sens-val"></span><button data-sens="1" aria-label="More sensitive">+</button></div></div>
+      <div class="menu-row"><span class="menu-label">Tuning panel</span>
+        <div class="seg"><button data-tune="on">On</button><button data-tune="off">Off</button></div></div>
+      <button class="menu-btn" data-act="restart">Restart at the top</button>
+      <div class="menu-foot"><button class="menu-link" data-act="credits">Credits</button><span class="menu-version"></span></div>
+    </div>
+    <div class="menu-card menu-bests"><div class="menu-subtitle">Your bests</div><div class="bests-list"></div></div>
+  </div>
   <div id="map-ui">
     <div class="map-surface"></div>
     <div class="map-labels"></div>

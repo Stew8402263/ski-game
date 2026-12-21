@@ -32,10 +32,10 @@ export function planSteps(accumulator, frameTime, stepTime, maxSteps) {
 
 /**
  * Starts the loop. Drawing stops while the page is hidden. While paused, no
- * physics or drawing happens; only the cheap idle check runs, so the game can
- * notice when to resume.
+ * physics or drawing happens (apart from a still frame asked for with
+ * redraw); only the cheap idle check runs, so the game can notice when to resume.
  * @param {LoopOptions} opts
- * @returns {{ setPaused: (p: boolean) => void, readonly paused: boolean }}
+ * @returns {{ setPaused: (p: boolean) => void, redraw: () => void, readonly paused: boolean }}
  */
 export function startLoop(opts) {
   const stepTime = 1 / opts.stepsPerSecond;
@@ -44,6 +44,8 @@ export function startLoop(opts) {
   /** @type {number} */
   let rafId = 0;
   let paused = false;
+  let redraw = false;
+  let lastAlpha = 0;
 
   /** @param {number} now */
   function frame(now) {
@@ -51,6 +53,8 @@ export function startLoop(opts) {
     if (opts.idle) opts.idle();
     if (paused) {
       last = -1; // don't count paused time as physics time
+      // One still frame when asked (e.g. the screen was resized under the pause menu).
+      if (redraw) { redraw = false; opts.render(lastAlpha, 0); }
       return;
     }
     const frameTime = last < 0 ? 0 : (now - last) / 1000;
@@ -58,6 +62,7 @@ export function startLoop(opts) {
     const plan = planSteps(accumulator, frameTime, stepTime, opts.maxStepsPerFrame);
     accumulator = plan.accumulator;
     for (let i = 0; i < plan.steps; i++) opts.step(stepTime);
+    lastAlpha = plan.alpha;
     opts.render(plan.alpha, frameTime);
   }
 
@@ -79,6 +84,8 @@ export function startLoop(opts) {
       paused = p;
       if (!p) last = -1;
     },
+    /** While paused, draws one still frame on the next screen refresh. */
+    redraw() { redraw = true; },
     get paused() { return paused; },
   };
 }
