@@ -77,6 +77,15 @@
       border: none; border-radius: 22px; background: rgba(255, 255, 255, 0.35);
       display: flex; align-items: center; justify-content: center; touch-action: manipulation;
     }
+    #cam-btn {
+      position: fixed; z-index: 20; width: 44px; height: 44px; padding: 0;
+      top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 64px);
+      border: none; border-radius: 22px; background: rgba(255, 255, 255, 0.35);
+      display: flex; align-items: center; justify-content: center; touch-action: manipulation;
+    }
+    #cam-btn svg { width: 26px; height: 26px; }
+    #cam-btn .cam-mountain, #cam-btn .cam-chase { display: none; }
+    #cam-btn[data-view="mountain"] .cam-mountain, #cam-btn[data-view="chase"] .cam-chase { display: inline; }
     #tune-btn.on { background: rgba(255, 255, 255, 0.75); }
     #tune-btn svg { width: 24px; height: 24px; }
     #tune-panel {
@@ -172,6 +181,15 @@
     <div class="rp-version"></div>
   </div>
   <div id="update-banner"></div>
+  <button id="cam-btn" aria-label="Camera view">
+    <svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#1d3557" stroke-width="2" stroke-linejoin="round">
+      <rect x="3" y="8" width="16" height="12" rx="2.5" fill="#fff"/>
+      <path d="M19 12l4-2.5v9L19 16z" fill="#fff"/>
+      <!-- Mountain view: a little peak on the camera. Chase view: a skier arrow. -->
+      <path class="cam-mountain" d="M6 17.5l3.5-5 2.5 3 1.5-1.5 2.5 3.5z" fill="#1d3557" stroke="none"/>
+      <path class="cam-chase" d="M11 11.5v6M8.5 15l2.5 2.5 2.5-2.5" stroke-linecap="round"/>
+    </svg>
+  </button>
   <button id="tune-btn" aria-label="Tuning panel">
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#1d3557" stroke-width="2" stroke-linecap="round">
       <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>

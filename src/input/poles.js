@@ -30,6 +30,8 @@ export function createPoles(el, tuning) {
   /** @type {Set<string>} */
   const keys = new Set();
   let keyDown = 0; // time the current arrow key went down
+  /** @type {(x: number, y: number) => boolean} a tap this returns true for is used up (e.g. tapping the skier zooms) */
+  let tapFilter = () => false;
   /** Last gesture names, for the debug overlay. */
   const status = { left: '–', right: '–' };
 
@@ -61,7 +63,9 @@ export function createPoles(el, tuning) {
     if (!f) return;
     fingers.delete(e.pointerId);
     const t = now();
-    if (e.type === 'pointerup' && isTap(t - f.startTime, f.maxMove, tuning.controls)) tap(f.side, t);
+    if (e.type !== 'pointerup' || !isTap(t - f.startTime, f.maxMove, tuning.controls)) return;
+    if (tapFilter(f.startX, f.startY)) return;
+    tap(f.side, t);
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
@@ -124,6 +128,8 @@ export function createPoles(el, tuning) {
       pendingPush = 0;
       return out;
     },
+    /** @param {(x: number, y: number) => boolean} fn checks each tap first; true means it was used for something else */
+    setTapFilter(fn) { tapFilter = fn; },
     /** Where the left and right halves meet, in CSS pixels. @param {number} x */
     setSplit(x) { splitX = x; },
     /** Forget every held finger, e.g. when the phone is folded or rotated. */

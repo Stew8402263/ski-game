@@ -150,22 +150,79 @@ export const tuning = {
     /** Distance between marker poles in metres. */
     markerSpacing: 25,
   },
-  camera: {
+  mountainView: {
+    /** Look-down angle to the snow in degrees (90 = straight down). GMA: about 55–70. */
+    pitchDeg: 60,
+    /** Never look down more steeply than this (degrees from flat). */
+    maxPitchDeg: 85,
+    /** Metres either side of the skier used to measure the slope for the angle. */
+    slopeSampleDist: 12,
+    /** Distance from the skier in metres at far zoom. GMA: roughly 20–30. */
+    distance: 24,
+    /** How far down the screen the skier sits (0 top, 0.5 middle, 1 bottom), tall screens. GMA: 0.60–0.70. */
+    skierScreenTall: 0.64,
+    /** Same, for the inner screen sideways. */
+    skierScreenWide: 0.6,
+    /** Aim this many metres above the skier's feet. */
+    aimHeight: 0.8,
+    /** Vertical field of view in degrees on tall and on wide screens. */
+    fovTall: 50,
+    fovWide: 40,
+    /** How quickly it turns with your direction (per second). GMA: about 0.5–0.75. */
+    turnFollowRate: 0.6,
+    /** How quickly it catches up with the skier side to side (per second). */
+    followRate: 6,
+    /** How quickly it follows the skier up and down (per second). Lower = smoother over bumps. */
+    heightRate: 3,
+    /** Above this speed (m/s) the camera starts pulling back. */
+    speedPullStart: 12,
+    /** Extra metres of distance per m/s above that speed. */
+    speedPullPerMs: 0.5,
+    /** Most extra distance at speed, metres. */
+    speedPullMax: 8,
+    /** How quickly the pull-back changes (per second). */
+    speedPullRate: 1,
+    /** Near zoom: distance × this (tap the skier). */
+    nearScale: 0.55,
+  },
+  chaseView: {
     /** Distance behind the skier in metres. */
     behind: 10,
     /** Height above the skier in metres. */
     above: 5,
     /** How far ahead of the skier the camera looks, in metres. */
     lookAhead: 6,
-    /** How quickly the camera catches up (higher = snappier). */
-    followRate: 8,
-    /** How quickly the camera swings round after a turn (higher = snappier). */
-    turnFollowRate: 4,
-    /** The camera never gets closer to the snow than this, metres. */
-    groundClearance: 2,
-    /** Field of view in degrees on tall screens and on wide screens. */
+    /** Aim this many metres above the snow ahead. */
+    lookHeight: 1,
+    /** Vertical field of view in degrees on tall and on wide screens. */
     fovTall: 70,
     fovWide: 55,
+    /** How quickly it swings round after a turn (per second). */
+    turnFollowRate: 4,
+    /** How quickly it catches up with the skier (per second). */
+    followRate: 8,
+    /** How quickly it follows the skier up and down (per second). */
+    heightRate: 6,
+    /** Near zoom: distance × this (tap the skier). */
+    nearScale: 0.6,
+  },
+  camera: {
+    /** Distance scale per screen layout, so the skier stays a comfortable size. */
+    scaleOuterUpright: 1,
+    scaleInnerUpright: 1,
+    scaleInnerSideways: 1,
+    /** How quickly the zoom changes after tapping the skier (per second). */
+    zoomRate: 6,
+    /** A tap this close to the skier (points) toggles zoom instead of pushing. */
+    tapRadius: 45,
+    /** The tap target sits this many metres above the skier's feet. */
+    tapAimHeight: 0.8,
+    /** The camera never gets closer to the snow than this, metres. */
+    groundClearance: 2,
+    /** Below this speed (m/s) the camera follows the skis, not the travel direction. */
+    minTravelSpeed: 1,
+    /** If the skier moves further than this in one frame (metres), jump instead of gliding. */
+    snapDistance: 50,
   },
   layout: {
     /**
@@ -294,14 +351,44 @@ export const ranges = {
   'slope.bankHeight': [0, 20, 0.5, 'Edge bank height (m)'],
   'slope.bankWidth': [5, 60, 1, 'Edge bank width (m)'],
 
-  'camera.behind': [2, 30, 0.5, 'Behind (m)'],
-  'camera.above': [0.5, 20, 0.5, 'Above (m)'],
-  'camera.lookAhead': [0, 30, 0.5, 'Look ahead (m)'],
-  'camera.followRate': [0.5, 20, 0.5, 'Follow rate'],
-  'camera.turnFollowRate': [0.2, 10, 0.1, 'Turn follow rate'],
+  'mountainView.pitchDeg': [20, 89, 1, 'Look-down angle to snow (°)'],
+  'mountainView.maxPitchDeg': [45, 90, 1, 'Steepest look-down (°)'],
+  'mountainView.slopeSampleDist': [2, 40, 1, 'Slope measured over (m)'],
+  'mountainView.distance': [5, 60, 0.5, 'Distance (m)'],
+  'mountainView.skierScreenTall': [0.3, 0.9, 0.01, 'Skier height on screen, upright'],
+  'mountainView.skierScreenWide': [0.3, 0.9, 0.01, 'Skier height on screen, sideways'],
+  'mountainView.aimHeight': [0, 3, 0.1, 'Aim above feet (m)'],
+  'mountainView.fovTall': [20, 100, 1, 'Field of view, upright'],
+  'mountainView.fovWide': [20, 100, 1, 'Field of view, sideways'],
+  'mountainView.turnFollowRate': [0.1, 5, 0.05, 'Turn follow rate'],
+  'mountainView.followRate': [0.5, 20, 0.5, 'Follow rate'],
+  'mountainView.heightRate': [0.5, 20, 0.5, 'Up-down follow rate'],
+  'mountainView.speedPullStart': [0, 30, 0.5, 'Pull back above (m/s)'],
+  'mountainView.speedPullPerMs': [0, 2, 0.05, 'Pull back per m/s (m)'],
+  'mountainView.speedPullMax': [0, 30, 0.5, 'Most pull back (m)'],
+  'mountainView.speedPullRate': [0.1, 5, 0.1, 'Pull back speed'],
+  'mountainView.nearScale': [0.2, 1, 0.01, 'Near zoom distance ×'],
+
+  'chaseView.behind': [2, 30, 0.5, 'Behind (m)'],
+  'chaseView.above': [0.5, 20, 0.5, 'Above (m)'],
+  'chaseView.lookAhead': [0, 30, 0.5, 'Look ahead (m)'],
+  'chaseView.lookHeight': [0, 5, 0.1, 'Aim above snow (m)'],
+  'chaseView.fovTall': [20, 100, 1, 'Field of view, upright'],
+  'chaseView.fovWide': [20, 100, 1, 'Field of view, sideways'],
+  'chaseView.turnFollowRate': [0.2, 10, 0.1, 'Turn follow rate'],
+  'chaseView.followRate': [0.5, 20, 0.5, 'Follow rate'],
+  'chaseView.heightRate': [0.5, 20, 0.5, 'Up-down follow rate'],
+  'chaseView.nearScale': [0.2, 1, 0.01, 'Near zoom distance ×'],
+
+  'camera.scaleOuterUpright': [0.5, 2, 0.01, 'Distance ×, outer screen'],
+  'camera.scaleInnerUpright': [0.5, 2, 0.01, 'Distance ×, inner upright'],
+  'camera.scaleInnerSideways': [0.5, 2, 0.01, 'Distance ×, inner sideways'],
+  'camera.zoomRate': [0.5, 20, 0.5, 'Zoom speed'],
+  'camera.tapRadius': [10, 150, 1, 'Skier tap size (pt)'],
+  'camera.tapAimHeight': [0, 3, 0.1, 'Skier tap centre above feet (m)'],
   'camera.groundClearance': [0.5, 10, 0.5, 'Ground clearance (m)'],
-  'camera.fovTall': [30, 100, 1, 'Field of view, tall screen'],
-  'camera.fovWide': [30, 100, 1, 'Field of view, wide screen'],
+  'camera.minTravelSpeed': [0, 5, 0.1, 'Follow skis below (m/s)'],
+  'camera.snapDistance': [5, 200, 1, 'Jump instead of glide over (m)'],
 };
 
 /** Folder names for the tuning panel, by group. */
@@ -317,5 +404,7 @@ export const groupLabels = {
   skier: 'Skier look',
   spray: 'Snow spray',
   slope: 'Test slope',
-  camera: 'Camera',
+  mountainView: 'Mountain view camera',
+  chaseView: 'Chase view camera',
+  camera: 'Camera framing & zoom',
 };
