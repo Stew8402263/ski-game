@@ -10,7 +10,7 @@ import { VERSION } from './core/version.js';
 import { startLoop } from './core/loop.js';
 import { createScreen } from './core/screen.js';
 import { needsUpright } from './core/layout.js';
-import { setupAppShell } from './core/app-shell.js';
+import { setupAppShell, warmOfflineCache } from './core/app-shell.js';
 import { setupUpdateCheck } from './core/update-check.js';
 import { setupAudioUnlock } from './audio/unlock.js';
 import { createRotatePause } from './ui/rotate-pause.js';
@@ -76,6 +76,9 @@ async function start() {
     /** @type {any} */ (window).__probeGround = (/** @type {number} */ x, /** @type {number} */ z) => slope.shape.heightAt(x, z);
     /** @type {any} */ (window).__probeCam = () => cam.camera;
     /** @type {any} */ (window).__probeDraws = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
+    /** @type {any} */ (window).__probePoles = () => ({ ...poles.status, held: poles.held });
+    /** @type {any} */ (window).__probeTricks = () => ({ total: tracker.total, current: tracker.current() });
+    /** @type {any} */ (window).__probeQuality = () => ({ fpsCap: quality.fpsCap, cap: quality.cap, blur: look.blurOn, ratio: renderer.getPixelRatio() });
   }
   const spray = createSpray(scene, tuning);
   const poles = createPoles(canvas, tuning);
@@ -231,7 +234,8 @@ async function start() {
         `rewind   ${history.seconds.toFixed(1)} s saved\n` +
         `poles    L ${poles.status.left}  R ${poles.status.right}\n` +
         `camera   ${cam.view} ${cam.zoom}\n` +
-        `draws    ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k`;
+        `draws    ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
+        `quality  ${quality.describe()}`;
     },
   });
   const rotatePause = createRotatePause({ version: VERSION });
@@ -260,6 +264,7 @@ async function start() {
     if (!prev || prev.layout !== info.layout) {
       overlay.cancelTouches();
       poles.cancelAll();
+      play?.map.cancelTouches();
     }
     overlay.refresh(info);
     rotatePause.set(needsUpright(info.layout));
@@ -278,6 +283,7 @@ async function start() {
   loop = startLoop({
     stepsPerSecond: tuning.physics.stepsPerSecond,
     maxStepsPerFrame: tuning.physics.maxStepsPerFrame,
+    maxFps: () => quality.fpsCap,
     step(dt) {
       if (failed) return;
       try {
@@ -325,7 +331,9 @@ async function start() {
         slope.update(cam.camera.position.x, cam.camera.position.z, frameTime);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
         renderer.render(scene, cam.camera);
-        if (quality.sample(frameTime, screen.info.pixelRatio)) screen.setPixelCap(quality.cap);
+        const change = quality.sample(frameTime, screen.info.pixelRatio, look.blurOn);
+        if (change === 'ratio') screen.setPixelCap(quality.cap);
+        if (change === 'blur') look.setBlurAllowed(false);
         popup.setLive(skier.state.airborne ? tracker.current() : '');
         menus.hud.update(menus.keeper.run, poles.status);
         overlay.update(frameTime, screen.info);
@@ -336,6 +344,7 @@ async function start() {
     },
   });
   screen.emit();
+  warmOfflineCache();
 }
 
 start().catch((err) => showError(err, 'start'));

@@ -156,6 +156,8 @@ export function createPoles(el, tuning) {
 
   return {
     status,
+    /** How many fingers are held on the game now. */
+    get held() { return fingers.size; },
     /**
      * Controls for the next physics step. The push from taps is handed out
      * once, then cleared.

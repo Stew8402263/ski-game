@@ -18,6 +18,9 @@ import { pickLayout, foldLine } from './layout.js';
  * @property {{ top: number, right: number, bottom: number, left: number }} safe
  */
 
+/** Extra re-measures after the phone turns, in milliseconds (not a feel number). */
+const SETTLE_CHECKS_MS = [150, 400, 900];
+
 /** True when running as a Home Screen app rather than in a Safari tab. */
 function isStandalone() {
   const nav = /** @type {any} */ (navigator);
@@ -77,7 +80,11 @@ export function createScreen(opts) {
   }
 
   window.addEventListener('resize', markDirty);
-  window.addEventListener('orientationchange', markDirty);
+  // iPhone sometimes reports the old size right after a turn or fold and
+  // never sends another resize, so look again a few times as it settles.
+  const settle = () => { markDirty(); for (const ms of SETTLE_CHECKS_MS) setTimeout(markDirty, ms); };
+  window.addEventListener('orientationchange', settle);
+  screen.orientation?.addEventListener('change', settle);
   window.visualViewport?.addEventListener('resize', markDirty);
   if ('ResizeObserver' in window) new ResizeObserver(markDirty).observe(root);
 

@@ -144,3 +144,13 @@ html[data-layout="outer-upright"] .best-row { flex-direction: column; gap: 0; pa
 html[data-layout="outer-upright"] .best-row:nth-child(2) { border-top: none; }
 html[data-layout="outer-upright"] .best-label { font-size: 12px; }
 html[data-layout="outer-upright"] .best-value { font-size: 15px; }
+
+/* Keep the credits, tuning panel and copy box off the inner screen's crease (Milestone 11). */
+html[data-layout="inner-sideways"] #credits,
+html[data-layout="inner-sideways"] #copy-box { padding-right: calc(100% - var(--fold-x) + var(--fold-gap)); }
+html[data-layout="inner-upright"] #credits,
+html[data-layout="inner-upright"] #copy-box { justify-content: flex-start; padding-top: calc(var(--fold-y) + var(--fold-gap)); }
+html[data-layout="inner-upright"] #copy-box textarea { height: auto; flex: 1; min-height: 120px; }
+html[data-layout="inner-upright"] #tune-panel {
+  max-height: calc(var(--fold-y) - var(--fold-gap) - env(safe-area-inset-top) - 62px);
+}

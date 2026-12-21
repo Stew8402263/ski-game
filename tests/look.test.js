@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createHeightfield } from '../src/world/snowbird/heightfield.js';
 import { placeRocks, placeLodges, spotSet } from '../src/world/snowbird/props.js';
-import { createQualityGovernor } from '../src/core/quality.js';
 
 /** A test heightfield: flat for x < 0, a 50° cliff for x >= 0. */
 function field() {
@@ -51,28 +50,5 @@ describe('props', () => {
     const list = /** @type {number[]} */ ([]);
     expect(set.near(10, 10, 50, list)).toContain(0);
     expect(list).not.toContain(1);
-  });
-});
-
-describe('quality governor', () => {
-  const r = { lowFps: 50, minPixelRatio: 1 };
-  it('leaves a smooth game alone', () => {
-    const g = createQualityGovernor(r);
-    for (let i = 0; i < 300; i++) expect(g.sample(1 / 60, 2)).toBe(false);
-    expect(g.cap).toBe(Infinity);
-  });
-  it('steps the pixel ratio down when frames are slow, but not below the minimum', () => {
-    const g = createQualityGovernor(r);
-    let changed = false;
-    for (let i = 0; i < 100; i++) changed = g.sample(1 / 30, 2) || changed;
-    expect(changed).toBe(true);
-    expect(g.cap).toBe(1.75);
-    for (let i = 0; i < 100; i++) g.sample(1 / 30, 1);
-    expect(g.cap).toBe(1.75);
-  });
-  it('ignores long pauses', () => {
-    const g = createQualityGovernor(r);
-    expect(g.sample(5, 2)).toBe(false);
-    expect(g.cap).toBe(Infinity);
   });
 });

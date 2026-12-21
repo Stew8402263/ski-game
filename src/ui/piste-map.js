@@ -156,6 +156,8 @@ export function createPisteMap(o) {
   return {
     get open() { return open; },
     setOpen,
+    /** Forget fingers held on the map, e.g. when the phone is folded or rotated. */
+    cancelTouches() { pointers.clear(); pinch = 0; moved = Infinity; },
     /** @param {THREE.WebGLRenderer} renderer @param {number} w @param {number} h */
     render(renderer, w, h) {
       camera.aspect = w / Math.max(1, h);
