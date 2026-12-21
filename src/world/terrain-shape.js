@@ -1,6 +1,8 @@
 // The test slope's shape as pure maths: height and surface direction at any
 // point. No Three.js here, so physics and tests can use it directly.
 //
+import { kickerList, kickerHeight } from './kickers.js';
+
 // World axes: x runs across the slope (right = +x when facing downhill),
 // y is up, and downhill is -z. "Distance down the run" s is just -z.
 
@@ -14,9 +16,11 @@
  * @property {(s: number) => number} pitchAt base pitch in degrees at distance s (positive = downhill)
  * @property {{ start: number, end: number }} bumpy where the mogul section is, as distances down the run
  * @property {number[]} rollers distances down the run of each roller
+ * @property {import('./kickers.js').Kicker[]} kickers the jumps on the run
  */
 
 /** @typedef {typeof import('../config/tuning.js').tuning.slope} SlopeTuning */
+/** @typedef {typeof import('../config/tuning.js').tuning.jumps} JumpTuning */
 
 const STEP = 0.5; // profile table spacing in metres
 const PAD = 80; // profile extends this far before the top and after the end
@@ -43,9 +47,10 @@ export function sections(p) {
 /**
  * Builds the slope shape from the tuning numbers.
  * @param {SlopeTuning} p
+ * @param {JumpTuning} [jumps] kickers to add (none if left out)
  * @returns {TerrainShape}
  */
-export function createTerrainShape(p) {
+export function createTerrainShape(p, jumps) {
   const list = sections(p);
   /** @type {Record<string, { start: number, end: number }>} */
   const where = {};
@@ -104,6 +109,7 @@ export function createTerrainShape(p) {
   const bumpy = where.bumpy;
   const halfW = p.width / 2;
   const fade = 15; // metres over which moguls fade in at each end and edge
+  const kickers = jumps ? kickerList(jumps) : [];
 
   /** @param {number} x @param {number} z */
   function heightAt(x, z) {
@@ -126,6 +132,7 @@ export function createTerrainShape(p) {
       const k = (2 * Math.PI) / p.mogulSpacing;
       h += p.mogulHeight * 0.5 * env * Math.sin(k * s) * Math.sin(k * x + 0.7 * Math.sin(0.11 * s));
     }
+    for (const kk of kickers) h += kickerHeight(kk, x, s);
     return h;
   }
 
@@ -147,6 +154,7 @@ export function createTerrainShape(p) {
     pitchAt: (s) => sample(pitch, s),
     bumpy,
     rollers,
+    kickers,
   };
 }
 

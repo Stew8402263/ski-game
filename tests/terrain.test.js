@@ -101,3 +101,30 @@ describe('tuning store', () => {
     }
   });
 });
+
+describe('kickers', () => {
+  const j = tuningDefaults.jumps;
+  const withJumps = createTerrainShape(p, j);
+  const plain = createTerrainShape(p);
+
+  it('has small, medium and large kickers, each bigger than the last', () => {
+    expect(withJumps.kickers.map((k) => k.name)).toEqual(['small', 'medium', 'large']);
+    const [s, m, l] = withJumps.kickers;
+    expect(s.height).toBeLessThan(m.height);
+    expect(m.height).toBeLessThan(l.height);
+  });
+
+  it('raises the snow at each lip by the lip height, and nowhere far from them', () => {
+    for (const k of withJumps.kickers) {
+      const lift = withJumps.heightAt(k.x, -k.lip) - plain.heightAt(k.x, -k.lip);
+      expect(lift).toBeCloseTo(k.height, 5);
+      const beside = k.x + k.halfWidth + 2;
+      expect(withJumps.heightAt(beside, -k.lip)).toBeCloseTo(plain.heightAt(beside, -k.lip), 6);
+      expect(withJumps.heightAt(k.x, -(k.lip - k.length - 1))).toBeCloseTo(plain.heightAt(k.x, -(k.lip - k.length - 1)), 6);
+    }
+  });
+
+  it('leaves out a kicker set to 0', () => {
+    expect(createTerrainShape(p, { ...j, mediumAt: 0 }).kickers.map((k) => k.name)).toEqual(['small', 'large']);
+  });
+});

@@ -63,7 +63,7 @@ export function createTuningPanel(opts) {
     }
     const ctl = folders[group].add(obj, key, min, max, step).name(label);
     ctl.onChange(persist);
-    if (group === 'slope') ctl.onFinishChange(slopeChanged);
+    if (group === 'slope' || group === 'jumps') ctl.onFinishChange(slopeChanged);
   }
   gui.add(actions, 'close').name('✕ Close panel');
 
