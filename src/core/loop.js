@@ -1,5 +1,7 @@
 // Fixed-step game loop: physics runs at a steady rate, drawing happens once
-// per screen refresh and blends between the last two physics states.
+// per screen refresh (or less often, under the frame cap) and blends between
+// the last two physics states.
+import { frameDue } from './quality.js';
 
 /**
  * Works out how many fixed physics steps to run for the time that passed.
@@ -28,6 +30,7 @@ export function planSteps(accumulator, frameTime, stepTime, maxSteps) {
  * @property {(dt: number) => void} step one physics step
  * @property {(alpha: number, frameTime: number) => void} render draw a frame
  * @property {() => void} [idle] cheap check run every frame, even while paused
+ * @property {() => number} [maxFps] frame cap, read every screen refresh (0: none)
  */
 
 /**
@@ -58,6 +61,8 @@ export function startLoop(opts) {
       return;
     }
     const frameTime = last < 0 ? 0 : (now - last) / 1000;
+    // Under the frame cap, skip this screen refresh; the time carries over.
+    if (last >= 0 && opts.maxFps && !frameDue(frameTime, opts.maxFps())) return;
     last = now;
     const plan = planSteps(accumulator, frameTime, stepTime, opts.maxStepsPerFrame);
     accumulator = plan.accumulator;

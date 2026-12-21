@@ -313,6 +313,14 @@ export const ranges = {
 
   'render.lowFps': [20, 60, 1, 'Lower detail below (fps)'],
   'render.minPixelRatio': [0.5, 2, 0.05, 'Lowest pixel ratio'],
+  'render.pixelRatioStep': [0.05, 0.5, 0.05, 'Pixel ratio drop per step'],
+  'render.maxFps': [30, 120, 30, 'Frame cap (fps)'],
+  'render.highFpsShare': [0.5, 0.98, 0.01, 'Fall back below this share of the cap'],
+  'render.fallbackFps': [30, 90, 30, 'Fallback frame cap (fps)'],
+  'render.checkSeconds': [0.5, 5, 0.5, 'Frame rate check every (s)'],
+  'render.slowChecks': [1, 5, 1, 'Slow checks in a row before stepping down'],
+  'render.warmupSeconds': [0, 10, 0.5, 'Checks start after (s)'],
+  'render.dropBlur': [0, 1, 1, 'Drop edge blur when slow (0/1)'],
 };
 
 /** Folder names for the tuning panel, by group. */

@@ -33,3 +33,10 @@ The layout numbers live in `src/config/tuning-view.js` under `layout`. `node scr
 
 The game runs straight from these files with no build step. `package.json` is only for checks:
 `npm run check` (type check), `npm test` (unit tests), `npm run vendor` (refresh `vendor/` from node_modules).
+
+## Offline, frame rate and testing
+
+- After one full load the game works in Airplane Mode. `sw.js` always asks the server first, so a newly published version wins whenever there is signal; the saved copies are only used when the network fails.
+- Drawing is capped by Performance → Frame cap (120 by default; physics is always 120 steps a second). If the game can't stay smooth it steps down by itself: 60 fps, then no edge blur, then a lower pixel ratio. The debug overlay's `quality` line shows where it is.
+- iPhone Safari limits pages to 60 fps unless Settings → Apps → Safari → Advanced → Feature Flags → "Prefer Page Rendering Updates near 60fps" is switched off.
+- The full phone test checklist is in [docs/TEST_CHECKLIST.md](docs/TEST_CHECKLIST.md).

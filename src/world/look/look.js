@@ -20,6 +20,8 @@ export function createLook(o) {
   const snowfall = createSnowfall(o.scene, o.tuning);
   const tilt = /** @type {HTMLElement} */ (document.getElementById('tilt-shift'));
   let blur = -1, clear = -1;
+  /** Set false by the quality ladder when the game is too slow for the blur. */
+  let blurAllowed = true;
 
   // Everything already in the world catches shadows (the snow, rails, kickers).
   o.scene.traverse((obj) => {
@@ -28,6 +30,10 @@ export function createLook(o) {
 
   return {
     lighting,
+    /** Whether the edge blur is on screen now. */
+    get blurOn() { return blur > 0; },
+    /** @param {boolean} v false turns the edge blur off to save time */
+    setBlurAllowed(v) { blurAllowed = v; },
     /**
      * Each drawn frame.
      * @param {THREE.Camera} camera
@@ -38,8 +44,9 @@ export function createLook(o) {
     update(camera, focus, frameTime, pixelRatio) {
       lighting.update(camera, focus);
       snowfall.update(camera, frameTime, pixelRatio);
-      if (L.tiltShiftBlur !== blur || L.tiltShiftClear !== clear) {
-        blur = L.tiltShiftBlur; clear = L.tiltShiftClear;
+      const wantBlur = blurAllowed ? L.tiltShiftBlur : 0;
+      if (wantBlur !== blur || L.tiltShiftClear !== clear) {
+        blur = wantBlur; clear = L.tiltShiftClear;
         tilt.style.display = blur > 0 ? 'block' : 'none';
         tilt.style.setProperty('--tilt-blur', `${blur}px`);
         tilt.style.setProperty('--tilt-clear', `${Math.round(clear * 100)}%`);

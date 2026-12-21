@@ -1,6 +1,7 @@
 // Home Screen app behaviour that CSS alone can't guarantee on iPhone:
 // no pinch zoom, no double-tap zoom, no long-press menus, no text selection,
-// no pull-to-refresh or bounce. Also registers the update-first service worker.
+// no pull-to-refresh or bounce. Also registers the service worker (sw.js),
+// which keeps the game working offline while letting updates win.
 
 /** Call once at startup. */
 export function setupAppShell() {
@@ -21,13 +22,38 @@ export function setupAppShell() {
 }
 
 /**
- * The service worker only makes sure every file is checked with the server
- * before use, so a new version always wins. It stores nothing offline.
+ * The service worker asks the server for every file first, so a new version
+ * always wins, and keeps copies for when there is no signal.
  */
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
-  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch((err) => {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    // Look for a new service worker straight away, and each time the app comes back.
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) reg.update().catch(() => {});
+    });
+  }).catch((err) => {
     console.warn('Service worker not registered', err);
+  });
+}
+
+/**
+ * Call once the game has loaded: hands the service worker the list of every
+ * file this page used, so it can save the ones it hasn't got yet (the first
+ * load happens before the service worker is in charge).
+ */
+export function warmOfflineCache() {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistration) return;
+  const urls = performance.getEntriesByType('resource').map((e) => e.name)
+    .filter((u) => u.startsWith(location.origin) && !u.includes('version.js?'));
+  const refresh = !navigator.serviceWorker.controller; // files didn't pass through it, so save them all again
+  navigator.serviceWorker.ready.then((reg) => {
+    reg.active?.postMessage({ type: 'warm', urls, refresh });
+  }).catch(() => {});
+  // A new service worker taking over (the first time, or after an update) gets the list too.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    navigator.serviceWorker.controller?.postMessage({ type: 'warm', urls, refresh: false });
   });
 }
