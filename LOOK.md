@@ -30,24 +30,30 @@ node scripts/look/shoot.mjs game <folder>     # Snowbird and the test slope, to 
 
 `compare.mjs` puts Before | After | GMA side by side and measures the colour patches in `scripts/look/patches.json`. A difference score (ΔE) of about 2 is barely visible and 10 is clearly different.
 
+### How the snow colours were matched
+
+Shaded snow is lit only by the sky, so its colour sets the sky light. Sunny snow minus shaded snow is what the sun adds, so that sets the sunlight. Each light's colour is scaled channel by channel by target ÷ measured, in linear light, after undoing the grade's darkest and brightest colours. One or two rounds land within ΔE 1. The same method can set Snowbird's light next session.
+
 ## Colour table
 
 GMA's colours compared with each step of the lab, measured as the average over the outlined patches.
 
-| Patch | GMA | Start (today's look) | ΔE |
+| Patch | GMA | Start (today's look) | a: colour and light |
 |---|---|---|---|
-| Sunlit snow | `#8086a8` | `#aaaddd` | 16.9 |
-| Sunlit snow 2 | `#7f85a7` | `#a7abdb` | 16.5 |
-| Shaded snow | `#446692` | `#778dc9` | 18.7 |
-| Lit pine | `#3f4531` | `#48532f` | 10.9 |
-| Pine trunk | `#4a3f4d` | not visible | – |
-| Skier jacket | `#375c62` | `#466d70` | 7.0 |
-| Spray | `#aaa0b7` | `#d2d7f2` | 19.8 |
-| Dark scrub and rock | `#506686` | `#6a7caf` | 14.5 |
-| Far snow (top) | `#7e8aaa` | `#9da5d7` | 14.7 |
-| Whole picture | `#69799a` | `#9098c0` | 13.5 |
+| Sunlit snow | `#8086a8` | `#aaaddd` (ΔE 16.9) | `#8086a8` (ΔE 0) |
+| Sunlit snow 2 | `#7f85a7` | `#a7abdb` (ΔE 16.5) | `#8086a8` (ΔE 0.4) |
+| Shaded snow | `#446692` | `#778dc9` (ΔE 18.7) | `#456692` (ΔE 0.3) |
+| Lit pine | `#3f4531` | `#48532f` (ΔE 10.9) | `#3b4b37` (ΔE 4.8) |
+| Pine trunk | `#4a3f4d` | not visible | not visible |
+| Skier jacket | `#375c62` | `#466d70` (ΔE 7.0) | `#39595f` (ΔE 1.8) |
+| Spray | `#aaa0b7` | `#d2d7f2` (ΔE 19.8) | `#b4b8d3` (ΔE 9.5) |
+| Dark scrub and rock | `#506686` | `#6a7caf` (ΔE 14.5) | `#6c7492` (ΔE 8.1) |
+| Far snow (top) | `#7e8aaa` | `#9da5d7` (ΔE 14.7) | `#8086a8` (ΔE 2.7) |
+| Whole picture | `#69799a` | `#9098c0` (ΔE 13.5) | `#6e7895` (ΔE 2.9) |
 
-In GMA, sunlit snow is about 14 lightness points brighter than shade (56.6 vs 42.5 out of 100). Ours has the same gap, but the whole picture is about 15 points brighter. Our shade also leans purple, where GMA's shade is a cleaner mid blue.
+The lab's patches sit on the same kind of surface as GMA's (sunny snow, shade, a lit tree), but not always in the same spot until the shadows fall in the same places (layer b).
+
+At the start, GMA's sunlit snow was about 14 lightness points brighter than its shade (56.6 vs 42.5 out of 100). Ours had the same gap, but the whole picture was about 15 points brighter, and our shade leaned purple where GMA's is a cleaner mid blue.
 
 ## Differences, layer by layer (start: today's look vs GMA)
 
@@ -56,12 +62,12 @@ Picture: `reference/look/00-start.jpg`.
 ### 1. Overall colours
 - **GMA:** muted and fairly dark. Sunlit snow isn't white: it's a grey lavender (`#8086a8`). Shade is a strong mid blue (`#446692`). The whole picture has a cool blue-violet cast, and warm pinkish tones show only in the spray, the haze and small glints. Nothing is pure white except a few snow chunks. The darkest parts are dark blue-green, never black.
 - **Ours:** bright, pale and clean. The snow is periwinkle (`#aaaddd`, about 15 points too light, and too saturated). Shade is too light and too purple (`#778dc9`). The trees are too saturated and too yellow-green. It looks like plain computer graphics rather than a soft, filmic picture.
-- **Fix:** layer a (colour grade, exposure, sky light).
+- **Fix:** layer a (colour grade, exposure, sky light). **Done in v0.14.1:** sunny and shaded snow now match (ΔE under 1).
 
 ### 2. Lighting and shadows
 - **GMA:** a low sun from the right and a little up the slope. Shadows fall to the left and slightly down the screen, and they're long (about 3 to 4 times a tree's height). Shadow edges are crisp near the tree and a little softer further away. Big parts of the frame lie in shade cast by trees just off the screen: the top right and a band along the bottom. The skier's shadow is a long, dark-blue shape to their left. The shade is one even blue (skier's shadow `#426894` vs shade `#446692`).
 - **Ours:** the sun comes from the left and behind, so shadows point the other way (up and to the right) and are shorter. Nothing off-screen casts shade into the frame. The shade is a lighter, purple blue.
-- **Fix:** layer a (sun direction, warm sun, blue sky light) and layer b (shadow length and sharpness, off-screen trees).
+- **Fix:** layer a (sun direction, warm sun, blue sky light) and layer b (shadow length and sharpness, off-screen trees). **v0.14.1:** the sun now comes from the right and shadows fall to the left; the shade colour matches. Still to do: length, sharpness, and the shade from off-screen trees.
 
 ### 3. Snow surface
 - **GMA:** a fine relief everywhere. Small wind ripples run across the slope, lit on the sun side and dark on the other, giving a crusty, sparkly texture. It's strongest in sunlight and faint in shade. There are also soft, broad bumps, and small dimples near the old track.
@@ -117,6 +123,7 @@ Each step saves `reference/look/NN-name.jpg` (Before | After | GMA, with the col
 | Step | Version | Picture | What changed |
 |---|---|---|---|
 | Start | v0.14.0 | `00-start.jpg` | The look lab, built with today's look, and GMA's camera. |
+| a. Colour and light | v0.14.1 | `01-color-light.jpg` | A new light and picture pipeline for the matched look (the lab's **Look** button switches between the two). The sun is low (18°) and comes from the right and a little downhill, in a warm peach (`#ffdfd2`). The sky light is a strong blue (`#63a9ff`), which colours the shade. The scene is drawn off-screen, then one colour-grade pass sets brightness (0.8), the darkest colour (a dark green-blue, `#1b2420`, like GMA's darkest tree shade), the brightest colour (`#f0ecf8`), a light vignette and dither. The light colours were solved from the measured snow colours, so sunny and shaded snow now match GMA almost exactly. Trees, spray and rocks are still off: their own layers fix them. |
 
 ## Performance (lab)
 
@@ -125,6 +132,7 @@ Budget: under 150 draw calls and 300k triangles, one shadow-casting light, pixel
 | Step | Draw calls | Triangles | Extra screen passes |
 |---|---|---|---|
 | Start | 18 | 48,664 | 0 |
+| a | 18 | 48,138 | 1 (colour grade), with 4× antialiasing on the off-screen picture |
 
 The cloud computer has no graphics chip, so its timings say nothing about the phone. Corey reads the fps from the lab's stats line on the inner screen.
 

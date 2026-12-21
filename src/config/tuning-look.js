@@ -4,6 +4,45 @@
 // Today's Snowbird look still uses the `look` group in tuning-view.js.
 
 export const lookTuning = {
+  lookLight: {
+    /** Where the low sun shines from: 0 = downhill (the top of the screen in the lab), 90 = the right, degrees. */
+    sunAzimuthDeg: 65,
+    /** The sun's height above the horizon, degrees (low = long shadows). */
+    sunElevationDeg: 18,
+    /** Sunlight colour and brightness. */
+    sunColor: 0xffdfd2,
+    sunIntensity: 1.68,
+    /** Light from the blue sky, which colours the shade, and its brightness. */
+    skyColor: 0x63a9ff,
+    skyIntensity: 1,
+    /** Light bounced back up from the snow (lights things from below). */
+    bounceColor: 0x9a9cc0,
+  },
+  lookGrade: {
+    /** Overall brightness (1 = as drawn). */
+    exposure: 0.8,
+    /** Contrast around mid grey (1 = none added). */
+    contrast: 1,
+    /** Colour strength: 0 = grey, 1 = as drawn. */
+    saturation: 1,
+    /** A colour tint for the shadows and one for the highlights, with their strength (0 = off). */
+    shadowTint: 0x3a6a9a,
+    shadowTintStrength: 0,
+    highlightTint: 0xffd8c8,
+    highlightTintStrength: 0,
+    /** Moves the split between the two tints (+ = more of the picture gets the highlight tint). */
+    tintBalance: 0,
+    /** The darkest and brightest colours the picture may reach (black and white become these). */
+    darkest: 0x1b2420,
+    brightest: 0xf0ecf8,
+    /** Darker corners: how much, and how far from the middle it starts. */
+    vignette: 0.12,
+    vignetteSize: 0.4,
+    /** A tiny noise that stops smooth gradients showing bands (0 = off). */
+    dither: 1,
+    /** Edge smoothing (antialiasing): 0, 2 or 4 samples. Lower is faster. */
+    samples: 4,
+  },
   lookLab: {
     /** Camera angle looking down at the skier, degrees from level. */
     pitchDeg: 66,
@@ -32,6 +71,27 @@ export const lookTuning = {
  * @type {Record<string, [number, number, number, string]>}
  */
 export const lookRanges = {
+  'lookLight.sunAzimuthDeg': [0, 360, 1, 'Sun direction (°, 90 = from the right)'],
+  'lookLight.sunElevationDeg': [2, 80, 0.5, 'Sun height (°)'],
+  'lookLight.sunColor': [0, 0xffffff, 0, 'Sun colour'],
+  'lookLight.sunIntensity': [0, 8, 0.05, 'Sun brightness'],
+  'lookLight.skyColor': [0, 0xffffff, 0, 'Sky light colour'],
+  'lookLight.skyIntensity': [0, 5, 0.05, 'Sky light brightness'],
+  'lookLight.bounceColor': [0, 0xffffff, 0, 'Light bounced up from the snow'],
+  'lookGrade.exposure': [0, 2, 0.01, 'Brightness'],
+  'lookGrade.contrast': [0.5, 1.5, 0.01, 'Contrast'],
+  'lookGrade.saturation': [0, 2, 0.01, 'Colour strength'],
+  'lookGrade.shadowTint': [0, 0xffffff, 0, 'Shadow tint'],
+  'lookGrade.shadowTintStrength': [0, 1, 0.01, 'Shadow tint strength'],
+  'lookGrade.highlightTint': [0, 0xffffff, 0, 'Highlight tint'],
+  'lookGrade.highlightTintStrength': [0, 1, 0.01, 'Highlight tint strength'],
+  'lookGrade.tintBalance': [-0.5, 0.5, 0.01, 'Tint split (+ = more highlight tint)'],
+  'lookGrade.darkest': [0, 0xffffff, 0, 'Darkest colour'],
+  'lookGrade.brightest': [0, 0xffffff, 0, 'Brightest colour'],
+  'lookGrade.vignette': [0, 1, 0.01, 'Darker corners'],
+  'lookGrade.vignetteSize': [0, 1, 0.01, 'Darker corners start at'],
+  'lookGrade.dither': [0, 4, 0.1, 'Dither (stops banding)'],
+  'lookGrade.samples': [0, 4, 2, 'Edge smoothing samples (0, 2, 4)'],
   'lookLab.pitchDeg': [20, 90, 1, 'Camera angle (°)'],
   'lookLab.distance': [10, 120, 1, 'Camera distance (m)'],
   'lookLab.fovWide': [10, 70, 1, 'Field of view, sideways (°)'],
@@ -48,5 +108,7 @@ export const lookRanges = {
 
 /** Folder names: "Look › …" puts the folder inside the panel's Look folder. */
 export const lookLabels = {
+  lookLight: 'Look › Colour & light',
+  lookGrade: 'Look › Colour grade',
   lookLab: 'Look › Lab camera & skier',
 };

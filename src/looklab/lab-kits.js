@@ -2,6 +2,7 @@
 // matched GMA look (kit-new.js). Both take the same input and answer to the
 // same calls, so the lab can show either one.
 import { createOldKit } from './kit-old.js';
+import { createNewKit } from './kit-new.js';
 
 /**
  * @typedef {object} KitInput
@@ -27,9 +28,9 @@ import { createOldKit } from './kit-old.js';
  * @property {() => void} dispose anything the scene doesn't hold
  */
 
-/** The looks the lab can show, in button order. */
+/** The looks the lab can show, in button order (it opens on the matched look). */
 /** @type {('old' | 'new')[]} */
-export const KIT_NAMES = ['old'];
+export const KIT_NAMES = ['old', 'new'];
 
 /**
  * @param {'old' | 'new'} name
@@ -37,5 +38,5 @@ export const KIT_NAMES = ['old'];
  * @returns {Kit}
  */
 export function createKit(name, input) {
-  return createOldKit(input);
+  return name === 'new' ? createNewKit(input) : createOldKit(input);
 }

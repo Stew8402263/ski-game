@@ -190,7 +190,7 @@ export function createLookLab(o) {
     setBlurAllowed(v) { lab?.kit.setBlurAllowed(v); },
   };
   if (params.has('shot') || params.has('probe')) {
-    /** @type {any} */ (window).__lookLab = { get ready() { return lab !== null; }, settle, stats, api };
+    /** @type {any} */ (window).__lookLab = { get ready() { return lab !== null; }, settle, stats, api, tuning: o.tuning };
   }
   return api;
 }
