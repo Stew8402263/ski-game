@@ -183,7 +183,9 @@ export function createSkier(scene, slope, tuning) {
       wobble = THREE.MathUtils.degToRad(t.wobbleDeg) * (state.wobble / tuning.landing.wobbleTime) *
         Math.sin(clock * t.wobbleRate * Math.PI * 2);
     }
-    lean.rotation.z = leanAngle + fallTilt + wobble;
+    // On a rail or box: lean with your balance.
+    const railLean = state.rail >= 0 ? state.railBalance * THREE.MathUtils.degToRad(tuning.rails.leanDeg) : 0;
+    lean.rotation.z = leanAngle + fallTilt + wobble - railLean;
     // Crash: cartwheel forward with the speed, then settle back to a whole turn.
     if (state.crashed && state.fallTimer > 0 && state.speed > 1) {
       spin += state.speed * t.tumbleSpin * Math.PI * 2 * frameTime;

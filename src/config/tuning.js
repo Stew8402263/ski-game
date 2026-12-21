@@ -179,6 +179,10 @@ export const tuning = {
     rollPoints: 25,
     /** Points for a shifty. */
     shiftyPoints: 5,
+    /** Points for each metre slid on a rail. */
+    railPoints: 4,
+    /** Points for each metre slid on a box. */
+    boxPoints: 3,
     /** Points for a spin tap. */
     spinTapPoints: 20,
     /** Cork, rodeo, misty and off-axis tricks score this many times more. */
@@ -195,6 +199,36 @@ export const tuning = {
     perfectFactor: 1.2,
     goodFactor: 1,
     sketchyFactor: 0.5,
+  },
+  rails: {
+    /** You land on a rail or box if you come down within this many metres of its edge. */
+    catchMargin: 0.35,
+    /** Landing on with the skis more than this many degrees off the bar (forwards or switch) knocks you off. */
+    landDeg: 30,
+    /** Landing tilted more than this many degrees knocks you off. */
+    tiltDeg: 40,
+    /** Sliding friction on a bar (lower = faster). */
+    friction: 0.04,
+    /** Slowest speed you keep when landing on a bar, metres per second. */
+    minSpeed: 3,
+    /** How fast balance drifts away from the middle on its own (per second). */
+    instability: 1.1,
+    /** Side-to-side wobble that you have to correct. */
+    wobble: 0.5,
+    /** Wobbles per second. */
+    wobbleRate: 0.7,
+    /** How hard holding a side pushes your balance back. */
+    control: 2.2,
+    /** Landing off-centre starts you this tipped (0 to 1). */
+    offCentre: 0.5,
+    /** Spin on the bar (drag a side outward), degrees per second. */
+    spinRate: 400,
+    /** Spinning on the bar makes you this much more unsteady. */
+    spinUnsteady: 0.6,
+    /** Falling off drops you this many metres to the side. */
+    fallOffset: 0.9,
+    /** How far the skier leans at the edge of balance, degrees. */
+    leanDeg: 30,
   },
   landing: {
     /** Skis within this many degrees of lined up = Perfect. */
@@ -297,6 +331,25 @@ export const tuning = {
     bankWidth: 25,
     /** Distance between marker poles in metres. */
     markerSpacing: 25,
+  },
+  park: {
+    /** Where the park line runs across the run, metres (negative = left). */
+    x: -20,
+    /** Each feature's start (metres down the run, 0 = none) and length. */
+    boxAt: 160,
+    boxLength: 14,
+    railAt: 240,
+    railLength: 18,
+    longBoxAt: 290,
+    longBoxLength: 24,
+    longRailAt: 470,
+    longRailLength: 28,
+    /** Box and rail top heights above the snow, metres. */
+    boxHeight: 0.45,
+    railHeight: 0.7,
+    /** Box and rail widths, metres. */
+    boxWidth: 0.9,
+    railWidth: 0.12,
   },
   jumps: {
     /** Where each kicker's lip is, metres down the run (0 = no kicker). */

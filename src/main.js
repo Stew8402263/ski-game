@@ -73,7 +73,7 @@ function start() {
   let playbackTime = 0;
   let lastGrade = '–';
   const popup = createLandingPopup();
-  const tracker = createTrickTracker(tuning);
+  const tracker = createTrickTracker(tuning, () => slope.shape.rails || []);
   const liveLabel = /** @type {HTMLElement} */ (document.getElementById('trick-live'));
   createRewindButton(() => {
     poles.cancelAll();
