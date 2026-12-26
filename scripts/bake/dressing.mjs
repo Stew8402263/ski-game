@@ -20,7 +20,7 @@ import { checkDressing, checkDrops } from './dressing/check.mjs';
 import { bareWorld, exploreMountain, pickLines } from './dressing/explore.mjs';
 import { findKickers } from './dressing/kickers.mjs';
 import { plant } from './dressing/plant.mjs';
-import { skiLine } from './dressing/robot.mjs';
+import { LINE_CAP, LINE_TRIES, skiLine } from './dressing/robot.mjs';
 import { dressingSettings as settings, TILES } from './dressing/settings.mjs';
 import { surveyMountain } from './dressing/survey.mjs';
 import { giveThemes } from './dressing/themes.mjs';
@@ -39,7 +39,7 @@ let known = fs.existsSync(kept) ? JSON.parse(fs.readFileSync(kept, 'utf8')) : nu
 if (known?.key !== key || args.includes('--explore')) {
   say('the ground has changed: skiing robots all over it (about five minutes)');
   const tracks = exploreMountain(M, S.standing, settings.explore, say);
-  const follow = (/** @type {number[]} */ p) => [-2, -1, 0, 1, 2].filter((aside) => { const r = skiLine(world, p, { aside, speed: 11 }); return r.share > 0.95 && r.crashes.length <= 1; }).length / 5;
+  const follow = (/** @type {number[]} */ p) => LINE_TRIES.filter(([aside, speed]) => { const r = skiLine(world, p, { aside, speed, cap: LINE_CAP }); return r.share > 0.95 && r.crashes.length <= 1; }).length / LINE_TRIES.length;
   known = { key, lines: pickLines(tracks, settings.lines, follow), kickers: findKickers(M, world, tracks, settings.kickers) };
   fs.writeFileSync(kept, `${JSON.stringify(known)}\n`);
 }

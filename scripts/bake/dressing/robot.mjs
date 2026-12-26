@@ -57,6 +57,11 @@ export function drive(M, from, aim, { cap = 15, react = 0.1, limit = 160, giveUp
   return { done, time, crashes, top, flights, longest, s };
 }
 
+/** The robots every line is tried with: metres to the side, and speed at the start. */
+export const LINE_TRIES = [[-2, 10], [-1, 12], [0, 11], [1, 10], [2, 12], [0, 13]];
+/** The fastest they go on a line, m/s. */
+export const LINE_CAP = 13;
+
 /**
  * Follows a line of spots.
  * @param {World} M @param {number[]} points x, z pairs down the line

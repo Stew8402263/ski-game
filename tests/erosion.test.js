@@ -57,6 +57,20 @@ describe('the baked mountain', () => {
     }
     expect(changed / free).toBeGreaterThan(0.75);
   });
+  it('leaves protected ground exactly as it was between the saved points too', () => {
+    const before = buildMountain(t, layout, { erosion: false }), a = { x: 0, y: 0, z: 0 }, b = { x: 0, y: 0, z: 0 };
+    let s = 7, seen = 0;
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let n = 0; n < 60000; n++) {
+      const x = g.xMin + r() * (nx - 1) * cell, z = g.zMin + r() * (nz - 1) * cell;
+      if (M.protectedAt(x, z) < 1) continue;
+      seen++;
+      if (M.hf.heightAt(x, z) !== before.hf.heightAt(x, z)) throw new Error(`the height changed at ${(-x).toFixed(1)} across, ${(-z).toFixed(1)} down`);
+      M.hf.normalAt(x, z, a); before.hf.normalAt(x, z, b);
+      if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1e-6) throw new Error(`the slope changed at ${(-x).toFixed(1)} across, ${(-z).toFixed(1)} down`);
+    }
+    expect(seen).toBeGreaterThan(8000);
+  });
   it('fades in smoothly beside the protected ground', () => {
     // Changes start gently: small right beside the protected ground, whatever happens farther out.
     for (let k = 0; k < D.delta.length; k++) if (fixed[k] > 0.9 && fixed[k] < 1) expect(Math.abs(D.delta[k])).toBeLessThan(2);

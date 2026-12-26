@@ -49,7 +49,7 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
 | G sun rays | `src/look/rays/**`, `src/look/post.js`, `src/look/composite.js`, `src/look/world-look.js`, `src/config/tuning-rays.js`, `scripts/graphics/rays.mjs`, `tests/rays.test.js` | merged |
 | H performance | `src/core/quality.js`, `screen.js`, `loop.js`, `frame-stats.js`, `src/main.js`, `src/look/light.js`, `src/look/blur.js`, `src/world/mountain/trees-mesh.js`, `src/ui/graphics-test.js`, `css/graphics.css`, `src/config/tuning-quality.js`, `scripts/graphics/perf.mjs`, `tests/quality.test.js`, `tests/perf.test.js` | merged |
-| I reviewer | reads everything, changes nothing | after G and H |
+| I reviewer | reads everything, changes nothing | done once |
 
 ## Checks after every merge
 
@@ -81,7 +81,18 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] Wave 2: D splatting (merged; two 381 × 561 maps and two 256² patterns, about 3 MB; ice reflects the sky through `iblIce`)
 - [x] Wave 2: E wave function collapse (merged; 5,353 trees, 824 stones, ten off-run lines, six natural kickers, seed 15, saved in 64 KB)
 - [x] **Stop: Corey published wave 2 (0.18.0), sent the first phone numbers (below) and said to start wave 3.** Before and after pictures are in `reference/graphics/wave2/`.
-- [ ] Wave 3: G sun rays, H performance, I reviewer
+- [x] Wave 3: G sun rays (merged; two small passes in golden light when the sun is in reach, 242 soft shafts between trees in one draw call)
+- [x] Wave 3: H performance (merged; High, Medium, Low and Auto, shaders made ready behind the start screen, recovery from a lost picture, better Copy results)
+- [ ] Wave 3: I reviewer: first review done, its fixes made (below), second look under way
+- [ ] **Corey tries wave 3 (0.19.0)** and sends new phone results from all three layouts.
+
+First review, and what was done:
+
+- Protected ground differed by millimetres from 5 m outside the runs, and by up to 12 cm near lift towers, because curves between saved points reach two points out: `readBy` in `scripts/bake/bake.mjs` now keeps all those points, and `openDips` cuts ways out of dips that must stay. Trees were placed again.
+- The open piste map held 227 MB on the inner screen: the mountain's picture is now let go while the map is up (131 MB).
+- Not every switch could be seen in the panel: it now fits on all three screens.
+- Ice looked like shade from above: it's now a paler, greener blue (`splat.iceColor`).
+- Accepted as they are: seams between groomed runs where they meet, trees briefly in front of the Chase camera in thick forest (the camera may not change), tight spots on some off-run lines.
 
 ## Budgets (adjust after Corey's phone results)
 
@@ -116,3 +127,6 @@ The quality line read `cap 60↓  blur ok  ratio ok`: it tried for 120, fell bac
 - The baker accepts a layout when at least 93% of off-run snow can be reached; the rest is closed in by trees. Its settings are in `scripts/bake/dressing/settings.mjs`.
 - On off-run lines the Chase camera can lose the skier behind a crest for under a second (as it did before the upgrade); never on the runs, and never in Mountain view.
 - For H (performance): with everything on, the fixed spots take up to 58 draw calls and 214,000 triangles, off-run spots up to 60 and 240,000.
+- No compressed textures, on purpose. All colour textures together are under 5 MB, the big ones (heights, slopes, snow types) hold exact numbers that compression would damage, and most memory is the screen's own pictures, which can't be compressed. It would also need a new library. Look again if large painted textures are ever added.
+- Memory, by calculation: about 79 MB on the outer screen and 131 MB on the inner one, map open or not.
+- Exact picture comparisons need `quality:high` in `--graphics=`; on Auto, slow frames lower the quality.

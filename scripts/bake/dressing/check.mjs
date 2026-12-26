@@ -5,7 +5,7 @@ import { outsideLane } from './kickers.mjs';
 import { solids } from './plant.mjs';
 import { tileIndex } from './tiles.mjs';
 import { fits } from './wfc.mjs';
-import { skiLine } from './robot.mjs';
+import { LINE_CAP, LINE_TRIES, skiLine } from './robot.mjs';
 import { dropSkier } from '../../mountain/drops.mjs';
 
 /** @typedef {import('./survey.mjs').Survey} Survey */
@@ -123,14 +123,13 @@ export function checkDressing({ S, planting, tiles, grid, beside, lines, kickers
   const isNew = (/** @type {import('./robot.mjs').Crash} */ c) => c.kind === 'tree' && things.some(([x, z, r]) => Math.hypot(x - c.x, z - c.z) < r + 1.2);
   for (const l of lines) {
     let bad = 0, done = 0, all = 0;
-    const tries = [[-2, 10], [-1, 12], [0, 11], [1, 10], [2, 12], [0, 13]];
-    for (const [aside, speed] of tries) {
-      const s = skiLine(world, l.points, { aside, speed, cap: 13 });
+    for (const [aside, speed] of LINE_TRIES) {
+      const s = skiLine(world, l.points, { aside, speed, cap: LINE_CAP });
       bad += s.crashes.filter(isNew).length; all += s.crashes.length; if (s.share > 0.95) done++;
     }
-    crashes += bad; runs += tries.length;
-    notes.push(`${l.name}: ${done} of ${tries.length} robots got down it, ${bad} crashes into new things (${all} in all)`);
-    if (done < tries.length * 0.6) problems.push(`${l.name} can't be followed (${done} of ${tries.length})`);
+    crashes += bad; runs += LINE_TRIES.length;
+    notes.push(`${l.name}: ${done} of ${LINE_TRIES.length} robots got down it, ${bad} crashes into new things (${all} in all)`);
+    if (done < LINE_TRIES.length * 0.6) problems.push(`${l.name} can't be followed (${done} of ${LINE_TRIES.length})`);
   }
   const each = crashes / Math.max(1, runs);
   notes.push(`${each.toFixed(2)} crashes into new things for each robot on a line`);
