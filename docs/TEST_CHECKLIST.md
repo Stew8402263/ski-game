@@ -6,7 +6,7 @@ Three fingers tapped at once show or hide the debug overlay, which lists the ver
 
 ## Before you start
 
-- [ ] The debug overlay (three-finger tap) shows **version 0.17.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
+- [ ] The debug overlay (three-finger tap) shows **version 0.18.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
 - [ ] The overlay says **app Home Screen** (not "Safari tab").
 
 ## Opening and updating
@@ -97,6 +97,13 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 - [ ] Both cameras look right: Mountain (looking down) and Chase (sky, haze and far slopes).
 - [ ] Trees don't pop or flicker as you ski towards them.
 - [ ] Lodge windows glow, and riding the gondola you see your cabin's roof with a green rim.
+
+## Snow types, trees and rocks
+
+- [ ] You can tell groomed snow, powder, pale blue ice and rock apart while skiing fast. Ice only looks different; it skis the same.
+- [ ] The park's jumps are easy to see coming in Morning, Midday and Golden.
+- [ ] Off the runs there are glades, rock gardens and natural kickers. Big boulders crash you; small stones don't.
+- [ ] You can always get back to a run from anywhere, and the runs' own trees haven't moved.
 
 ## Graphics Test panel
 

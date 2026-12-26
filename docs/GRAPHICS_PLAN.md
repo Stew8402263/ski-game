@@ -28,6 +28,11 @@ A new session can carry on from this file. Corey's full brief is below in short 
 | Protected mask | `M.protectedAt(x, z)`: 1 = must not change, 0 = free (`src/world/mountain/protect.js`). Runs plus 10 m, fading over 24 m; also stations, towers, buildings. 23% of the map is protected, 61% is free | Lead | Erosion, placement |
 | Sun and sky | The atmosphere object from `src/look/atmosphere/` (see its typedef) | Agent C | Light, haze, image-based light, sun rays |
 
+| Dressing | `M.dressing`, a `Dressing` (`src/world/mountain/dressing/index.js`), saved by `node scripts/bake/dressing.mjs`; `null` when off. `M.trees`, `M.forestMask` and `M.obstacles` already include it | Agent E | Collisions, drawing, forest-edge snow |
+| Ground types | `createSplat(M, tuning)` (`src/look/splat/index.js`), given to `snowSurface.useSplat`, switched live by `snowSurface.showSplat` | Agent D | The snow's shader |
+| Ice, for a reflection | in the snow's shader, `float snowIce` (0 to 1), set before the lighting | Agent D | Joined to agent F's reflection by the lead |
+| Sky reflection | `look.ibl` with shared `uniforms` and `glsl` declaring `vec3 iblReflect(vec3 dir, float rough)`; world directions, linear colour, 0 when off | Agent F | Ice, goggles |
+
 `delta` is exactly 0 for at least 4 m past every run edge, so heights there are bit-for-bit what they were.
 
 ## Who owns which files
@@ -39,9 +44,9 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | A erosion | `scripts/bake/**`, `src/world/mountain/baked/terrain.js`, `tests/erosion.test.js` | merged |
 | B clipmaps | `src/world/clipmap/**`, `src/config/tuning-clipmap.js`, `src/look/snow.js`, `src/world/mountain/jumps-mesh.js`, `scripts/graphics/clipmap.mjs`, `tests/clipmap.test.js` | merged |
 | C sky | `src/look/atmosphere/**`, `src/look/sky.js`, `src/look/light.js`, `src/look/world-look.js`, `src/config/tuning-sky.js`, `scripts/graphics/sky.mjs`, `tests/atmosphere.test.js` | merged |
-| D splatting | wave 2 | |
-| E wave function collapse | wave 2 | |
-| F image-based light | wave 2 | |
+| D splatting | `src/look/splat/**`, `src/look/snow.js`, `src/config/tuning-splat.js`, `scripts/graphics/splat.mjs`, `tests/splat.test.js` | merged |
+| E wave function collapse | `src/world/mountain/dressing/**`, `scripts/bake/dressing.mjs`, `scripts/bake/dressing/**`, `trees-mesh.js`, `props-mesh.js`, `props.js`, `masks.js` (all in `src/world/mountain/`), `src/look/pine.js`, `src/look/rocks.js`, `scripts/graphics/dressing.mjs`, `tests/dressing.test.js` | merged |
+| F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
 | G sun rays, H performance, I reviewer | wave 3 | |
 
 ## Checks after every merge
@@ -52,8 +57,11 @@ Run these at the same time where possible:
 - `node scripts/mountain/sim.mjs --many=20`, `drops.mjs`, `ski-routes.mjs`, `features.mjs`
 - `node scripts/graphics/sky.mjs` (banding, presets, haze on every material exactly once)
 - `node scripts/graphics/clipmap.mjs` (height under the skis, cracks, popping; about a minute) and `node scripts/graphics/fallback.mjs` (a phone without float textures gets the old ground)
+- `node scripts/graphics/ibl.mjs` (nothing lit twice, no clipped snow, blue shade; about a minute)
+- `node scripts/graphics/splat.mjs` (where each snow type lies, live switching; about a minute)
+- `node scripts/graphics/dressing.mjs <folder>` (off-run spots: everything drawn can be hit, nothing floats)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
-- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0`) every number must be 0.00.
+- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0`) every number must be 0.00.
 - `python3 scripts/graphics/sheet.py out.jpg --cols=3 a.jpg b.jpg …` puts pictures side by side.
 
 ## Progress
@@ -64,8 +72,11 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] Wave 1: A erosion (merged; `node scripts/bake/terrain.mjs`, about 15 s, writes `src/world/mountain/baked/terrain.js`)
 - [x] Wave 1: B clipmaps (merged; 8 rings, one draw call, about 8.7 MB of textures)
 - [x] Wave 1: C sky (merged; `look.atmosphere`, typedef in `src/look/atmosphere/index.js`)
-- [ ] **Stop: Corey skis the new terrain and approves it** (before and after pictures are in `reference/graphics/wave1/`; every check above passed. Nothing is confirmed on the phone yet. Don't start wave 2 until Corey says yes.)
-- [ ] Wave 2: D splatting, E wave function collapse, F image-based light
+- [x] **Stop: Corey published wave 1 (0.17.0) and said to start wave 2.** They sent no phone numbers, so nothing is confirmed on the phone yet.
+- [x] Wave 2: F image-based light (merged; `look.ibl`, 64 KB of textures)
+- [x] Wave 2: D splatting (merged; two 381 × 561 maps and two 256² patterns, about 3 MB; ice reflects the sky through `iblIce`)
+- [x] Wave 2: E wave function collapse (merged; 5,353 trees, 824 stones, ten off-run lines, six natural kickers, seed 15, saved in 64 KB)
+- [ ] **Stop: Corey tries wave 2 (0.18.0).** Before and after pictures are in `reference/graphics/wave2/`. Don't start wave 3 until Corey says so.
 - [ ] Wave 3: G sun rays, H performance, I reviewer
 
 ## Budgets (adjust after Corey's phone results)
@@ -86,3 +97,10 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - For D (splatting): the sediment map has beads along the run edges (blur it or use a threshold), and snow is thin at the map's border. The jagged dark walls beside The Plunge and The Keyhole are the old rock paint and read as harsh stripes from the gondola.
 - For E (placement): trees and rocks still stand where they did before erosion, dropped onto the new ground. Far trees can sit slightly off the coarse snow under them.
 - Past the map's edge the clipmap mirrors the mountain, carrying on smoothly for the first 60 m (`carryOn` in `heights.js`, and the same in `ring-glsl.js`): change both together.
+- Three.js keeps the first list of uniforms it gets when a material goes back to a shader it already made, so a live switch that swaps shaders must always pass every uniform, on or off (see `snow.js`).
+- For H (performance): the snow types take about 150 to 280 ms to work out at start-up, and views full of rock cost about 30% more to draw (software rendering). Watch The Cliff on the phone.
+- Jumps are tinted by `splat.jumpColor` so they can be seen coming; check them in every preset after any change to snow or light.
+- After any change to `layout.js` or a new erosion bake, also run `node scripts/bake/dressing.mjs` (7 minutes or more), after the terrain bake. Until then the game falls back to the old trees, and `tests/dressing.test.js` says what to run.
+- The baker accepts a layout when at least 93% of off-run snow can be reached; the rest is closed in by trees. Its settings are in `scripts/bake/dressing/settings.mjs`.
+- On off-run lines the Chase camera can lose the skier behind a crest for under a second (as it did before the upgrade); never on the runs, and never in Mountain view.
+- For H (performance): with everything on, the fixed spots take up to 58 draw calls and 214,000 triangles, off-run spots up to 60 and 240,000.

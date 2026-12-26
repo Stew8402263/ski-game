@@ -4,6 +4,8 @@ import { fxRanges, fxLabels } from './tuning-fx.js';
 import { lookRanges, lookLabels } from './tuning-look.js';
 import { clipmapRanges, clipmapLabels } from './tuning-clipmap.js';
 import { skyRanges, skyLabels } from './tuning-sky.js';
+import { splatRanges, splatLabels } from './tuning-splat.js';
+import { iblRanges, iblLabels } from './tuning-ibl.js';
 
 /**
  * Tuning panel sliders: 'group.key' → [min, max, step, label].
@@ -286,6 +288,8 @@ export const ranges = {
   ...lookRanges,
   ...clipmapRanges,
   ...skyRanges,
+  ...splatRanges,
+  ...iblRanges,
 
   'render.lowFps': [20, 60, 1, 'Lower detail below (fps)'],
   'render.minPixelRatio': [0.5, 2, 0.05, 'Lowest pixel ratio'],
@@ -328,5 +332,7 @@ export const groupLabels = {
   ...lookLabels,
   ...clipmapLabels,
   ...skyLabels,
+  ...splatLabels,
+  ...iblLabels,
   render: 'Performance',
 };

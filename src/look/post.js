@@ -11,8 +11,9 @@ import { createBlur } from './blur.js';
 /**
  * @param {THREE.WebGLRenderer} renderer
  * @param {typeof import('../config/tuning.js').tuning} tuning read live each frame
+ * @param {import('./composite.js').SnowTone | null} [tone] care for bright snow, read live each frame
  */
-export function createPost(renderer, tuning) {
+export function createPost(renderer, tuning, tone = null) {
   const G = tuning.lookGrade, B = tuning.lookBlur;
   const blur = createBlur(renderer);
   let blurAllowed = true, blurActive = false;
@@ -52,7 +53,7 @@ export function createPost(renderer, tuning) {
       const blurred = blurActive ? blur.render(t.texture, size.x, size.y, B.size * renderer.getPixelRatio()) : null;
       renderer.setRenderTarget(null);
       composite.uniforms.tScene.value = t.texture;
-      updateComposite(composite, G, B, blurred, size.x / Math.max(1, size.y));
+      updateComposite(composite, G, B, blurred, size.x / Math.max(1, size.y), tone);
       renderer.render(screen, screenCam);
     },
     /** Extra full-screen passes this pipeline adds (for the stats). */

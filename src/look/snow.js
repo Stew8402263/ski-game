@@ -7,8 +7,11 @@
 // dark, mottled rock with snow caught in it where the ground is steep. The
 // clipmap ground (world/clipmap/) uses the same code, but reads the slope, tint
 // and grooming from textures instead of from each corner of the mesh.
+// While "Snow and rock types" is on, the mountain's version is a second program
+// (splat/), with its own rock and corduroy; off, nothing of it is there.
 import * as THREE from 'three';
 import { reliefHeights, packSlopes, grooveNormals } from './snow-maps.js';
+import { splatColor, splatPars, splatRelief, splatShine } from './splat/glsl.js';
 import { ringFragment, ringFragmentPars, ringNormalVertex, ringPositionVertex, ringVertexPars } from '../world/clipmap/ring-glsl.js';
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
@@ -48,8 +51,8 @@ const cordGlsl = /* glsl */ `
     slope = mix(slope, str * uStreaks * uRockRough, snowRock);`;
 
 // Added to the snow's fragment shader just after three.js sets up the normal.
-/** @param {boolean} terrain the mountain's version */
-const reliefGlsl = (terrain) => /* glsl */ `
+/** @param {boolean} terrain the mountain's version @param {boolean} splat with the snow and rock types */
+const reliefGlsl = (terrain, splat) => /* glsl */ `
   {
     vec2 wp = vSnowPos.xz;
     vec4 a = texture2D(uRelief, wp / uTile);
@@ -63,9 +66,10 @@ const reliefGlsl = (terrain) => /* glsl */ `
     // Three long, gentle waves for broad bumps; together they never repeat in view.
     const vec2 k1 = vec2(0.61, 0.37), k2 = vec2(-0.29, 0.53), k3 = vec2(0.17, -0.71);
     vec2 bump = k1 * cos(dot(wp, k1)) + k2 * cos(dot(wp, k2) + 1.3) + k3 * cos(dot(wp, k3) + 2.1);
-    vec2 slope = rip * uRipple + str * uStreaks + bump * uBumps;
+    ${splat ? `${splatRelief}
+    vec3 n = normalize(tilted);` : `vec2 slope = rip * uRipple + str * uStreaks + bump * uBumps;
     ${terrain ? cordGlsl : ''}
-    vec3 n = normalize(vSnowN / max(vSnowN.y, 0.2) - vec3(slope.x, 0.0, slope.y));
+    vec3 n = normalize(vSnowN / max(vSnowN.y, 0.2) - vec3(slope.x, 0.0, slope.y));`}
     normal = normalize((viewMatrix * vec4(n, 0.0)).xyz);
   }`;
 
@@ -90,6 +94,12 @@ export function createSnowSurface(tuning) {
     uCord: { value: 0 }, uCordSpacing: { value: 1 },
     uRock: { value: new THREE.Color() }, uRockSnow: { value: 0 }, uRockRough: { value: 0 },
   };
+  /** The snow and rock types, once there's a mountain, and whether they show. @type {import('./splat/index.js').Splat | null} */
+  let types = null;
+  let typesOn = false;
+  /** The sky's reflection for the ice, once there's a sky (world-look.js hands it over; the look lab has none). @type {import('./ibl/index.js').Ibl | null} */
+  let ibl = null;
+
   /**
    * A snow material with relief. The mountain's one also takes a colour per
    * vertex (a tint of the snow's colour) and a `groom` attribute: how groomed
@@ -100,7 +110,9 @@ export function createSnowSurface(tuning) {
   function snowMaterial(terrain, rings = null) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: terrain && !rings });
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms, rings);
+      const splat = terrain && typesOn;
+      // The types' uniforms go in even while they're off: three.js keeps the first list it gets when a material goes back to a program it already has.
+      Object.assign(shader.uniforms, uniforms, rings, terrain ? types?.uniforms : null, terrain ? ibl?.uniforms : null);
       if (rings) {
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', `#include <common>\nvarying vec3 vSnowPos;\n${ringVertexPars}`)
@@ -121,11 +133,15 @@ export function createSnowSurface(tuning) {
           uniform sampler2D uRelief; uniform float uTile, uRipple, uStreaks, uBumps;
           varying vec3 vSnowPos; ${rings ? ringFragmentPars : 'varying vec3 vSnowN;'}
           ${terrain ? `uniform float uCord, uCordSpacing, uRockSnow, uRockRough; uniform vec3 uRock;
-          ${rings ? '' : 'varying vec3 vGroom;'} float snowRock = 0.0;` : ''}`)
-        .replace('#include <color_fragment>', `#include <color_fragment>\n${rings ? ringFragment : ''}\n${terrain ? rockGlsl : ''}`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl(terrain)}`);
+          ${rings ? '' : 'varying vec3 vGroom;'} float snowRock = 0.0;` : ''}
+          ${splat ? splatPars(!!rings) : ''}
+          ${splat && ibl ? ibl.glsl : ''}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${splat ? splatColor(!!rings) : `${rings ? ringFragment : ''}\n${terrain ? rockGlsl : ''}`}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl(terrain, splat)}`);
+      if (splat) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `${splatShine}\n${ibl ? 'if (snowIce > 0.0) outgoingLight = iblIce(outgoingLight, snowIce, normal, normalize(vViewPosition));' : ''}\n#include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => (rings ? 'look-snow-rings' : terrain ? 'look-snow-terrain' : 'look-snow');
+    mat.customProgramCacheKey = () => `${rings ? 'look-snow-rings' : terrain ? 'look-snow-terrain' : 'look-snow'}${terrain && typesOn ? '-types' : ''}${terrain && typesOn && ibl ? '-ice' : ''}`;
+    if (terrain) mat.userData.useIbl = (/** @type {import('./ibl/index.js').Ibl} */ got) => { ibl = got; mat.needsUpdate = true; };
     return mat;
   }
   const ground = snowMaterial(false);
@@ -202,6 +218,7 @@ export function createSnowSurface(tuning) {
     uniforms.uRock.value.setHex(S.cliffColor);
     uniforms.uRockSnow.value = S.rockSnow;
     uniforms.uRockRough.value = S.rockRough;
+    if (typesOn) types?.update();
     ground.color.setHex(S.color);
     for (const m of mountain) m.color.setHex(S.color);
     // Normal scale = real steepness: depth per half-width of the groove.
@@ -235,6 +252,15 @@ export function createSnowSurface(tuning) {
       return mat;
     },
     grooves,
+    /** The mountain's snow and rock types, once, before its ground is made. @param {import('./splat/index.js').Splat} splat */
+    useSplat(splat) { types = splat; },
+    /** Shows the snow and rock types, or the plain snow; live. @param {boolean} on */
+    showSplat(on) {
+      if (!types || on === typesOn) return;
+      typesOn = on;
+      if (on) { types.prepare(); types.update(); }
+      for (const m of mountain) m.needsUpdate = true;
+    },
     update,
     dispose() {
       tex.dispose();
@@ -242,6 +268,7 @@ export function createSnowSurface(tuning) {
       ground.dispose();
       for (const m of mountain) m.dispose();
       for (const g of grooveSets) g.material.dispose();
+      types?.dispose();
     },
   };
 }

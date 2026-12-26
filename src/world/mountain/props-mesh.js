@@ -5,9 +5,14 @@ import * as THREE from 'three';
 import { palette } from '../look/palette.js';
 import { box, castsShadow, mergeParts, partsMaterial } from '../look/parts.js';
 import { pineMaterial } from '../../look/pine.js';
-import { ROCK_KEYS, rockGeometry, twigGeometry } from '../../look/rocks.js';
+import { ROCK_KEYS, rockGeometry, stoneGeometry, twigGeometry } from '../../look/rocks.js';
+
+import { BOULDER, CRAG, OLD_STONE, STONE, STONES } from './dressing/shapes.js';
 
 /** @typedef {import('./props.js').SpotSet} SpotSet */
+
+/** The dressing's little stones are drawn within this many metres. */
+const STONE_REACH = 85;
 
 /** A two-storey wooden lodge with a steep snowy roof, front (door) facing +z. */
 function lodgeGeometry() {
@@ -55,19 +60,27 @@ export function createPropsMesh(group, spots, tuning) {
    * @param {() => number} radius metres @param {number} max most copies
    * @param {[number, number, number]} shape stretch across, up and along
    * @param {number} sink share of its size pushed into the snow
+   * @param {number} [kind] only the dressing's stones of this kind
    */
-  function scatter(set, material, model, radius, max, shape, sink) {
+  function scatter(set, material, model, radius, max, shape, sink, kind = -1) {
     const mesh = new THREE.InstancedMesh(model(), material, max);
     mesh.count = 0;
     mesh.frustumCulled = false;
+    if (kind >= 0) mesh.userData = { dressing: 'stones', kind }; // for the checks
     castsShadow(mesh);
     group.add(mesh);
-    return { set, mesh, model, radius, max, shape, sink };
+    return { set, mesh, model, radius, max, shape, sink, kind };
   }
   const near = [
-    scatter(spots.rocks, mat, () => rockGeometry(R), () => T.rockDrawRadius, 1200, [1, 0.8, 1.1], 0.25),
+    scatter(spots.rocks, mat, () => rockGeometry(R), () => T.rockDrawRadius, 1200, [1, 0.8, 1.1], 0.25, spots.rocks.kinds ? OLD_STONE : -1),
     scatter(spots.scrub, pineMaterial(), () => twigGeometry(R), () => T.scrubDrawRadius, 400, [1, 1, 1], 0.08),
   ];
+  if (spots.rocks.kinds) {
+    for (const [kind, radius, max] of /** @type {[number, () => number, number][]} */ ([
+      [BOULDER, () => T.rockDrawRadius, 500], [CRAG, () => T.rockDrawRadius, 400], [STONE, () => STONE_REACH, 400],
+    ])) near.push(scatter(spots.rocks, mat, () => stoneGeometry(R, kind, STONES[kind]), radius, max, [1, 1, 1], 0, kind));
+  }
+  const tilt = new THREE.Quaternion(), up = new THREE.Vector3();
   const keyOf = () => ROCK_KEYS.map((k) => R[k]).join();
   let key = keyOf();
 
@@ -97,15 +110,17 @@ export function createPropsMesh(group, spots, tuning) {
       }
       if (Math.hypot(x - lastX, z - lastZ) < 25) return;
       lastX = x; lastZ = z;
-      for (const { set, mesh, radius, max, shape, sink } of near) {
+      for (const { set, mesh, radius, max, shape, sink, kind } of near) {
         const r = radius(), d = set.data;
         set.near(x, z, r, list);
         let n = 0;
         for (const t of list) {
+          if (kind >= 0 && set.kinds?.[t] !== kind) continue;
           if ((d[t * 5] - x) ** 2 + (d[t * 5 + 1] - z) ** 2 > r * r) continue;
           const size = d[t * 5 + 3];
           p.set(d[t * 5], d[t * 5 + 2] - sink * size, d[t * 5 + 1]);
           q.setFromAxisAngle(yAxis, d[t * 5 + 4]);
+          if (kind > OLD_STONE && set.tilts) q.premultiply(tilt.setFromUnitVectors(yAxis, up.fromArray(set.tilts, t * 3)));
           s.set(size * shape[0], size * shape[1], size * shape[2]);
           mesh.setMatrixAt(n, m.compose(p, q, s));
           if (++n >= max) break;
@@ -115,6 +130,6 @@ export function createPropsMesh(group, spots, tuning) {
       }
     },
     reset() { lastX = Infinity; },
-    get rockCount() { return near[0].mesh.count; },
+    get rockCount() { return near.reduce((a, k) => a + (k.set === spots.rocks ? k.mesh.count : 0), 0); },
   };
 }

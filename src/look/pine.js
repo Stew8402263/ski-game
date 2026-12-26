@@ -42,8 +42,9 @@ export const PINE_KEYS = /** @type {(keyof PineSettings)[]} */ ([
  * @param {number} a direction around the trunk
  * @param {number} len @param {number} droop @param {number} tipDroop radians
  * @param {number} width @param {number} fold @param {THREE.Color} c
+ * @param {THREE.Color} [inner] the half nearer the trunk (snow lying on it)
  */
-function blade(pos, col, b, a, len, droop, tipDroop, width, fold, c) {
+function blade(pos, col, b, a, len, droop, tipDroop, width, fold, c, inner = c) {
   const ux = Math.cos(a), uz = Math.sin(a); // outward
   const sx = -uz, sz = ux; // sideways
   const d1x = ux * Math.cos(droop), d1y = -Math.sin(droop), d1z = uz * Math.cos(droop);
@@ -62,23 +63,31 @@ function blade(pos, col, b, a, len, droop, tipDroop, width, fold, c) {
   const l1 = edge(B, d1, h, w1), r1 = edge(B, d1, h, -w1);
   const l2 = edge(k, d2v, h * 0.9, w2), r2 = edge(k, d2v, h * 0.62, -w2);
   const tris = [B, l1, k, B, k, r1, l1, l2, t, l1, t, k, k, t, r2, k, r2, r1];
-  for (const v of tris) {
+  tris.forEach((v, i) => {
+    const q = i < 6 ? inner : c;
     pos.push(v[0], v[1], v[2]);
-    col.push(c.r, c.g, c.b);
-  }
+    col.push(q.r, q.g, q.b);
+  });
 }
 
 /**
  * How each level of detail simplifies the model: share of the tiers and
  * blades kept, how much wider the blades get to fill the gaps, triangles per
  * blade, and sides of the trunk. 0 = full (406 triangles), 1 = a few trees
- * away (about 76), 2 = far forest (about 30).
+ * away (about 76), 2 = far forest (about 30), 3 = the far side of the
+ * mountain (about 14; only with the saved dressing, which has more trees).
  */
 const DETAIL = [
   { tiers: 1, blades: 1, wide: 1, tris: 6, sides: 5 },
   { tiers: 0.64, blades: 0.84, wide: 1.6, tris: 2, sides: 3 },
   { tiers: 0.45, blades: 0.84, wide: 2.6, tris: 1, sides: 3 },
+  { tiers: 0.36, blades: 0.5, wide: 4.6, tris: 1, sides: 0 },
 ];
+
+/** Snow lying on a snow-laden pine: its colour, the share of blades that hold some, and how far out it reaches (share of the blade). */
+const LADEN = { color: 0xf0eefa, share: 0.72, green: 0.28 };
+/** Dead trees: bare wood, a stouter trunk, and stubs of branches. */
+const DEAD = { color: 0x7d5a4a, tip: 0xa58a78, trunkWidth: 0.017, branches: 13, length: 0.13 };
 
 /**
  * A simpler blade for trees further away: a flat wedge of one or two triangles.
@@ -103,10 +112,11 @@ function flatBlade(pos, col, b, a, len, droop, width, fold, c, tris) {
  * The pine model, 1 m tall, its trunk's foot at the origin.
  * @param {PineSettings} P
  * @param {number} [seed]
- * @param {0 | 1 | 2} [detail] 0 = full, 1 and 2 = simpler, for trees further away
+ * @param {0 | 1 | 2 | 3} [detail] 0 = full, 1 to 3 = simpler, for trees further away
+ * @param {boolean} [laden] with snow lying on its branches
  * @returns {THREE.BufferGeometry}
  */
-export function pineGeometry(P, seed = 3, detail = 0) {
+export function pineGeometry(P, seed = 3, detail = 0, laden = false) {
   const D = DETAIL[detail];
   const rnd = random(seed);
   /** @type {number[]} */
@@ -114,6 +124,7 @@ export function pineGeometry(P, seed = 3, detail = 0) {
   /** @type {number[]} */
   const col = [];
   const light = new THREE.Color(P.needleLight), dark = new THREE.Color(P.needleDark), c = new THREE.Color();
+  const snow = new THREE.Color(LADEN.color), inner = new THREE.Color();
   const tiers = Math.max(1, Math.round(P.tiers * D.tiers)), per = Math.max(1, Math.round(P.blades * D.blades));
   const j = P.jitter;
   const at = new THREE.Vector3();
@@ -129,19 +140,63 @@ export function pineGeometry(P, seed = 3, detail = 0) {
       const droop = (P.droopDeg + (rnd() - 0.5) * j * 30) * deg;
       c.copy(dark).lerp(light, rnd());
       at.set(0, y + (rnd() - 0.5) * j * 0.04, 0);
-      if (detail === 0) blade(pos, col, at, a, l, droop, P.tipDroopDeg * deg, l * P.bladeWidth, P.fold, c);
+      inner.copy(c);
+      if (laden && rnd() < LADEN.share) {
+        inner.copy(snow);
+        if (detail > 0) c.lerp(snow, 1 - LADEN.green - 0.2 * rnd());
+      }
+      if (detail === 0) blade(pos, col, at, a, l, droop, P.tipDroopDeg * deg, l * P.bladeWidth, P.fold, c, inner);
       else flatBlade(pos, col, at, a, l, droop + (P.tipDroopDeg / 2) * deg, l * P.bladeWidth * D.wide, P.fold, c, D.tris);
     }
   }
-  // The trunk: a thin taper from the snow to the top.
-  const trunk = new THREE.CylinderGeometry(P.trunkWidth * 0.25, P.trunkWidth, 1, D.sides, 1, true).toNonIndexed();
+  addTrunk(pos, col, P.trunkWidth, D.sides, c.set(P.trunkColor));
+  return finish(pos, col);
+}
+
+/**
+ * The trunk: a thin taper from the snow to the top, or with 0 sides, just two crossed slivers.
+ * @param {number[]} pos @param {number[]} col @param {number} width radius at the ground @param {number} sides @param {THREE.Color} c
+ */
+function addTrunk(pos, col, width, sides, c) {
+  if (!sides) {
+    const w = width * 1.4;
+    pos.push(-w, 0, 0, w, 0, 0, 0, 1, 0, 0, 0, -w, 0, 0, w, 0, 1, 0);
+    for (let i = 0; i < 6; i++) col.push(c.r, c.g, c.b);
+    return;
+  }
+  const trunk = new THREE.CylinderGeometry(width * 0.25, width, 1, sides, 1, true).toNonIndexed();
   trunk.translate(0, 0.5, 0);
   const tp = trunk.getAttribute('position');
-  c.set(P.trunkColor);
   for (let i = 0; i < tp.count; i++) {
     pos.push(tp.getX(i), tp.getY(i), tp.getZ(i));
     col.push(c.r, c.g, c.b);
   }
+}
+
+/**
+ * A dead tree, 1 m tall: a bare, weathered trunk with stubs of branches.
+ * @param {0 | 1} detail 0 = close by, 1 = further away
+ * @param {number} [seed]
+ */
+export function snagGeometry(detail, seed = 5) {
+  const rnd = random(seed);
+  /** @type {number[]} */ const pos = [];
+  /** @type {number[]} */ const col = [];
+  const wood = new THREE.Color(DEAD.color), tip = new THREE.Color(DEAD.tip), c = new THREE.Color(), at = new THREE.Vector3();
+  const n = detail ? Math.round(DEAD.branches / 2) : DEAD.branches;
+  for (let i = 0; i < n; i++) {
+    const f = i / n, y = 0.24 + 0.68 * f;
+    at.set(0, y, 0);
+    const len = DEAD.length * (1.15 - 0.75 * f) * (0.6 + 0.8 * rnd());
+    // Thin strips, some drooping and some reaching up.
+    flatBlade(pos, col, at, i * 2.39996 + rnd(), len, (rnd() - 0.35) * 1.1, detail ? 0.022 : 0.016, 0.6, c.copy(wood).lerp(tip, rnd()), detail ? 1 : 2);
+  }
+  addTrunk(pos, col, DEAD.trunkWidth, detail ? 3 : 5, wood);
+  return finish(pos, col);
+}
+
+/** @param {number[]} pos @param {number[]} col */
+function finish(pos, col) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

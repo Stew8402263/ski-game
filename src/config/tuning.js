@@ -10,6 +10,8 @@ import { mountainTuning } from './tuning-mountain.js';
 import { lookTuning } from './tuning-look.js';
 import { clipmapTuning } from './tuning-clipmap.js';
 import { skyTuning } from './tuning-sky.js';
+import { splatTuning } from './tuning-splat.js';
+import { iblTuning } from './tuning-ibl.js';
 
 export const tuning = {
   physics: {
@@ -384,6 +386,8 @@ export const tuning = {
   ...lookTuning,
   ...clipmapTuning,
   ...skyTuning,
+  ...splatTuning,
+  ...iblTuning,
 };
 
 /** @typedef {typeof tuning} Tuning */
