@@ -48,8 +48,9 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 
 Run these at the same time where possible:
 
-- `npm run check` and `npm test` (includes the feel test, `tests/feel-baseline.test.js`: fixed inputs on every route must end within 1 mm of version 0.16.0. Never re-record it to make a graphics change pass.)
+- `npm run check` and `npx vitest run --dir tests` (`--dir` keeps out agents' unfinished copies in `.claude/worktrees`; includes the feel test, `tests/feel-baseline.test.js`: fixed inputs on every route must end within 1 mm of version 0.16.0. Never re-record it to make a graphics change pass.)
 - `node scripts/mountain/sim.mjs --many=20`, `drops.mjs`, `ski-routes.mjs`, `features.mjs`
+- `node scripts/graphics/sky.mjs` (banding, presets, haze on every material exactly once)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
 - `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0`) every number must be 0.00.
 - `python3 scripts/graphics/sheet.py out.jpg --cols=3 a.jpg b.jpg …` puts pictures side by side.
@@ -59,7 +60,7 @@ Run these at the same time where possible:
 - [x] Phase 0: baseline pictures (`reference/graphics/baseline/`), feel test, Graphics Test panel (hold the pause button), protected mask, shared formats
 - [ ] Wave 1: A erosion
 - [ ] Wave 1: B clipmaps
-- [ ] Wave 1: C sky
+- [x] Wave 1: C sky (merged; `look.atmosphere`, typedef in `src/look/atmosphere/index.js`)
 - [ ] **Stop: Corey skis the new terrain and approves it**
 - [ ] Wave 2: D splatting, E wave function collapse, F image-based light
 - [ ] Wave 3: G sun rays, H performance, I reviewer
@@ -72,3 +73,6 @@ Run these at the same time where possible:
 
 - Trees and rocks are placed at start-up from `forestMask` and a hash (`masks.js`, `props.js`); collisions read the same list.
 - Graphics marked `reload` in `src/core/graphics.js` restart the game at the same spot.
+- Any material made after `look.adopt()` needs `look.atmosphere.attach(material)`, or it misses the haze.
+- For F (light): midday is the flattest preset (relief hard to see from above); golden hour's snow ripples are a bit busy; snow keeps a slight lavender tint from `lookSnow.color`.
+- For G (rays): there are no clouds yet.
