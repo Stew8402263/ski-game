@@ -108,7 +108,7 @@ export const viewTuning = {
     /** Never drop the pixel ratio below this. */
     minPixelRatio: 1,
     /** How much the pixel ratio drops each time the frame rate is too low. */
-    pixelRatioStep: 0.25,
+    pixelRatioStep: 0.1,
     /**
      * Most frames drawn per second. 120 matches the iPhone's ProMotion screen
      * (if Safari allows it); 60 saves battery. Physics is 120 steps a second either way.
