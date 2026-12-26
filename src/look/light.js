@@ -31,6 +31,21 @@ export function sunDirection(azimuthDeg, elevationDeg, out) {
 }
 
 /**
+ * The sun's shadow map. Three.js would make the same, but with a full-colour
+ * picture that nothing reads; this one takes a quarter of that (the least a
+ * picture can have), 12 MB less at 2048 × 2048.
+ * @param {number} size
+ */
+function shadowMap(size) {
+  const map = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat });
+  const depth = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+  depth.compareFunction = THREE.LessEqualCompare;
+  depth.minFilter = depth.magFilter = THREE.LinearFilter;
+  map.depthTexture = depth;
+  return map;
+}
+
+/**
  * @param {THREE.Scene} scene
  * @param {THREE.WebGLRenderer} renderer
  * @param {Tuning} tuning read live each frame
@@ -102,7 +117,7 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
         mapSize = size;
         sun.shadow.mapSize.set(size, size);
         sun.shadow.map?.dispose();
-        sun.shadow.map = null;
+        sun.shadow.map = shadowMap(size);
       }
       sun.shadow.radius = S.softness;
       sun.shadow.bias = (S.bias * SUN_BACK) / back; // the bias counts in shares of the shadow's depth

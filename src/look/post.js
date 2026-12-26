@@ -40,6 +40,7 @@ export function createPost(renderer, tuning, tone = null, rays = null) {
     target = new THREE.WebGLRenderTarget(size.x, size.y, {
       samples, type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace,
       minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+      resolveDepthBuffer: false, storeMultisampledDepthBuffer: false, // nothing reads the depth afterwards
     });
     return target;
   }

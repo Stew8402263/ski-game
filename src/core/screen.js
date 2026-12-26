@@ -35,8 +35,8 @@ export function createScreen(opts) {
   const probe = /** @type {HTMLElement} */ (document.getElementById('safe-probe'));
   const root = document.documentElement;
   let dirty = true;
-  /** Lower pixel-ratio limit set when the frame rate drops (see core/quality.js). */
-  let cap = Infinity;
+  /** Lower pixel-ratio limit for a layout, from the quality level (core/quality.js). @type {(layout: import('./layout.js').LayoutName, full: number) => number} */
+  let capFor = (_layout, full) => full;
   /** @type {Array<(info: ScreenInfo, prev: ScreenInfo | null) => void>} */
   const listeners = [];
   /** @type {ScreenInfo} */
@@ -54,7 +54,7 @@ export function createScreen(opts) {
     const cs = getComputedStyle(probe);
     const px = (/** @type {string} */ v) => parseFloat(v) || 0;
     const screen = window.screen;
-    const layout = pickLayout(width, height, opts.layout);
+    const layout = pickLayout(width, height, opts.layout), full = Math.min(dpr, opts.maxPixelRatio);
     const safe = {
       top: px(cs.paddingTop), right: px(cs.paddingRight),
       bottom: px(cs.paddingBottom), left: px(cs.paddingLeft),
@@ -65,7 +65,7 @@ export function createScreen(opts) {
       screenWidth: screen.width,
       screenHeight: screen.height,
       devicePixelRatio: dpr,
-      pixelRatio: Math.min(dpr, opts.maxPixelRatio, cap),
+      pixelRatio: Math.min(full, capFor(layout, full)),
       layout,
       fold: foldLine(layout, width, height, opts.layout, safe.top),
       turn: screen.orientation ? screen.orientation.angle : 0,
@@ -109,8 +109,10 @@ export function createScreen(opts) {
         for (const fn of listeners) fn(info, prev);
       }
     },
-    /** Caps the pixel ratio below the usual limit (to keep the frame rate up). @param {number} c */
-    setPixelCap(c) { cap = c; dirty = true; },
+    /** Caps the pixel ratio below the usual limit (to keep the frame rate up), layout by layout. @param {typeof capFor} fn */
+    capWith(fn) { capFor = fn; dirty = true; },
+    /** Looks at the screen again on the next frame, e.g. when the cap has changed. */
+    recheck() { dirty = true; },
     /** Forces every listener to run once with the current info. */
     emit() { for (const fn of listeners) fn(info, null); },
   };

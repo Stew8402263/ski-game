@@ -146,6 +146,8 @@ export function createMountain(scene, tuning, snowSurface, graphics) {
       propsMesh.update(x, z);
     },
     rebuild() {},
+    /** From the quality level: draw only this share of the far trees. */
+    setFarTrees: treesMesh.setFar,
     /** Your cabin while riding (null hides it). @param {{ x: number, y: number, z: number } | null} at @param {number} [yaw] */
     setRider: (at, yaw) => liftsMesh.setRider(at, yaw),
     /** For the debug overlay. */

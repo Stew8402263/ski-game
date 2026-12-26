@@ -61,7 +61,8 @@ export function createRays({ scene, renderer, tuning, graphics, air, dome }) {
       rays.strength = 0;
       // Always marked, on or off, so its shader never has to be made again. The colours don't change.
       if (dome && graphics.sky) markSky(/** @type {THREE.Material} */ (dome.material));
-      if (!graphics.rays || !graphics.sky || !(share > 0)) { shafts.hide(); return; }
+      // Even with no strength allowed they're drawn once, so their shaders are ready if that changes.
+      if (!graphics.rays || !graphics.sky || (!(share > 0) && warmed)) { shafts.hide(); return; }
       const P = tuning[RAYS_GROUPS[graphics.skyPreset]];
       tint.setHex(P.tint).multiply(air.sunColor);
 

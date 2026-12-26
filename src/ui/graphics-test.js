@@ -3,6 +3,7 @@
 // While the full panel is up the skier waits, so you can compare before and
 // after from one spot. "Ski" shrinks it to a small counter that stays up.
 import { TECHNIQUES, SKY_PRESETS, saveGraphics } from '../core/graphics.js';
+import { QUALITY_LEVELS } from '../core/quality-steps.js';
 
 /** Seconds between updates of the numbers. */
 const REFRESH = 0.5;
@@ -12,6 +13,7 @@ const REFRESH = 0.5;
  * @param {string} o.version
  * @param {import('../core/graphics.js').Graphics} o.graphics changed live
  * @param {ReturnType<typeof import('../core/frame-stats.js').createFrameStats>} o.stats
+ * @param {() => string} o.describe lines about the quality level, for Copy results
  * @param {() => { layout: string, res: string, draws: number, tris: number, quality: string, ratio: number }} o.now
  * @param {() => void} o.onChange a live switch changed
  * @param {() => void} o.onRestart a switch changed that needs the world rebuilt
@@ -26,8 +28,9 @@ export function createGraphicsTest(o) {
   el.innerHTML = `
     <div class="gt-head"><span class="gt-title">Graphics Test</span><button data-act="ski">Ski</button><button data-act="close" aria-label="Close">✕</button></div>
     <div class="gt-nums"></div>
-    <div class="gt-body">${yes}
-      <div class="gt-row gt-sky"><span>Time of day</span><div class="gt-seg">${SKY_PRESETS.map((p) => `<button data-sky="${p.id}">${p.label}</button>`).join('')}</div></div>
+    <div class="gt-body">
+      <div class="gt-row gt-quality"><span>Quality</span><div class="gt-seg">${QUALITY_LEVELS.map((q) => `<button data-quality="${q.id}">${q.label}</button>`).join('')}</div></div>
+      <div class="gt-row gt-sky"><span>Time of day</span><div class="gt-seg">${SKY_PRESETS.map((p) => `<button data-sky="${p.id}">${p.label}</button>`).join('')}</div></div>${yes}
     </div>
     <div class="gt-foot"><button data-act="copy">Copy results</button><button data-act="reset">Restart counting</button></div>`;
   document.body.appendChild(el);
@@ -55,6 +58,7 @@ export function createGraphicsTest(o) {
       b.setAttribute('aria-checked', String(on));
     }
     for (const b of el.querySelectorAll('[data-sky]')) b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.sky === graphics.skyPreset);
+    for (const b of el.querySelectorAll('[data-quality]')) b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.quality === graphics.quality);
     /** @type {HTMLElement} */ (el.querySelector('.gt-sky')).style.display = TECHNIQUES.some((t) => t.id === 'sky' && t.ready) ? '' : 'none';
   }
   function draw() {
@@ -68,7 +72,7 @@ export function createGraphicsTest(o) {
     const n = o.now();
     const on = TECHNIQUES.filter((t) => t.ready).map((t) => `${t.id} ${graphics[t.id] ? 'on' : 'OFF'}`).join(', ');
     return [`Ski game graphics test, version ${o.version}`, `Switches: ${on || 'none built yet'}; sky ${graphics.skyPreset}`,
-      ...stats.lines(), `Quality: ${n.quality}`, `Device ratio ${window.devicePixelRatio}, ${navigator.userAgent}`].join('\n');
+      ...stats.lines(), `Quality: ${n.quality}`, o.describe(), `Device ratio ${window.devicePixelRatio}, ${navigator.userAgent}`].join('\n');
   }
   function copy() {
     const text = results(), btn = /** @type {HTMLElement} */ (el.querySelector('[data-act="copy"]'));
@@ -95,7 +99,8 @@ export function createGraphicsTest(o) {
     const tech = TECHNIQUES.find((t) => t.id === b.dataset.tech);
     if (tech) graphics[tech.id] = !graphics[tech.id];
     if (b.dataset.sky) graphics.skyPreset = /** @type {import('../core/graphics.js').SkyPreset} */ (b.dataset.sky);
-    if (tech || b.dataset.sky) {
+    if (b.dataset.quality) graphics.quality = /** @type {import('../core/quality-steps.js').QualityLevel} */ (b.dataset.quality);
+    if (tech || b.dataset.sky || b.dataset.quality) {
       saveGraphics(graphics);
       stats.reset(); // numbers from before and after a change never mix
       refresh();
