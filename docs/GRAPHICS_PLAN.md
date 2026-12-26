@@ -49,7 +49,7 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
 | G sun rays | `src/look/rays/**`, `src/look/post.js`, `src/look/composite.js`, `src/look/world-look.js`, `src/config/tuning-rays.js`, `scripts/graphics/rays.mjs`, `tests/rays.test.js` | merged |
 | H performance | `src/core/quality.js`, `screen.js`, `loop.js`, `frame-stats.js`, `src/main.js`, `src/look/light.js`, `src/look/blur.js`, `src/world/mountain/trees-mesh.js`, `src/ui/graphics-test.js`, `css/graphics.css`, `src/config/tuning-quality.js`, `scripts/graphics/perf.mjs`, `tests/quality.test.js`, `tests/perf.test.js` | merged |
-| I reviewer | reads everything, changes nothing | done twice |
+| I reviewer | reads everything, changes nothing | done; last look found no failures |
 
 ## Checks after every merge
 
@@ -83,7 +83,7 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] **Stop: Corey published wave 2 (0.18.0), sent the first phone numbers (below) and said to start wave 3.** Before and after pictures are in `reference/graphics/wave2/`.
 - [x] Wave 3: G sun rays (merged; two small passes in golden light when the sun is in reach, 242 soft shafts between trees in one draw call)
 - [x] Wave 3: H performance (merged; High, Medium, Low and Auto, shaders made ready behind the start screen, recovery from a lost picture, better Copy results)
-- [ ] Wave 3: I reviewer: two reviews done, their fixes made (below)
+- [ ] Wave 3: I reviewer: three looks done, the last with no failures; fixes below
 - [ ] **Corey tries wave 3 (0.19.0)** and sends new phone results from all three layouts.
 
 First review, and what was done:
