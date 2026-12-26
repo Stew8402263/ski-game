@@ -76,8 +76,9 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
      * @param {THREE.Camera} camera @param {THREE.Vector3} focus the skier
      * @param {import('./atmosphere/index.js').Atmosphere | null} [air] the physical sky, when it sets the light
      * @param {import('./ibl/index.js').Ibl | null} [ibl] takes over the sky light while its switch is on
+     * @param {number} [sharpness] the shadow map's size ×, from the quality level
      */
-    update(camera, focus, air = null, ibl = null) {
+    update(camera, focus, air = null, ibl = null, sharpness = 1) {
       const back = air ? SUN_BACK_SKY : SUN_BACK;
       sun.color.setHex(T.sunColor);
       sun.intensity = T.sunIntensity;
@@ -96,7 +97,7 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
 
       ibl?.update(sun, hemi, dir, air);
 
-      const size = Math.round(S.mapSize);
+      const size = Math.round(S.mapSize * sharpness);
       if (size !== mapSize) {
         mapSize = size;
         sun.shadow.mapSize.set(size, size);

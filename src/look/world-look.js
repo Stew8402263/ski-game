@@ -11,6 +11,14 @@ import { createPost } from './post.js';
 import { createFlakes } from './flakes.js';
 import { createAtmosphere, PRESET_GROUPS } from './atmosphere/index.js';
 import { createIbl, iblPreset, IBL_GROUPS } from './ibl/index.js';
+import { createRays } from './rays/index.js';
+
+/**
+ * What the quality level allows (core/quality.js decides, main.js passes it on).
+ * @typedef {object} LookQuality
+ * @property {number} rays 0 = no sunbeams, 1 = all of them
+ * @property {number} shadow the shadow map's size × (1 = as the slider says)
+ */
 
 /**
  * The tuning as the picture pipeline should see it: the same live object, but
@@ -88,6 +96,8 @@ export function createWorldLook(o) {
   const sky = createSky(scene, tuning, o.far * 0.9, atmosphere);
   const ibl = createIbl(scene, tuning, graphics);
   const flakes = createFlakes(scene, tuning);
+  /** @type {LookQuality} */ const allowed = { rays: 1, shadow: 1 };
+  const rays = createRays();
   const post = createPost(o.renderer, gradeWithSky(tuning, graphics), snowTone(tuning, graphics));
   return {
     /** The sun and sky, for anything else that needs them (see atmosphere/index.js). */
@@ -120,13 +130,16 @@ export function createWorldLook(o) {
     update(camera, focus, frameTime, pixelRatio) {
       camera.updateMatrixWorld(); // the shadow fit needs this frame's view
       atmosphere.update(graphics.skyPreset, graphics.sky);
-      light.update(camera, focus, graphics.sky ? atmosphere : null, ibl);
+      light.update(camera, focus, graphics.sky ? atmosphere : null, ibl, allowed.shadow);
+      if (graphics.rays && allowed.rays > 0) rays.update(camera, focus, frameTime);
       if (graphics.sky) sky.updateAir(camera);
       else sky.update(camera, /** @type {THREE.Fog} */ (scene.fog));
       flakes.update(camera, frameTime, pixelRatio);
     },
     /** @param {THREE.Camera} camera */
     render(camera) { post.render(scene, camera); },
+    /** @param {Partial<LookQuality>} q live, from the quality level */
+    setQuality(q) { Object.assign(allowed, q); },
     /** Whether the edge blur is drawing now. */
     get blurOn() { return post.blurOn; },
     /** @param {boolean} v false turns the edge blur off to save time */

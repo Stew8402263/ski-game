@@ -47,7 +47,9 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | D splatting | `src/look/splat/**`, `src/look/snow.js`, `src/config/tuning-splat.js`, `scripts/graphics/splat.mjs`, `tests/splat.test.js` | merged |
 | E wave function collapse | `src/world/mountain/dressing/**`, `scripts/bake/dressing.mjs`, `scripts/bake/dressing/**`, `trees-mesh.js`, `props-mesh.js`, `props.js`, `masks.js` (all in `src/world/mountain/`), `src/look/pine.js`, `src/look/rocks.js`, `scripts/graphics/dressing.mjs`, `tests/dressing.test.js` | merged |
 | F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
-| G sun rays, H performance, I reviewer | wave 3 | |
+| G sun rays | `src/look/rays/**`, `src/look/post.js`, `src/look/composite.js`, `src/look/world-look.js`, `src/config/tuning-rays.js`, `scripts/graphics/rays.mjs`, `tests/rays.test.js` | working |
+| H performance | `src/core/quality.js`, `screen.js`, `loop.js`, `frame-stats.js`, `src/main.js`, `src/look/light.js`, `src/look/blur.js`, `src/world/mountain/trees-mesh.js`, `src/ui/graphics-test.js`, `css/graphics.css`, `src/config/tuning-quality.js`, `scripts/graphics/perf.mjs`, `tests/quality.test.js`, `tests/perf.test.js` | working |
+| I reviewer | reads everything, changes nothing | after G and H |
 
 ## Checks after every merge
 
@@ -76,12 +78,20 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] Wave 2: F image-based light (merged; `look.ibl`, 64 KB of textures)
 - [x] Wave 2: D splatting (merged; two 381 × 561 maps and two 256² patterns, about 3 MB; ice reflects the sky through `iblIce`)
 - [x] Wave 2: E wave function collapse (merged; 5,353 trees, 824 stones, ten off-run lines, six natural kickers, seed 15, saved in 64 KB)
-- [ ] **Stop: Corey tries wave 2 (0.18.0).** Before and after pictures are in `reference/graphics/wave2/`. Don't start wave 3 until Corey says so.
+- [x] **Stop: Corey published wave 2 (0.18.0), sent the first phone numbers (below) and said to start wave 3.** Before and after pictures are in `reference/graphics/wave2/`.
 - [ ] Wave 3: G sun rays, H performance, I reviewer
 
 ## Budgets (adjust after Corey's phone results)
 
 60 fps on all three layouts; 150 draw calls; 300,000 triangles; 150 MB of textures. At version 0.16.0 the fixed spots take 40 to 64 draw calls and 51,000 to 195,000 triangles. The phone's fps with the 0.16.0 look was never confirmed.
+
+Phone results so far (Copy results):
+
+| Version | Layout | Sky | fps | Slowest 1% | Slowest frame | Code | Draws, triangles | Pixels |
+|---|---|---|---|---|---|---|---|---|
+| 0.18.0, everything on | inner-upright, 86 s | golden | 58.2 | 28.5 ms | 140 ms | 1.8 ms | 60, 218k | 1338 × 1738 |
+
+The quality line read `cap 60↓  blur ok  ratio ok`: it tried for 120, fell back to 60 and needed nothing more. The outer screen and inner-sideways aren't measured yet.
 
 ## Notes for later waves
 
