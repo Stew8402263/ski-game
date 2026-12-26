@@ -1,7 +1,9 @@
 // The skier for the matched look: our own character (teal quilted jacket,
 // orange bobble hat, navy trousers), with rounded, smoothly shaded shapes, a
 // low crouch and arms held out with the poles trailing. Three meshes (body,
-// head, skis) like today's skier, so createSkier() can animate it.
+// head, skis) like today's skier, so createSkier() can animate it. While the
+// light comes from the sky (ibl/), the box goggles become a curved, mirrored
+// visor and the colours glow a little more against the snow.
 import * as THREE from 'three';
 import { cyl, box, mergeParts } from '../world/look/parts.js';
 import { createSkier } from '../skier/skier.js';
@@ -49,8 +51,18 @@ function limb(a, b, r, color) {
   return { geo, at: [mid.x, mid.y, mid.z], color };
 }
 
-/** @param {FigureSettings} F */
-export function figureGeometry(F) {
+/** Radians each way from straight ahead that the visor wraps round, and its top and bottom (radians from the head's top). */
+const VISOR = { round: 1.2, top: 1.5, bottom: 2.02 };
+
+/** A curved piece of the visor, facing forwards (-z). @param {number} r radius @param {number} grow how much further its edges go, radians */
+const visorPart = (r, grow) => new THREE.SphereGeometry(r, 14, 4, Math.PI * 1.5 - VISOR.round - grow, 2 * (VISOR.round + grow),
+  VISOR.top - grow, VISOR.bottom - VISOR.top + 2 * grow);
+
+/**
+ * @param {FigureSettings} F
+ * @param {boolean} [visor] a mirrored visor instead of the plain goggles; its lens is marked by the `lens` attribute
+ */
+export function figureGeometry(F, visor = false) {
   const v = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => new THREE.Vector3(x, y, z);
   const tip = THREE.MathUtils.degToRad(F.crouchDeg);
   const hip = v(0, HIP, 0.16);
@@ -80,14 +92,22 @@ export function figureGeometry(F) {
   const body = mergeParts(parts);
 
   const ball = (/** @type {number} */ r) => new THREE.SphereGeometry(r, 12, 8);
+  /** @type {import('../world/look/parts.js').Part[]} */
+  const goggles = visor
+    ? [{ geo: visorPart(0.166, 0.08), color: 0x2b2f3a }, { geo: visorPart(0.176, 0), color: 0x2b2f3a }]
+    : [{ geo: box(0.24, 0.08, 0.08), at: [0, -0.02, -0.12], color: 0x2b2f3a }];
   const head = mergeParts([
     { geo: new THREE.TorusGeometry(0.11, 0.05, 6, 12), at: [0, -0.13, 0.04], rot: [Math.PI / 2 - tip * 0.6, 0, 0], color: F.gloves },
     { geo: ball(0.145), color: 0xd9a583 },
     { geo: ball(0.17), at: [0, 0.05, 0.03], rot: [-0.2, 0, 0], scale: [1, 0.86, 1], color: F.hat },
     { geo: new THREE.TorusGeometry(0.15, 0.032, 6, 14), at: [0, 0.03, 0.02], rot: [Math.PI / 2 - 0.2, 0, 0], color: 0xe8dcd0 },
     { geo: ball(0.065), at: [0, 0.22, 0], color: 0xe8dcd0 },
-    { geo: box(0.24, 0.08, 0.08), at: [0, -0.02, -0.12], color: 0x2b2f3a },
+    ...goggles,
   ]);
+  if (visor) {
+    const all = head.getAttribute('position').count, lens = goggles[1].geo.index?.count ?? 0; // the lens comes last
+    head.setAttribute('lens', new THREE.Float32BufferAttribute(new Float32Array(all).fill(1, all - lens), 1));
+  }
 
   /** @type {import('../world/look/parts.js').Part[]} */
   const skiParts = [];
@@ -102,15 +122,59 @@ export function figureGeometry(F) {
 }
 
 /**
+ * Lets a skier material use the light from the sky, once `adopt` in
+ * world-look.js hands it over: a little more soft light and, on the head,
+ * the visor's reflection. Without it the material stays as three.js made it.
+ * @param {THREE.MeshLambertMaterial} mat @param {boolean} head
+ * @param {(ibl: import('./ibl/index.js').Ibl) => void} [got]
+ */
+function skyLit(mat, head, got) {
+  mat.userData.useIbl = (/** @type {import('./ibl/index.js').Ibl} */ ibl) => {
+    delete mat.userData.useIbl;
+    got?.(ibl);
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, ibl.uniforms);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${ibl.glsl}\nuniform float uIblSkier;`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          if (uIblOn > 0.5) reflectedLight.indirectDiffuse *= uIblSkier;`);
+      if (!head) return;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float lens; varying float vLens;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLens = lens;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying float vLens; uniform vec3 uIblSun, uIblSunLight, uIblGoggles, uIblLens;`)
+        .replace('#include <opaque_fragment>', `if (uIblOn > 0.5 && vLens > 0.5) {
+            vec3 toEye = normalize(vViewPosition);
+            vec3 back = (vec4(reflect(-toEye, normal), 0.0) * viewMatrix).xyz;
+            float edge = 1.0 - clamp(dot(normal, toEye), 0.0, 1.0);
+            float shine = mix(uIblGoggles.x, 1.0, edge * edge * edge * edge * edge);
+            outgoingLight = mix(outgoingLight, iblReflect(back, uIblGoggles.y) * mix(uIblLens, vec3(1.0), edge), shine);
+            outgoingLight += uIblSunLight * uIblGoggles.z * pow(max(dot(back, uIblSun), 0.0), 220.0);
+          }
+          #include <opaque_fragment>`);
+    };
+    mat.customProgramCacheKey = () => (head ? 'look-skier-head' : 'look-skier');
+    mat.needsUpdate = true;
+  };
+}
+
+/**
  * The figure as meshes createSkier() can animate, rebuilt when its settings change.
  * @param {FigureSettings} F
  */
 export function createFigure(F) {
   // "Transparent" only so it's drawn after the ski tracks: skis cover their own grooves.
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
+  const headMat = mat.clone(); // its own, for the visor
+  /** @type {import('./ibl/index.js').Ibl | null} */ let ibl = null;
+  skyLit(mat, false);
+  skyLit(headMat, true, (got) => { ibl = got; });
   let g = figureGeometry(F);
-  const body = new THREE.Mesh(g.body, mat), head = new THREE.Mesh(g.head, mat), skis = new THREE.Mesh(g.skis, mat);
-  const keyOf = () => FIGURE_KEYS.map((k) => F[k]).join();
+  const body = new THREE.Mesh(g.body, mat), head = new THREE.Mesh(g.head, headMat), skis = new THREE.Mesh(g.skis, mat);
+  const visor = () => ibl !== null && ibl.uniforms.uIblOn.value > 0.5;
+  const keyOf = () => FIGURE_KEYS.map((k) => F[k]).join() + (visor() ? '|visor' : '');
   let key = '';
   return {
     model: { body, head, skis, headAt: g.headAt },
@@ -119,7 +183,7 @@ export function createFigure(F) {
       const k = keyOf();
       if (k === key) return;
       key = k;
-      g = figureGeometry(F);
+      g = figureGeometry(F, visor());
       for (const [mesh, geo] of /** @type {const} */ ([[body, g.body], [head, g.head], [skis, g.skis]])) {
         mesh.geometry.dispose();
         mesh.geometry = geo;
