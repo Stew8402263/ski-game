@@ -1,6 +1,7 @@
 // The last full-screen pass of the matched look: takes the drawn scene,
 // mixes in the blurred copy towards the edges (tilt-shift, see blur.js) and
-// a soft glow, then applies the colour grade, like a photo filter.
+// a soft glow, adds the sunbeams (rays/) while there are any, then applies
+// the colour grade, like a photo filter.
 // Brightness, contrast and saturation; a colour tint for the shadows and one
 // for the highlights; the darkest and brightest colours the picture may
 // reach; a soft vignette; and a little dither so smooth gradients don't
@@ -62,7 +63,9 @@ const vertexShader = /* glsl */ `
   }`;
 
 const fragmentShader = /* glsl */ `
-  uniform sampler2D tScene, tBlur;
+  uniform sampler2D tScene, tBlur, tBeams;
+  uniform float uHasBeams, uBeamsOnSnow, uBeamsOnDark;
+  uniform vec3 uBeams;
   uniform float uHasBlur, uBlur, uFocusY, uClear, uRamp, uEdge, uGlow, uGlowFrom;
   uniform float uExposure, uContrast, uSaturation, uBalance;
   uniform vec3 uShadowTint, uHighlightTint, uLift, uGain;
@@ -89,6 +92,13 @@ const fragmentShader = /* glsl */ `
       float side = uEdge * smoothstep(0.5, 1.0, abs(vUv.x - 0.5) * 2.0);
       c = mix(c, soft, uBlur * max(band, side));
       c += uGlow * max(soft - uGlowFrom, 0.0);
+    }
+    if (uHasBeams > 0.5) {
+      // Light added like a second exposure, so it can't push anything past white. The sky (alpha 0) gets
+      // all of it, snow some, and dark things like trees hardly any: they keep standing out from the snow.
+      float beam = texture2D(tBeams, vUv).r;
+      float solid = mix(uBeamsOnDark, uBeamsOnSnow, smoothstep(0.03, 0.2, dot(c, vec3(0.2126, 0.7152, 0.0722))));
+      c += uBeams * (beam * beam * mix(1.0, solid, texture2D(tScene, vUv).a)) * max(1.0 - c, 0.0);
     }
     c *= uExposure;
     // Contrast around mid grey, done on a log scale like a camera.
@@ -123,6 +133,7 @@ export function createCompositeMaterial() {
     depthTest: false, depthWrite: false,
     uniforms: {
       tScene: { value: null }, tBlur: { value: null },
+      tBeams: { value: null }, uHasBeams: { value: 0 }, uBeamsOnSnow: { value: 1 }, uBeamsOnDark: { value: 1 }, uBeams: { value: new THREE.Color(0, 0, 0) },
       uHasBlur: { value: 0 }, uBlur: { value: 0 }, uFocusY: { value: 0.6 }, uClear: { value: 0.2 }, uRamp: { value: 0.3 },
       uEdge: { value: 0 }, uGlow: { value: 0 }, uGlowFrom: { value: 1 },
       uExposure: { value: 1 }, uContrast: { value: 1 }, uSaturation: { value: 1 }, uBalance: { value: 0 },
@@ -143,9 +154,18 @@ export function createCompositeMaterial() {
  * @param {THREE.Texture | null} blurred the blurred copy, or null when the blur is off
  * @param {number} aspect width / height
  * @param {SnowTone | null} [tone]
+ * @param {{ color: THREE.Color, onSnow: number, onDark: number } | null} [rays] the sunbeams' light, or null for none
+ * @param {THREE.Texture | null} [beams] and their picture
  */
-export function updateComposite(mat, G, B, blurred, aspect, tone = null) {
+export function updateComposite(mat, G, B, blurred, aspect, tone = null, rays = null, beams = null) {
   const u = mat.uniforms;
+  u.tBeams.value = beams;
+  u.uHasBeams.value = rays && beams ? 1 : 0;
+  if (rays) {
+    u.uBeams.value.copy(rays.color);
+    u.uBeamsOnSnow.value = rays.onSnow;
+    u.uBeamsOnDark.value = rays.onDark;
+  }
   u.uTone.value = tone?.on ? 1 : 0;
   if (tone?.on) {
     u.uToneExposure.value = tone.exposure;
