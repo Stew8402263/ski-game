@@ -49,6 +49,7 @@ export function treeHeight(size, T) {
  * @property {Float32Array} data x, z, ground y, size for each tree
  * @property {number} count
  * @property {(x: number, z: number, r: number, out: number[]) => number[]} near indexes of trees within r metres (by bucket)
+ * @property {Float32Array} [looks] only with the saved dressing: 5 numbers a tree. A tree that was there before: its old index, then zeros. A new one: −1, turn (radians), lean (0 to 1), width (× usual), kind (dressing/shapes.js)
  */
 
 /**
@@ -82,9 +83,16 @@ export function placeTrees(hf, runs, forest, keepClear, o, planted = []) {
       out.push(x, z, y, size(gi, gj));
     }
   }
+  return treeSet(out);
+}
+
+/**
+ * Trees in buckets of 64 m, for quick "trees near here" lookups.
+ * @param {number[]} out flat x, z, ground y, size @returns {TreeSet}
+ */
+export function treeSet(out) {
   const data = new Float32Array(out);
   const count = data.length / 4;
-  // Buckets of 64 m for quick "trees near here" lookups.
   const B = 64;
   /** @type {Map<number, number[]>} */
   const buckets = new Map();

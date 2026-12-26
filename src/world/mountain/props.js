@@ -13,6 +13,8 @@ const SCRUB_REACH = 30;
  * @property {Float32Array} data x, z, y, size, yaw for each spot
  * @property {number} count
  * @property {(x: number, z: number, r: number, list: number[]) => number[]} near
+ * @property {Uint8Array} [kinds] only with the saved dressing: each stone's kind (dressing/shapes.js)
+ * @property {Float32Array} [tilts] and which way is up for it (x, y, z)
  */
 
 /** @param {number[]} out flat x, z, y, size, yaw @returns {SpotSet} */
@@ -50,8 +52,9 @@ export function spotSet(out) {
  * @param {Heightfield} hf
  * @param {Uint8Array} runs
  * @param {{ spacing: number, rockDeg: number, cliffChance: number, openChance: number }} o
+ * @param {(x: number, z: number) => boolean} [where] only here (the dressing sees to the rest)
  */
-export function placeRocks(hf, runs, o) {
+export function placeRocks(hf, runs, o, where) {
   /** @type {number[]} */
   const out = [];
   const n = { x: 0, y: 1, z: 0 };
@@ -62,6 +65,7 @@ export function placeRocks(hf, runs, o) {
       const x = (gi + hash2(gi, gj, 21) - 0.5) * o.spacing;
       const z = (gj + hash2(gi, gj, 22) - 0.5) * o.spacing;
       if (maskAt(hf, runs, x, z)) continue;
+      if (where && (hash2(gi, gj, 23) >= Math.max(o.cliffChance, o.openChance) || !where(x, z))) continue;
       hf.normalAt(x, z, n);
       const chance = n.y < cosCliff ? o.cliffChance : n.y > cosFlat ? 0 : o.openChance;
       if (hash2(gi, gj, 23) >= chance) continue;
