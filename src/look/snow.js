@@ -4,9 +4,12 @@
 // sunlight and faintly in shade, as in GMA. Ski grooves are drawn with the
 // same light: a bright wall facing the sun and a dark one facing away.
 // The mountain's version (`terrain`) adds corduroy lines on groomed runs and
-// dark, mottled rock with snow caught in it where the ground is steep.
+// dark, mottled rock with snow caught in it where the ground is steep. The
+// clipmap ground (world/clipmap/) uses the same code, but reads the slope, tint
+// and grooming from textures instead of from each corner of the mesh.
 import * as THREE from 'three';
 import { reliefHeights, packSlopes, grooveNormals } from './snow-maps.js';
+import { ringFragment, ringFragmentPars, ringNormalVertex, ringPositionVertex, ringVertexPars } from '../world/clipmap/ring-glsl.js';
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
@@ -92,11 +95,18 @@ export function createSnowSurface(tuning) {
    * vertex (a tint of the snow's colour) and a `groom` attribute: how groomed
    * or rocky, and the run's direction (terrain-mesh.js, Surface).
    * @param {boolean} terrain
+   * @param {Record<string, THREE.IUniform> | null} [rings] the mountain's version for the clipmap's rings: their textures and places
    */
-  function snowMaterial(terrain) {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: terrain });
+  function snowMaterial(terrain, rings = null) {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: terrain && !rings });
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
+      Object.assign(shader.uniforms, uniforms, rings);
+      if (rings) {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\nvarying vec3 vSnowPos;\n${ringVertexPars}`)
+          .replace('#include <beginnormal_vertex>', ringNormalVertex)
+          .replace('#include <begin_vertex>', ringPositionVertex);
+      } else {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           varying vec3 vSnowPos; varying vec3 vSnowN;
@@ -105,20 +115,31 @@ export function createSnowSurface(tuning) {
           vSnowPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
           vSnowN = normalize(mat3(modelMatrix) * objectNormal);
           ${terrain ? 'vGroom = groom;' : ''}`);
+      }
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform sampler2D uRelief; uniform float uTile, uRipple, uStreaks, uBumps;
-          varying vec3 vSnowPos; varying vec3 vSnowN;
+          varying vec3 vSnowPos; ${rings ? ringFragmentPars : 'varying vec3 vSnowN;'}
           ${terrain ? `uniform float uCord, uCordSpacing, uRockSnow, uRockRough; uniform vec3 uRock;
-          varying vec3 vGroom; float snowRock = 0.0;` : ''}`)
-        .replace('#include <color_fragment>', `#include <color_fragment>\n${terrain ? rockGlsl : ''}`)
+          ${rings ? '' : 'varying vec3 vGroom;'} float snowRock = 0.0;` : ''}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${rings ? ringFragment : ''}\n${terrain ? rockGlsl : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl(terrain)}`);
     };
-    mat.customProgramCacheKey = () => (terrain ? 'look-snow-terrain' : 'look-snow');
+    mat.customProgramCacheKey = () => (rings ? 'look-snow-rings' : terrain ? 'look-snow-terrain' : 'look-snow');
     return mat;
   }
   const ground = snowMaterial(false);
   const terrain = snowMaterial(true);
+  /** Everything with the mountain's snow colour. */
+  const mountain = [terrain];
+  /**
+   * Where the clipmap and the jumps' mesh meet (they know the snow, not each
+   * other): `material` is set if there's a clipmap, and then jumps-mesh.js
+   * makes a finer mesh to go with it.
+   * @type {{ material: THREE.Material | null, mesh: import('../world/mountain/jumps-mesh.js').FineJumps | null }}
+   */
+  const jumps = { material: null, mesh: null };
+  terrain.userData.jumps = jumps;
 
   const grooveTex = new THREE.DataTexture(grooveNormals(GROOVE), GROOVE, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   grooveTex.magFilter = THREE.LinearFilter;
@@ -182,7 +203,7 @@ export function createSnowSurface(tuning) {
     uniforms.uRockSnow.value = S.rockSnow;
     uniforms.uRockRough.value = S.rockRough;
     ground.color.setHex(S.color);
-    terrain.color.setHex(S.color);
+    for (const m of mountain) m.color.setHex(S.color);
     // Normal scale = real steepness: depth per half-width of the groove.
     const steep = (S.grooveDepth / 100) / Math.max(0.02, S.grooveWidth / 2);
     for (const g of grooveSets) {
@@ -198,13 +219,28 @@ export function createSnowSurface(tuning) {
     ground,
     /** The mountain's: tints, corduroy and rock. */
     terrain,
+    jumps,
+    /** The same snow for the clipmap's rings. @param {Record<string, THREE.IUniform>} rings their textures and places */
+    clipmap(rings) {
+      const mat = snowMaterial(true, rings);
+      mat.color.setHex(S.color);
+      mountain.push(mat);
+      // The jumps on top of the rings: the usual mountain snow, drawn a touch nearer so it wins where both lie at the same height.
+      const top = snowMaterial(true);
+      top.color.setHex(S.color);
+      top.polygonOffset = true;
+      top.polygonOffsetFactor = top.polygonOffsetUnits = -1;
+      mountain.push(top);
+      jumps.material = top;
+      return mat;
+    },
     grooves,
     update,
     dispose() {
       tex.dispose();
       grooveTex.dispose();
       ground.dispose();
-      terrain.dispose();
+      for (const m of mountain) m.dispose();
       for (const g of grooveSets) g.material.dispose();
     },
   };
