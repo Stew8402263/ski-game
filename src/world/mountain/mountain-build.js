@@ -58,7 +58,7 @@ export function buildMountain(tuning, L = layout, graphics = {}) {
   }, ground.planted);
   const dressing = graphics.wfc === false ? null : loadDressing({ layout: L, T, ground, hf, trees: plainTrees, protectedAt });
   const trees = dressing?.trees ?? plainTrees;
-  const obstacles = [...buildObstacles(L, lift, hf.heightAt), ...(dressing?.obstacles ?? [])];
+  const obstacles = buildObstacles(L, lift, hf.heightAt); // the dressing's boulders are looked up by bucket (treesNear)
 
   /** @type {number[]} */
   const near = [];
@@ -84,6 +84,7 @@ export function buildMountain(tuning, L = layout, graphics = {}) {
         out.push({ x: tx, z: tz, top: g + h, height: h, radius: 0.6 * size, trunk: T.treeHitRadius * size });
       }
       for (const o of obstacles) if (Math.hypot(o.x - x, o.z - z) < r + o.radius) out.push(o);
+      dressing?.bouldersNear(x, z, r, out);
       return out;
     },
   };

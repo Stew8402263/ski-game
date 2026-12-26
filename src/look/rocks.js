@@ -54,6 +54,15 @@ export function rockGeometry(R, seed = 9) {
     const k = /** @type {number} */ (push.get(key));
     a.setXYZ(i, a.getX(i) * k * 1.1, Math.max(-0.35, a.getY(i) * k * 0.7), a.getZ(i) * k);
   }
+  return paint(R, stone, rnd);
+}
+
+/**
+ * Colours a stone: snow on the facets that face up, dark rock on the rest.
+ * @param {RockSettings} R @param {THREE.BufferGeometry} stone @param {() => number} rnd
+ * @param {number} [cap] how level a facet must be to hold snow @param {number} [light] how much lighter the bare rock is
+ */
+function paint(R, stone, rnd, cap = R.snowCap, light = 1) {
   const flat = stone.index ? stone.toNonIndexed() : stone;
   const p = flat.getAttribute('position');
   /** @type {number[]} */
@@ -67,14 +76,69 @@ export function rockGeometry(R, seed = 9) {
     e1.fromBufferAttribute(p, i + 1).sub(v0);
     e2.fromBufferAttribute(p, i + 2).sub(v0);
     n.crossVectors(e1, e2).normalize();
-    if (n.y > R.snowCap) c.copy(snow);
-    else c.copy(rock).multiplyScalar(0.8 + rnd() * 0.4);
+    if (n.y > cap) c.copy(snow);
+    else c.copy(rock).multiplyScalar((0.8 + rnd() * 0.4) * light);
     for (let k = 0; k < 3; k++) {
       pos.push(p.getX(i + k), p.getY(i + k), p.getZ(i + k));
       col.push(c.r, c.g, c.b);
     }
   }
   return finish(pos, col);
+}
+
+/**
+ * How each of the dressing's stones (world/mountain/dressing/shapes.js) is made: facets (0 = 20, 1 = 80),
+ * how blocky it is (1 = round), and its random seed.
+ */
+const SHAPES = [null, { facets: 1, block: 0.86, seed: 21 }, { facets: 1, block: 0.62, seed: 33 }, { facets: 0, block: 1, seed: 8 }];
+
+/**
+ * How far a stone reaches along x and z where it goes into the snow (y = 0), taking its outline there as an oval.
+ * @param {THREE.BufferGeometry} stone three corners for each facet
+ */
+export function snowline(stone) {
+  const p = stone.getAttribute('position');
+  let xx = 0, zz = 0, n = 0;
+  for (let i = 0; i < p.count; i++) {
+    const j = i % 3 === 2 ? i - 2 : i + 1, a = p.getY(i), b = p.getY(j);
+    if (a < 0 === b < 0) continue;
+    const u = a / (a - b);
+    xx += (p.getX(i) + (p.getX(j) - p.getX(i)) * u) ** 2;
+    zz += (p.getZ(i) + (p.getZ(j) - p.getZ(i)) * u) ** 2;
+    n++;
+  }
+  return { along: Math.sqrt((2 * xx) / n), across: Math.sqrt((2 * zz) / n) };
+}
+
+/** Snow lies thicker on the dressing's stones: facets this much further from level hold it too (× the old stones' limit). */
+const LADEN_CAP = 0.7;
+/** They're close to you and bigger, so their rock is lighter, or their shaded side looks black (× the old stones' colour). */
+const LIGHT = 2;
+
+/**
+ * One of the dressing's stones at size 1, its foot at the origin: exactly as wide at the snow and as tall as
+ * `size` says, so what you see is what you crash into. It carries on down into the snow, so none ever floats.
+ * @param {RockSettings} R @param {number} kind 1 to 3 (dressing/shapes.js) @param {{ reach: number, wide: number, tall: number }} size
+ */
+export function stoneGeometry(R, kind, size) {
+  const shape = SHAPES[kind];
+  if (!shape) return rockGeometry(R);
+  const rnd = random(shape.seed), stone = new THREE.IcosahedronGeometry(1, shape.facets), a = stone.getAttribute('position');
+  /** @type {Map<string, number>} */ const push = new Map();
+  const block = (/** @type {number} */ v) => Math.sign(v) * Math.abs(v) ** shape.block;
+  let top = 0;
+  for (let i = 0; i < a.count; i++) {
+    const key = `${a.getX(i).toFixed(3)},${a.getY(i).toFixed(3)},${a.getZ(i).toFixed(3)}`;
+    if (!push.has(key)) push.set(key, 1 + (rnd() - 0.5) * R.rough * 1.3);
+    const k = /** @type {number} */ (push.get(key));
+    a.setXYZ(i, block(a.getX(i)) * k, block(a.getY(i)) * k, block(a.getZ(i)) * k);
+    top = Math.max(top, a.getY(i));
+  }
+  // Stand its middle a little above the snow, then stretch it to fit where it meets the snow.
+  for (let i = 0; i < a.count; i++) a.setY(i, Math.max(-size.reach * 0.75, (a.getY(i) * size.tall * 0.85) / top + size.tall * 0.15));
+  const at = snowline(stone);
+  stone.scale(size.wide / at.along, 1, size.reach / at.across);
+  return paint(R, stone, rnd, LADEN_CAP * R.snowCap, LIGHT);
 }
 
 /**
