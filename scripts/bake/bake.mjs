@@ -1,0 +1,124 @@
+// The whole bake, step by step: heave up rougher rock beside the runs, let
+// streams cut valleys into it, let raindrops carve the fine gullies, slump
+// what's too steep, then let it snow. The runs, stations, towers and
+// buildings never change (protect.js). Pure maths: the same input always
+// gives the same mountain.
+import { layerHeightfield } from '../../src/world/mountain/heightfield.js';
+import { DELTA_STEP } from '../../src/world/mountain/terrain-data.js';
+import { blur, coarsen, ease, distanceTo, quantile, randomFrom, refine, regrid, roughBumps, sampleGrid } from './grid.mjs';
+import { cutValleys } from './valleys.mjs';
+import { rainDroplets } from './droplets.mjs';
+import { slump } from './thermal.mjs';
+import { settleSnow } from './snow.mjs';
+import { drainage, fillDips, flood, pointAt } from './water.mjs';
+
+/** @typedef {ReturnType<typeof import('../../src/world/mountain/mountain-build.js').buildMountain>} Mountain */
+/** @typedef {import('./grid.mjs').Grid} Grid */
+
+/**
+ * The highest the ground may be, so the gondola's cable and cabins stay clear.
+ * @param {Mountain} M @param {import('./settings.mjs').BakeSettings['cable']} s
+ * @returns {(x: number, z: number) => number}
+ */
+export function cableCeiling(M, s) {
+  const c = M.lift.cable;
+  return (x, z) => {
+    const side = Math.max(0, Math.abs(x - c[0].x) - s.halfWidth) * s.sideSlope;
+    for (let i = 1; i < c.length; i++) {
+      const p = c[i - 1], q = c[i], t = (z - p.z) / (q.z - p.z);
+      if (t >= 0 && t <= 1) return Math.max(M.sculpted.heightAt(x, z), p.y + (q.y - p.y) * t - s.clearance + side);
+    }
+    return Infinity;
+  };
+}
+
+/**
+ * Bakes the maps for a mountain built without them.
+ * @param {Mountain} M from buildMountain(..., { erosion: false })
+ * @param {import('./settings.mjs').BakeSettings} s
+ * @param {(what: string) => void} [say]
+ * @returns {import('../../src/world/mountain/terrain-data.js').TerrainData}
+ */
+export function bakeTerrain(M, s, say = () => {}) {
+  const coarse = regrid(M.sculpted, s.valleyCell), fine = regrid(M.sculpted, s.dropletCell);
+  const chance = randomFrom(s.seed), ceiling = cableCeiling(M, s.cable);
+  const base = sampleGrid(coarse, M.sculpted.heightAt), fixed = sampleGrid(coarse, M.protectedAt), top = sampleGrid(coarse, ceiling);
+  const start = pointAt(coarse, M.lift.bottom), low = new Float32Array(base.length);
+  // How far the ground may move: hardly at all beside anything protected, more and more further out.
+  const away = distanceTo(coarse, fixed), broad = blur(coarse, base, 30), shape = blur(coarse, base, 4);
+  for (let k = 0; k < low.length; k++) {
+    shape[k] = base[k] + (shape[k] - base[k]) * ease((away[k] - 12) / 24);
+    const up = away[k] * (s.valleys.leash + s.valleys.leashGrows * away[k]), down = s.valleys.sinkGrows * Math.max(0, away[k] - s.valleys.sinkFrom) ** 2;
+    low[k] = Math.max(shape[k] - down, Math.min(shape[k], broad[k] - s.valleys.deepest));
+    top[k] = Math.min(top[k], shape[k] + up);
+  }
+
+  // 1. Rougher rock, growing with distance from anything protected.
+  const E = s.relief, rise = blur(coarse, fixed, 14);
+  for (let k = 0; k < rise.length; k++) rise[k] = ease(1.15 * (1 - rise[k]) - 0.1) * (1 - fixed[k]);
+  const rock = Float32Array.from(base), softened = blur(coarse, base, E.smooth);
+  for (let j = 0, k = 0; j < coarse.nz; j++) {
+    for (let i = 0; i < coarse.nx; i++, k++) {
+      const x = i * coarse.cell, z = j * coarse.cell;
+      const big = 1 - 3 * Math.abs(roughBumps(x / E.size, z / E.size, s.seed, 3));
+      rock[k] = Math.min(top[k], rock[k] + rise[k] * (softened[k] - rock[k] + E.height * big + E.detail * roughBumps(x / E.detailSize, z / E.detailSize, s.seed + 5, 2)));
+    }
+  }
+
+  // 2. Branching valleys.
+  cutValleys(coarse, rock, { fixed, rise, top, low, start, chance, seed: s.seed + 9 }, s.valleys);
+  tidy(coarse, rock, fixed, s.tidy.size, s.tidy.keep);
+  const lakes = fillDips(coarse, rock, start, s.finish.drainSlope * 1.3, fixed);
+  say(`valleys cut (${lakes.raised} points of dips filled, the most by ${lakes.most.toFixed(1)} m)`);
+
+  // 3. Raindrops on the fine grid, then slumping.
+  const fineFixed = sampleGrid(fine, M.protectedAt), fineRock = refine(coarse, rock, fine);
+  const { settled } = rainDroplets(fine, fineRock, fineFixed, chance, s.droplets);
+  say(`${s.droplets.count} raindrops`);
+  const landed = slump(fine, fineRock, fineFixed, s.thermal);
+  for (let k = 0; k < settled.length; k++) settled[k] += landed[k];
+  say('steep faces slumped');
+
+  // 4. Back to the saved grid, with snow on top.
+  const worn = coarsen(fine, fineRock, coarse, s.finish.smooth);
+  tidy(coarse, worn, fixed, s.tidy.size, s.tidy.keepAfter);
+  // Slumping may not flatten the banks beside the runs, either.
+  for (let k = 0; k < worn.length; k++) {
+    const high = Math.max(worn[k], low[k] - 1);
+    worn[k] = base[k] + (high - base[k]) * (1 - fixed[k] ** 4);
+  }
+  const snow = settleSnow(coarse, worn, fixed, s.snow);
+  const ground = new Float32Array(base.length);
+  for (let k = 0; k < ground.length; k++) ground[k] = fixed[k] >= 1 ? base[k] : Math.min(top[k], worn[k] + (snow[k] - s.snow.average) * (1 - fixed[k]));
+  // 5. Fill any dips, so there is always a way down to the lodge.
+  const dips = fillDips(coarse, ground, start, s.finish.drainSlope, fixed);
+  say(`dips filled: ${dips.raised} points, the most by ${dips.most.toFixed(2)} m`);
+  const delta = new Float32Array(base.length);
+  for (let k = 0; k < delta.length; k++) delta[k] = fixed[k] >= 1 ? 0 : Math.round((ground[k] - base[k]) / DELTA_STEP) * DELTA_STEP;
+
+  // 6. Where water runs on the finished ground, and where soil settled.
+  const final = sampleGrid(fine, layerHeightfield(M.sculpted, { grid: coarse, delta }).heightAt);
+  const area = drainage(fine, flood(fine, final, pointAt(fine, M.lift.bottom), 0.001), 1.6);
+  const flow = coarsen(fine, Float32Array.from(area, logShare(20, 12000)), coarse, 0.9);
+  const soil = coarsen(fine, settled, coarse, 3), much = quantile(soil, 0.985);
+  const sediment = soil.map((v) => Math.min(1, v / much) ** 0.7);
+  return { grid: coarse, delta, snow, flow, sediment };
+}
+
+/**
+ * Smooths away shallow bumps and scratches but keeps the deep ones as they are.
+ * @param {Grid} g @param {Float32Array} h changed in place @param {Float32Array} fixed @param {number} size metres across @param {number} keep metres high
+ */
+export function tidy(g, h, fixed, size, keep) {
+  const soft = blur(g, h, size);
+  for (let k = 0; k < h.length; k++) {
+    const bump = h[k] - soft[k], kept = bump * (bump * bump) / (bump * bump + keep * keep);
+    h[k] += (kept - bump) * (1 - fixed[k]);
+  }
+}
+
+/** Square metres of water to 0..1: 0 at `least`, 1 at `most`, equal steps for each doubling. @param {number} least @param {number} most */
+function logShare(least, most) {
+  const span = Math.log(most / least);
+  return (/** @type {number} */ a) => Math.max(0, Math.min(1, Math.log(a / least) / span));
+}
