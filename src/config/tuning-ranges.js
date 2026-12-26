@@ -2,6 +2,8 @@
 // The effects and sound sliders live in tuning-fx.js and are spread in here.
 import { fxRanges, fxLabels } from './tuning-fx.js';
 import { lookRanges, lookLabels } from './tuning-look.js';
+import { clipmapRanges, clipmapLabels } from './tuning-clipmap.js';
+import { skyRanges, skyLabels } from './tuning-sky.js';
 
 /**
  * Tuning panel sliders: 'group.key' → [min, max, step, label].
@@ -282,6 +284,8 @@ export const ranges = {
   'camera.snapDistance': [5, 200, 1, 'Jump instead of glide over (m)'],
 
   ...lookRanges,
+  ...clipmapRanges,
+  ...skyRanges,
 
   'render.lowFps': [20, 60, 1, 'Lower detail below (fps)'],
   'render.minPixelRatio': [0.5, 2, 0.05, 'Lowest pixel ratio'],
@@ -322,5 +326,7 @@ export const groupLabels = {
   chaseView: 'Chase view camera',
   camera: 'Camera framing & zoom',
   ...lookLabels,
+  ...clipmapLabels,
+  ...skyLabels,
   render: 'Performance',
 };

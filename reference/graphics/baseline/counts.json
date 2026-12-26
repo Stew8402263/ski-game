@@ -1,0 +1,86 @@
+{
+ "top-outer-upright": {
+  "calls": 61,
+  "tris": 159068
+ },
+ "top-inner-sideways": {
+  "calls": 62,
+  "tris": 161576
+ },
+ "midrun-outer-upright": {
+  "calls": 40,
+  "tris": 156678
+ },
+ "top-inner-upright": {
+  "calls": 61,
+  "tris": 160276
+ },
+ "midrun-inner-sideways": {
+  "calls": 41,
+  "tris": 158030
+ },
+ "trees-outer-upright": {
+  "calls": 42,
+  "tris": 195450
+ },
+ "midrun-inner-upright": {
+  "calls": 40,
+  "tris": 156678
+ },
+ "trees-inner-sideways": {
+  "calls": 40,
+  "tris": 192746
+ },
+ "jump-outer-upright": {
+  "calls": 47,
+  "tris": 157077
+ },
+ "trees-inner-upright": {
+  "calls": 42,
+  "tris": 195450
+ },
+ "jump-inner-sideways": {
+  "calls": 48,
+  "tris": 162077
+ },
+ "cliff-outer-upright": {
+  "calls": 53,
+  "tris": 171094
+ },
+ "jump-inner-upright": {
+  "calls": 47,
+  "tris": 157077
+ },
+ "cliff-inner-sideways": {
+  "calls": 56,
+  "tris": 173230
+ },
+ "wide-outer-upright": {
+  "calls": 58,
+  "tris": 167956
+ },
+ "cliff-inner-upright": {
+  "calls": 55,
+  "tris": 171878
+ },
+ "wide-inner-sideways": {
+  "calls": 64,
+  "tris": 173136
+ },
+ "mountain-outer-upright": {
+  "calls": 57,
+  "tris": 50725
+ },
+ "wide-inner-upright": {
+  "calls": 61,
+  "tris": 170092
+ },
+ "mountain-inner-sideways": {
+  "calls": 60,
+  "tris": 52805
+ },
+ "mountain-inner-upright": {
+  "calls": 58,
+  "tris": 51061
+ }
+}

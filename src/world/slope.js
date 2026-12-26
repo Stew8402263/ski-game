@@ -29,7 +29,7 @@ import { pineGeometry, pineMaterial } from '../look/pine.js';
  * @property {() => void} rebuild re-reads tuning.slope and rebuilds the meshes
  * @property {{ x: number, z: number, heading: number }} start where a run starts
  * @property {(s: import('../skier/physics.js').SkierState) => boolean} keepInside keeps the skier on the snow; true = back to the top
- * @property {(x: number, z: number, dt: number) => void} update
+ * @property {(camera: THREE.PerspectiveCamera, dt: number) => void} update
  * @property {(x: number, z: number) => void} prepare
  */
 

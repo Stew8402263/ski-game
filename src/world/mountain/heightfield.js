@@ -80,3 +80,30 @@ export function createHeightfield(grid, data) {
     zMax: zMin + (nz - 1) * cell,
   };
 }
+
+/**
+ * The sculpted ground with the baked maps on top. Where the baked change is
+ * 0 for two grid points all round, the height is exactly the sculpted one.
+ * @param {Heightfield} base
+ * @param {Pick<import('./terrain-data.js').TerrainData, 'grid' | 'delta'>} data its corner is the same as the base's
+ * @returns {Heightfield} on the base's grid
+ */
+export function layerHeightfield(base, data) {
+  const change = createHeightfield(data.grid, data.delta);
+  const { xMin, zMin, cell, nx, nz } = base;
+  const heightAt = (/** @type {number} */ x, /** @type {number} */ z) => base.heightAt(x, z) + change.heightAt(x, z);
+  const points = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) points[j * nx + i] = base.sample(i, j) + change.heightAt(xMin + i * cell, zMin + j * cell);
+  const e = 1;
+  return {
+    ...base,
+    heightAt,
+    normalAt(x, z, out) {
+      const dx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), dz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
+      const len = Math.hypot(dx, 1, dz);
+      out.x = -dx / len; out.y = 1 / len; out.z = -dz / len;
+      return out;
+    },
+    sample: (i, j) => points[(j < 0 ? 0 : j > nz - 1 ? nz - 1 : j) * nx + (i < 0 ? 0 : i > nx - 1 ? nx - 1 : i)],
+  };
+}

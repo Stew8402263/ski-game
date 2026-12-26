@@ -14,6 +14,7 @@ import { createFlakes } from './flakes.js';
  * @param {typeof import('../config/tuning.js').tuning} o.tuning
  * @param {(x: number, z: number) => number} o.heightAt the ground, for fitting the shadows
  * @param {number} o.far the camera's far distance
+ * @param {import('../core/graphics.js').Graphics} o.graphics the graphics techniques' switches, read live
  */
 export function createWorldLook(o) {
   const { scene, tuning } = o;
@@ -28,6 +29,8 @@ export function createWorldLook(o) {
         if (obj instanceof THREE.Mesh && !(obj.material instanceof THREE.ShaderMaterial)) obj.receiveShadow = true;
       });
     },
+    /** Call once when everything that will be drawn is in the scene. */
+    adopt() {},
     /**
      * Each drawn frame, after the camera has moved.
      * @param {THREE.Camera} camera
