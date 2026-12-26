@@ -14,7 +14,7 @@ export const GRAPHICS_KEY = 'ski-game.graphics.v1';
 /** @type {{ id: TechniqueId, label: string, reload: boolean, ready: boolean }[]} `ready`: false until it's built */
 export const TECHNIQUES = [
   { id: 'erosion', label: 'Eroded mountains', reload: true, ready: false },
-  { id: 'clipmap', label: 'Smooth ground detail', reload: false, ready: false },
+  { id: 'clipmap', label: 'Smooth ground detail', reload: false, ready: true },
   { id: 'sky', label: 'Real sky and haze', reload: false, ready: true },
   { id: 'splat', label: 'Snow and rock types', reload: false, ready: false },
   { id: 'wfc', label: 'New trees and rocks', reload: true, ready: false },
