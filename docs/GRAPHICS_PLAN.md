@@ -45,7 +45,7 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | B clipmaps | `src/world/clipmap/**`, `src/config/tuning-clipmap.js`, `src/look/snow.js`, `src/world/mountain/jumps-mesh.js`, `scripts/graphics/clipmap.mjs`, `tests/clipmap.test.js` | merged |
 | C sky | `src/look/atmosphere/**`, `src/look/sky.js`, `src/look/light.js`, `src/look/world-look.js`, `src/config/tuning-sky.js`, `scripts/graphics/sky.mjs`, `tests/atmosphere.test.js` | merged |
 | D splatting | `src/look/splat/**`, `src/look/snow.js`, `src/config/tuning-splat.js`, `scripts/graphics/splat.mjs`, `tests/splat.test.js` | merged |
-| E wave function collapse | `src/world/mountain/dressing/**`, `scripts/bake/dressing.mjs`, `scripts/bake/dressing/**`, `trees-mesh.js`, `props-mesh.js`, `props.js`, `masks.js` (all in `src/world/mountain/`), `src/look/pine.js`, `src/look/rocks.js`, `scripts/graphics/dressing.mjs`, `tests/dressing.test.js` | working |
+| E wave function collapse | `src/world/mountain/dressing/**`, `scripts/bake/dressing.mjs`, `scripts/bake/dressing/**`, `trees-mesh.js`, `props-mesh.js`, `props.js`, `masks.js` (all in `src/world/mountain/`), `src/look/pine.js`, `src/look/rocks.js`, `scripts/graphics/dressing.mjs`, `tests/dressing.test.js` | merged |
 | F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
 | G sun rays, H performance, I reviewer | wave 3 | |
 
@@ -59,8 +59,9 @@ Run these at the same time where possible:
 - `node scripts/graphics/clipmap.mjs` (height under the skis, cracks, popping; about a minute) and `node scripts/graphics/fallback.mjs` (a phone without float textures gets the old ground)
 - `node scripts/graphics/ibl.mjs` (nothing lit twice, no clipped snow, blue shade; about a minute)
 - `node scripts/graphics/splat.mjs` (where each snow type lies, live switching; about a minute)
+- `node scripts/graphics/dressing.mjs <folder>` (off-run spots: everything drawn can be hit, nothing floats)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
-- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0`) every number must be 0.00.
+- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0`) every number must be 0.00.
 - `python3 scripts/graphics/sheet.py out.jpg --cols=3 a.jpg b.jpg …` puts pictures side by side.
 
 ## Progress
@@ -74,7 +75,8 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] **Stop: Corey published wave 1 (0.17.0) and said to start wave 2.** They sent no phone numbers, so nothing is confirmed on the phone yet.
 - [x] Wave 2: F image-based light (merged; `look.ibl`, 64 KB of textures)
 - [x] Wave 2: D splatting (merged; two 381 × 561 maps and two 256² patterns, about 3 MB; ice reflects the sky through `iblIce`)
-- [ ] Wave 2: E wave function collapse
+- [x] Wave 2: E wave function collapse (merged; 5,353 trees, 824 stones, ten off-run lines, six natural kickers, seed 15, saved in 64 KB)
+- [ ] **Stop: Corey tries wave 2 (0.18.0).** Before and after pictures are in `reference/graphics/wave2/`. Don't start wave 3 until Corey says so.
 - [ ] Wave 3: G sun rays, H performance, I reviewer
 
 ## Budgets (adjust after Corey's phone results)
@@ -98,3 +100,7 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - Three.js keeps the first list of uniforms it gets when a material goes back to a shader it already made, so a live switch that swaps shaders must always pass every uniform, on or off (see `snow.js`).
 - For H (performance): the snow types take about 150 to 280 ms to work out at start-up, and views full of rock cost about 30% more to draw (software rendering). Watch The Cliff on the phone.
 - Jumps are tinted by `splat.jumpColor` so they can be seen coming; check them in every preset after any change to snow or light.
+- After any change to `layout.js` or a new erosion bake, also run `node scripts/bake/dressing.mjs` (7 minutes or more), after the terrain bake. Until then the game falls back to the old trees, and `tests/dressing.test.js` says what to run.
+- The baker accepts a layout when at least 93% of off-run snow can be reached; the rest is closed in by trees. Its settings are in `scripts/bake/dressing/settings.mjs`.
+- On off-run lines the Chase camera can lose the skier behind a crest for under a second (as it did before the upgrade); never on the runs, and never in Mountain view.
+- For H (performance): with everything on, the fixed spots take up to 58 draw calls and 214,000 triangles, off-run spots up to 60 and 240,000.
