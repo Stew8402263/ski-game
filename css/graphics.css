@@ -39,3 +39,19 @@ html[data-layout="inner-sideways"] #graphics-test { width: min(340px, calc(var(-
 html[data-layout="inner-upright"] #graphics-test { max-height: calc(var(--fold-y) - var(--fold-gap) - env(safe-area-inset-top) - 58px); }
 html.menu-open #graphics-test, html.menu-open #graphics-pill, html.map-open #graphics-test, html.map-open #graphics-pill,
 html.lab-open #graphics-test, html.lab-open #graphics-pill { display: none !important; }
+/* Quality levels, on their own line under their name. */
+.gt-quality { padding: 2px 0; }
+/* The graphics went away and haven't come back yet (core/context-loss.js). Off the crease on the inner screen. */
+#picture-lost {
+  position: fixed; z-index: 27; display: none; box-sizing: border-box; flex-direction: column; gap: 12px;
+  top: calc(env(safe-area-inset-top) + 70px); left: calc(env(safe-area-inset-left) + 16px);
+  width: min(320px, calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 32px));
+  padding: 16px; border-radius: 16px; background: rgba(24, 30, 48, 0.9); color: #fff;
+  font: 500 17px/1.35 -apple-system, system-ui, sans-serif;
+}
+#picture-lost.open { display: flex; }
+#picture-lost p { margin: 0; }
+#picture-lost button { display: none; min-height: 48px; border: none; border-radius: 12px; background: #ffd94a; color: #182030; font: inherit; font-weight: 700; touch-action: manipulation; }
+#picture-lost.stuck button { display: block; }
+html[data-layout="inner-sideways"] #picture-lost { width: min(320px, calc(var(--fold-x) - var(--fold-gap) - env(safe-area-inset-left) - 16px)); }
+#graphics-test .gt-quality .gt-seg button { padding: 0 7px; font-size: 13px; }

@@ -36,11 +36,13 @@ import { createTuningPanel } from './ui/tuning-panel.js';
 import { createDebugOverlay } from './ui/debug-overlay.js';
 import { showError } from './ui/error-box.js';
 import { createWorldLook } from './look/world-look.js';
-import { createQualityGovernor } from './core/quality.js';
 import { setupMenus } from './game/menus.js';
 import { createLookLab } from './looklab/look-lab.js';
 import { loadGraphics, restartHere, takeResume } from './core/graphics.js';
-import { createFrameStats } from './core/frame-stats.js';
+import { createUpkeep } from './core/upkeep.js';
+import { createRunEvents } from './core/run-events.js';
+import { createMapPicture } from './core/map-picture.js';
+import { takeLossRestart } from './core/context-loss.js';
 import { setupProbe, applyView } from './core/probe.js';
 import { createGraphicsTest } from './ui/graphics-test.js';
 
@@ -69,7 +71,8 @@ function start() {
   const graphics = loadGraphics(); // the graphics techniques' switches
 
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // Everything is drawn off-screen first and only its last, flat pass lands here, so the screen itself needs no smoothing or depth.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
 
   // A broken shader would otherwise just draw nothing: show it in the red box.
   renderer.debug.onShaderError = (gl, program, vs, fs) => {
@@ -77,6 +80,7 @@ function start() {
     showError(new Error(`Shader error: ${log.slice(0, 600)}`), 'graphics');
   };
 
+  const mapPicture = createMapPicture(renderer);
   const scene = new THREE.Scene();
   const snow = createSnowSurface(tuning);
   const { slope, mountain } = createWorld(scene, snow, graphics);
@@ -95,7 +99,6 @@ function start() {
   // Light, sky, shadows, haze, falling snow, the edge blur and the colour grade.
   const look = createWorldLook({ scene, renderer, tuning, heightAt: groundAt, far: cam.camera.far, graphics });
   look.receiveShadows();
-  const quality = createQualityGovernor(tuning.render);
   // The look lab: its own little scene for matching GMA's art style.
   const lab = createLookLab({ renderer, tuning, defaults: tuningDefaults, showError });
   // Ski tracks, landing puffs, camera shake and sounds.
@@ -127,8 +130,7 @@ function start() {
   /** @type {import('./skier/physics.js').SkierState[]} snapshots being played back, newest first */
   let playback = [];
   let playbackTime = 0;
-  let lastGrade = '–';
-  const popup = createLandingPopup(tuning);
+  const popup = createLandingPopup(tuning), events = createRunEvents(tuning, popup, skier);
   const tracker = createTrickTracker(tuning, () => slope.shape.rails || []);
   /** Clears the run's history, popups and trick tracking (after a lift ride or a teleport). */
   function resetRun() {
@@ -146,6 +148,7 @@ function start() {
     onMapToggle(open) {
       mapOpen = open;
       document.documentElement.classList.toggle('map-open', open);
+      if (!open) mapPicture.free();
       poles.cancelAll();
     },
   }) : null;
@@ -193,29 +196,6 @@ function start() {
     cam.snap();
   }
 
-  /**
-   * Trick scores, landing grades and crashes pop up on screen.
-   * @param {import('./tricks/tracker.js').TrickEvent | null} ev
-   * @param {string[]} beaten best scores just beaten
-   */
-  function showEvents(ev, beaten) {
-    const s = skier.state;
-    const time = tuning.landing.popupTime;
-    if (ev && ev.grade !== 'Crash' && ev.points > 0) {
-      lastGrade = ev.grade;
-      const mult = ev.multiplier > 1.001 ? `  ×${+ev.multiplier.toFixed(2)}` : '';
-      const chain = ev.chainJumps > 1 ? `  · chain ${ev.chainTotal}p` : '';
-      const best = beaten.includes('trick') ? '  · New best!' : '';
-      popup.show(`${ev.points}p`, ev.name, tuning.tricks.popupTime, `${ev.grade}${mult}${chain}${best}`, ev.grade);
-    } else if (s.landed) {
-      lastGrade = s.landed.grade;
-      const label = s.landed.grade === 'Crash' ? (ev && ev.name ? `${ev.name} · bad landing` : 'Bad landing') : `${s.landed.airTime.toFixed(1)} s air`;
-      popup.show(s.landed.grade, label, time);
-    } else if (s.edgeCaught) {
-      lastGrade = 'Crash (edge)';
-      popup.show('Crash', 'Edge cut', time);
-    }
-  }
   const tuningPanel = createTuningPanel({
     tuning, defaults: tuningDefaults, ranges, groupLabels, version: VERSION,
     onSlopeChange() {
@@ -235,20 +215,20 @@ function start() {
         `speed    ${(s.speed * 3.6).toFixed(0)} km/h  skid ${(s.skid * 100).toFixed(0)}%\n` +
         `air      ${s.airborne ? 'flying' : 'snow'} ${s.airTime.toFixed(2)} s  pop ${s.lastPopTiming.toFixed(2)}\n` +
         `trick    ${s.airClass}${s.airStyle ? ' ' + s.airStyle : ''}${s.switch ? '  SWITCH' : ''}${s.press > 0 ? '  press' : ''}  score ${tracker.total}\n` +
-        `landing  ${lastGrade}${s.lastErrors ? `  tilt ${s.lastErrors.tiltDeg.toFixed(0)}° yaw ${s.lastErrors.yawDeg.toFixed(0)}°` : ''}\n` +
+        `landing  ${events.lastGrade}${s.lastErrors ? `  tilt ${s.lastErrors.tiltDeg.toFixed(0)}° yaw ${s.lastErrors.yawDeg.toFixed(0)}°` : ''}\n` +
         `rewind   ${history.seconds.toFixed(1)} s saved\n` +
         `poles    L ${poles.status.left}  R ${poles.status.right}\n` +
         `camera   ${cam.view} ${cam.zoom}\n` +
         `draws    ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
-        `quality  ${quality.describe()}`;
+        `quality  ${upkeep.quality.describe()}`;
     },
   });
   const rotatePause = createRotatePause({ version: VERSION });
   /** @type {{ setPaused: (p: boolean) => void, redraw: () => void } | null} */
   let loop = null;
-  /** Stops physics and drawing while the phone is sideways or the pause menu is open. */
+  /** Stops physics and drawing while the phone is sideways, the pause menu is open, or there's nothing to draw with. */
   function applyPause() {
-    const p = rotatePause.shown || menus.paused;
+    const p = rotatePause.shown || menus.paused || upkeep.loss.lost;
     if (p) poles.cancelAll();
     loop?.setPaused(p);
   }
@@ -262,26 +242,31 @@ function start() {
     onLookLab() { lab.open(() => { menus.pause.set(true); loop?.redraw(); }); },
   });
 
+  const screen = createScreen({ maxPixelRatio: tuning.render.maxPixelRatio, layout: tuning.layout });
+  // Quality levels, frame numbers, getting ready behind the start screen, and losing the graphics.
+  const upkeep = createUpkeep({
+    renderer, scene, tuning, graphics, version: VERSION, screen, look, lab, world: mountain ?? {}, skier,
+    onHold() { applyPause(); loop?.redraw(); },
+    onLate() { if (!menus.starting) menus.pause.set(true); },
+  });
   // The hidden Graphics Test panel (hold the pause button).
-  const stats = createFrameStats();
   const graphicsTest = createGraphicsTest({
-    version: VERSION, graphics, stats,
+    version: VERSION, graphics, stats: upkeep.stats, describe: upkeep.describe,
     now: () => {
       const size = renderer.getDrawingBufferSize(drawSize);
       return {
         layout: screen.info.layout, res: `${size.x} × ${size.y} pixels`, ratio: screen.info.pixelRatio,
-        draws: renderer.info.render.calls, tris: renderer.info.render.triangles, quality: quality.describe(),
+        draws: renderer.info.render.calls, tris: renderer.info.render.triangles, quality: upkeep.quality.describe(),
       };
     },
     onOpen() { poles.cancelAll(); },
-    onChange() {},
+    onChange: upkeep.changed,
     onRestart() { restartHere(skier.state); },
   });
 
-  const screen = createScreen({ maxPixelRatio: tuning.render.maxPixelRatio, layout: tuning.layout });
   screen.onChange((info, prev) => {
-    renderer.setPixelRatio(info.pixelRatio);
-    renderer.setSize(info.width, info.height, false);
+    renderer.setDrawingBufferSize(info.width, info.height, info.pixelRatio); // in one go: each change remakes the picture
+    upkeep.resized(info, prev);
     cam.resize(info.width, info.height, info.layout);
     lab.resize(info);
     // The left and right poles meet at the fold on the inner screen sideways.
@@ -305,12 +290,12 @@ function start() {
   /** @type {import('./skier/physics.js').SkierState} */
   const rideView = /** @type {any} */ ({});
   let failed = false;
-  /** When the game's own work on this frame began, ms. */
-  let workStart = 0;
+  /** What's going on, for the frame numbers. */
+  const now = { lift: false, view: '', playing: true };
   loop = startLoop({
     stepsPerSecond: tuning.physics.stepsPerSecond,
     maxStepsPerFrame: tuning.physics.maxStepsPerFrame,
-    maxFps: () => quality.fpsCap,
+    maxFps: () => upkeep.quality.fpsCap,
     step(dt) {
       if (failed) return;
       try {
@@ -322,7 +307,7 @@ function start() {
         skier.step(dt, poles.sample(controls));
         history.record(skier.state, dt);
         const ev = tracker.step(skier.state, dt);
-        showEvents(ev, menus.keeper.step(ev, skier.state));
+        events.show(ev, menus.keeper.step(ev, skier.state));
         feel.step(skier.state);
         play?.afterStep(dt);
       } catch (err) {
@@ -332,7 +317,7 @@ function start() {
     },
     idle() {
       if (failed) return;
-      workStart = performance.now();
+      upkeep.begin();
       try {
         screen.update();
       } catch (err) {
@@ -345,15 +330,13 @@ function start() {
       try {
         if (lab.isOpen) {
           try { lab.render(frameTime); } catch (err) { showError(err, 'look lab'); lab.close(); }
-          const change = quality.sample(frameTime, screen.info.pixelRatio, lab.blurOn);
-          if (change === 'ratio') screen.setPixelCap(quality.cap);
-          if (change === 'blur') { lab.setBlurAllowed(false); look.setBlurAllowed(false); }
+          upkeep.judge(frameTime);
           overlay.update(frameTime, screen.info);
           return;
         }
         if (play && mapOpen) {
           renderer.info.reset(); // the look counts its passes by hand
-          play.map.render(renderer, screen.info.width, screen.info.height);
+          mapPicture.render(() => play?.map.render(renderer, screen.info.width, screen.info.height));
           overlay.update(frameTime, screen.info);
           return;
         }
@@ -371,14 +354,12 @@ function start() {
         feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift && !waiting, playback: playback.length > 0 });
         slope.update(cam.camera, frameTime);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
-        look.render(cam.camera);
-        const change = quality.sample(frameTime, screen.info.pixelRatio, look.blurOn);
-        if (change === 'ratio') screen.setPixelCap(quality.cap);
-        if (change === 'blur') look.setBlurAllowed(false);
+        upkeep.draw(cam.camera);
         popup.setLive(skier.state.airborne ? tracker.current() : '');
         menus.hud.update(menus.keeper.run, poles.status);
         overlay.update(frameTime, screen.info);
-        stats.add(frameTime, { layout: screen.info.layout, work: performance.now() - workStart, draws: renderer.info.render.calls, tris: renderer.info.render.triangles, res: `${renderer.domElement.width} × ${renderer.domElement.height} pixels` });
+        now.lift = !!play?.riding.lift; now.view = cam.view; now.playing = !waiting && !menus.starting;
+        upkeep.drawn(frameTime, now);
         graphicsTest.update(frameTime);
       } catch (err) {
         failed = true; // stop the loop spamming the same error every frame
@@ -394,7 +375,8 @@ function start() {
     __probeDraws: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     __probePoles: () => ({ ...poles.status, held: poles.held }),
     __probeTricks: () => ({ total: tracker.total, current: tracker.current() }),
-    __probeQuality: () => ({ fpsCap: quality.fpsCap, cap: quality.cap, blur: look.blurOn, ratio: renderer.getPixelRatio() }),
+    __probeQuality: () => ({ fpsCap: upkeep.quality.fpsCap, ...upkeep.quality.settings, blurOn: look.blurOn, pixels: renderer.getPixelRatio() }),
+    __probeRenderer: renderer, __probeUpkeep: upkeep,
     __probeScene: scene,
     __probeFeel: feel,
     __probePlay: play,
@@ -406,7 +388,7 @@ function start() {
   if (resume && play) {
     menus.skipStart();
     play.goTo(resume.x, resume.z);
-    graphicsTest.open();
+    if (takeLossRestart()) menus.pause.set(true); else graphicsTest.open();
   }
   if (new URLSearchParams(location.search).has('looklab')) lab.open();
   warmOfflineCache();

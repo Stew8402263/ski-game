@@ -28,6 +28,18 @@ describe('graphics switches', () => {
   });
 });
 
+describe('the quality level', () => {
+  it('is Auto until chosen, is saved like the other switches, and shrugs off a broken save', () => {
+    const s = memory(), g = loadGraphics(s);
+    expect(g.quality).toBe('auto');
+    g.quality = 'low';
+    saveGraphics(g, s);
+    expect(JSON.parse(s.data[GRAPHICS_KEY])).toEqual({ quality: 'low' });
+    expect(loadGraphics(s).quality).toBe('low');
+    expect(cleanGraphics({ quality: 'ultra' }).quality).toBe('auto');
+  });
+});
+
 describe('frame counter', () => {
   const f = { layout: 'outer-upright', work: 4, draws: 60, tris: 200000, res: '764 × 1356 pixels' };
   it('counts fps and slow frames for each layout, leaving out pauses', () => {
@@ -41,7 +53,7 @@ describe('frame counter', () => {
     expect(t.slowest).toBeCloseTo(50);
     expect(slowShare(t, 0.005)).toBe(50.5);
     expect(slowShare(t, 0.05)).toBe(17);
-    expect(s.lines().length).toBe(2);
+    expect(s.lines().length).toBe(4); // two for each layout
     expect(s.lines()[0]).toMatch(/^outer-upright: 5\d\.\d fps/);
     s.reset();
     expect(s.lines()).toEqual([]);

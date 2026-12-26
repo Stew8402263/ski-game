@@ -21,6 +21,20 @@ const SINK = { each: 0.005, most: 0.9 };
 const MOST = [95, 420];
 
 /**
+ * Whether a far tree is drawn when the quality level draws fewer of them:
+ * all of them up to `from` metres from the camera, then fewer and fewer until
+ * `over` metres further on only `share` of them are left. It's always the same
+ * trees that go first, so none comes and goes as you ski about, except once,
+ * far away, as you near it.
+ * @param {number} t the tree's number @param {number} d metres from the camera
+ * @param {number} share 0 to 1 @param {number} from @param {number} over
+ */
+export function drawsFar(t, d, share, from, over) {
+  if (share >= 1 || d <= from) return true;
+  return (t * 0.6180339887) % 1 < 1 - (1 - share) * Math.min(1, (d - from) / Math.max(1, over));
+}
+
+/**
  * Where each tree stands, as one matrix (16 numbers) and one tint (3) per tree.
  * @param {TreeSet} trees @param {typeof import('../../config/tuning.js').tuning.mountain} T
  */
@@ -122,7 +136,7 @@ export function createTreesMesh(group, trees, tuning) {
 
   /** @type {number[]} */
   const list = [];
-  let lastX = Infinity, lastZ = Infinity;
+  let lastX = Infinity, lastZ = Infinity, farShare = 1;
 
   /** Sorts the trees around (x, z) into the three kinds. @param {number} x @param {number} z */
   function fill(x, z) {
@@ -138,6 +152,7 @@ export function createTreesMesh(group, trees, tuning) {
     }
     for (const t of list) {
       const d2 = (trees.data[t * 4] - x) ** 2 + (trees.data[t * 4 + 1] - z) ** 2;
+      if (farShare < 1 && !drawsFar(t, Math.sqrt(d2), farShare, tuning.quality.treesFrom, tuning.quality.treesOver)) continue;
       const layerAt = byLook[L ? L[t * 5 + 4] : PINE].find((q) => d2 <= r2[q.i]);
       if (!layerAt || n[layerAt.i] >= layerAt.max) continue;
       const { mesh } = layerAt, i = n[layerAt.i]++;
@@ -167,6 +182,12 @@ export function createTreesMesh(group, trees, tuning) {
       if (Math.hypot(x - lastX, z - lastZ) < REFRESH) return;
       lastX = x; lastZ = z;
       fill(x, z);
+    },
+    /** Draws only this share of the trees far away (the quality level). Collisions still use every tree. @param {number} share */
+    setFar(share) {
+      if (share === farShare) return;
+      farShare = share;
+      lastX = Infinity;
     },
     /** Forget the last position so the next update redraws. */
     reset() { lastX = Infinity; },

@@ -4,12 +4,13 @@
 // Switches marked `reload` are built into the world when the game starts, so
 // changing one restarts the game at the same spot.
 import { defaultStorage, readJSON, writeJSON } from '../save/storage.js';
+import { QUALITY_LEVELS } from './quality-steps.js';
 
 export const GRAPHICS_KEY = 'ski-game.graphics.v1';
 
 /** @typedef {'erosion' | 'clipmap' | 'sky' | 'splat' | 'wfc' | 'ibl' | 'rays'} TechniqueId */
 /** @typedef {'morning' | 'midday' | 'golden'} SkyPreset */
-/** @typedef {Record<TechniqueId, boolean> & { skyPreset: SkyPreset }} Graphics */
+/** @typedef {Record<TechniqueId, boolean> & { skyPreset: SkyPreset, quality: import('./quality-steps.js').QualityLevel }} Graphics */
 
 /** @type {{ id: TechniqueId, label: string, reload: boolean, ready: boolean }[]} `ready`: false until it's built */
 export const TECHNIQUES = [
@@ -31,7 +32,7 @@ export const SKY_PRESETS = [
 
 /** Everything that's built is on; the rest is off. @returns {Graphics} */
 export function defaultGraphics() {
-  const g = /** @type {Graphics} */ ({ skyPreset: 'morning' });
+  const g = /** @type {Graphics} */ ({ skyPreset: 'morning', quality: 'auto' });
   for (const t of TECHNIQUES) g[t.id] = t.ready;
   return g;
 }
@@ -44,6 +45,8 @@ export function cleanGraphics(raw) {
   for (const t of TECHNIQUES) if (t.ready && typeof r[t.id] === 'boolean') g[t.id] = /** @type {boolean} */ (r[t.id]);
   const preset = SKY_PRESETS.find((p) => p.id === r.skyPreset);
   if (preset) g.skyPreset = preset.id;
+  const level = QUALITY_LEVELS.find((q) => q.id === r.quality);
+  if (level) g.quality = level.id;
   return g;
 }
 

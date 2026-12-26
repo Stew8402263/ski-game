@@ -86,8 +86,8 @@ export function startLoop(opts) {
 
   return {
     setPaused(p) {
+      if (paused && !p) last = -1; // only when it really was paused: otherwise the skier would stop for one frame
       paused = p;
-      if (!p) last = -1;
     },
     /** While paused, draws one still frame on the next screen refresh. */
     redraw() { redraw = true; },
