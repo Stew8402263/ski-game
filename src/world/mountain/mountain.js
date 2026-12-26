@@ -11,6 +11,7 @@ import { placeRocks, placeScrub, spotSet } from './props.js';
 import { createPropsMesh } from './props-mesh.js';
 import { buildingSpot } from './jumps.js';
 import { jumpMesh } from './jumps-mesh.js';
+import { createSplat } from '../../look/splat/index.js';
 import { asTint, palette } from '../look/palette.js';
 import { buildParkMeshes } from '../park-mesh.js';
 import { createClipmap } from '../clipmap/clipmap.js';
@@ -29,7 +30,7 @@ export function createMountain(scene, tuning, snowSurface, graphics) {
   const T = tuning.mountain;
   const M = buildMountain(tuning, undefined, graphics);
   const { hf, lift, trees, shape } = M;
-  const { runMask, groomMask, runDir, forestMask } = M.ground;
+  const { forestMask } = M, { runMask, groomMask, runDir } = M.ground;
 
   const snow = new THREE.Color(palette.groomed);
   const offPiste = new THREE.Color(palette.offPiste);
@@ -81,6 +82,7 @@ export function createMountain(scene, tuning, snowSurface, graphics) {
   scene.add(group);
   const chunks = new THREE.Group();
   group.add(chunks);
+  snowSurface.useSplat(createSplat(M, tuning));
   const terrain = createTerrainMesh(chunks, hf, surfaceAt, { chunkCells: 48, lodDistances: [T.lod1, T.lod2, T.lod3], skirt: 20 }, snowMaterial);
   const clipmap = createClipmap({ group, hf, heightAt: shape.heightAt, surfaceAt, snow: snowSurface, tuning });
   /** True while the clipmap draws the ground instead of the chunks. */
@@ -91,8 +93,8 @@ export function createMountain(scene, tuning, snowSurface, graphics) {
     return on;
   };
   const treesMesh = createTreesMesh(group, trees, tuning);
-  const rocks = placeRocks(hf, runMask, { spacing: T.rockSpacing, rockDeg: T.rockDeg, cliffChance: T.cliffRocks, openChance: T.openRocks });
-  const scrub = placeScrub(hf, runMask, M.ground.edge, { spacing: T.scrubSpacing, chance: T.scrubChance, rockDeg: T.rockDeg });
+  const rocks = M.dressing?.rocks ?? placeRocks(hf, runMask, { spacing: T.rockSpacing, rockDeg: T.rockDeg, cliffChance: T.cliffRocks, openChance: T.openRocks });
+  const scrub = M.dressing?.scrub ?? placeScrub(hf, runMask, M.ground.edge, { spacing: T.scrubSpacing, chance: T.scrubChance, rockDeg: T.rockDeg });
   const lodges = spotSet(M.layout.buildings.flatMap((b) => {
     const at = buildingSpot(b);
     return [at.x, at.z, hf.heightAt(at.x, at.z), b.size, at.yaw];
@@ -127,6 +129,7 @@ export function createMountain(scene, tuning, snowSurface, graphics) {
      */
     update(camera, dt) {
       const { x, z } = camera.position;
+      snowSurface.showSplat(graphics.splat);
       if (useClipmap()) clipmap?.update(camera);
       else terrain.update(x, z, 2);
       treesMesh.update(x, z);
@@ -135,6 +138,7 @@ export function createMountain(scene, tuning, snowSurface, graphics) {
     },
     /** Builds every chunk around (x, z) at once (start-up, teleports). @param {number} x @param {number} z */
     prepare(x, z) {
+      snowSurface.showSplat(graphics.splat);
       if (!useClipmap()) terrain.update(x, z);
       treesMesh.reset();
       treesMesh.update(x, z);

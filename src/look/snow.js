@@ -235,6 +235,10 @@ export function createSnowSurface(tuning) {
       return mat;
     },
     grooves,
+    /** The mountain's snow and rock types, once, before its ground is made. @param {import('./splat/index.js').Splat} splat */
+    useSplat(splat) { void splat; },
+    /** Shows the snow and rock types, or the plain snow; live. @param {boolean} on */
+    showSplat(on) { void on; },
     update,
     dispose() {
       tex.dispose();

@@ -28,6 +28,11 @@ A new session can carry on from this file. Corey's full brief is below in short 
 | Protected mask | `M.protectedAt(x, z)`: 1 = must not change, 0 = free (`src/world/mountain/protect.js`). Runs plus 10 m, fading over 24 m; also stations, towers, buildings. 23% of the map is protected, 61% is free | Lead | Erosion, placement |
 | Sun and sky | The atmosphere object from `src/look/atmosphere/` (see its typedef) | Agent C | Light, haze, image-based light, sun rays |
 
+| Dressing | `M.dressing`, a `Dressing` (`src/world/mountain/dressing/index.js`), saved by `node scripts/bake/dressing.mjs`; `null` when off. `M.trees`, `M.forestMask` and `M.obstacles` already include it | Agent E | Collisions, drawing, forest-edge snow |
+| Ground types | `createSplat(M, tuning)` (`src/look/splat/index.js`), given to `snowSurface.useSplat`, switched live by `snowSurface.showSplat` | Agent D | The snow's shader |
+| Ice, for a reflection | in the snow's shader, `float snowIce` (0 to 1), set before the lighting | Agent D | Joined to agent F's reflection by the lead |
+| Sky reflection | `look.ibl` with shared `uniforms` and `glsl` declaring `vec3 iblReflect(vec3 dir, float rough)`; world directions, linear colour, 0 when off | Agent F | Ice, goggles |
+
 `delta` is exactly 0 for at least 4 m past every run edge, so heights there are bit-for-bit what they were.
 
 ## Who owns which files
@@ -39,9 +44,9 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | A erosion | `scripts/bake/**`, `src/world/mountain/baked/terrain.js`, `tests/erosion.test.js` | merged |
 | B clipmaps | `src/world/clipmap/**`, `src/config/tuning-clipmap.js`, `src/look/snow.js`, `src/world/mountain/jumps-mesh.js`, `scripts/graphics/clipmap.mjs`, `tests/clipmap.test.js` | merged |
 | C sky | `src/look/atmosphere/**`, `src/look/sky.js`, `src/look/light.js`, `src/look/world-look.js`, `src/config/tuning-sky.js`, `scripts/graphics/sky.mjs`, `tests/atmosphere.test.js` | merged |
-| D splatting | wave 2 | |
-| E wave function collapse | wave 2 | |
-| F image-based light | wave 2 | |
+| D splatting | `src/look/splat/**`, `src/look/snow.js`, `src/config/tuning-splat.js`, `scripts/graphics/splat.mjs`, `tests/splat.test.js` | working |
+| E wave function collapse | `src/world/mountain/dressing/**`, `scripts/bake/dressing.mjs`, `scripts/bake/dressing/**`, `trees-mesh.js`, `props-mesh.js`, `props.js`, `masks.js` (all in `src/world/mountain/`), `src/look/pine.js`, `src/look/rocks.js`, `scripts/graphics/dressing.mjs`, `tests/dressing.test.js` | working |
+| F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | working |
 | G sun rays, H performance, I reviewer | wave 3 | |
 
 ## Checks after every merge
@@ -64,7 +69,7 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] Wave 1: A erosion (merged; `node scripts/bake/terrain.mjs`, about 15 s, writes `src/world/mountain/baked/terrain.js`)
 - [x] Wave 1: B clipmaps (merged; 8 rings, one draw call, about 8.7 MB of textures)
 - [x] Wave 1: C sky (merged; `look.atmosphere`, typedef in `src/look/atmosphere/index.js`)
-- [ ] **Stop: Corey skis the new terrain and approves it** (before and after pictures are in `reference/graphics/wave1/`; every check above passed. Nothing is confirmed on the phone yet. Don't start wave 2 until Corey says yes.)
+- [x] **Stop: Corey published wave 1 (0.17.0) and said to start wave 2.** They sent no phone numbers, so nothing is confirmed on the phone yet.
 - [ ] Wave 2: D splatting, E wave function collapse, F image-based light
 - [ ] Wave 3: G sun rays, H performance, I reviewer
 

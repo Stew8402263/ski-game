@@ -11,6 +11,7 @@ import { parkFeatures } from '../park.js';
 import { createProtection } from './protect.js';
 import { decodeTerrain, groundKey } from './terrain-data.js';
 import { bakedTerrain } from './baked/terrain.js';
+import { loadDressing } from './dressing/index.js';
 
 /** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
 
@@ -19,7 +20,8 @@ import { bakedTerrain } from './baked/terrain.js';
  * rails, lift and things to crash into. The tests and the game share it.
  * @param {Tuning} tuning
  * @param {import('./layout.js').Layout} [L]
- * @param {{ erosion?: boolean }} [graphics] erosion: false leaves the ground as sculpted, without the baked maps
+ * @param {{ erosion?: boolean, wfc?: boolean }} [graphics] erosion: false leaves the ground as sculpted, without the baked maps;
+ *   wfc: false leaves trees and boulders where they stood before the saved dressing
  */
 export function buildMountain(tuning, L = layout, graphics = {}) {
   const T = tuning.mountain;
@@ -50,11 +52,13 @@ export function buildMountain(tuning, L = layout, graphics = {}) {
     .map((r) => ({ ...r, x: r.x + park.x, s0: r.s0 - park.z, s1: r.s1 - park.z }));
 
   const line = [[lift.bottom.x, lift.bottom.z], [lift.top.x, lift.top.z]];
-  const trees = placeTrees(hf, ground.runMask, ground.forestMask, [line], {
+  const plainTrees = placeTrees(hf, ground.runMask, ground.forestMask, [line], {
     spacing: T.treeSpacing, forestDensity: T.forestDensity, maxSlopeDeg: T.treeSlopeDeg,
     minSize: T.treeMinSize, maxSize: T.treeMaxSize, clear: T.liftClear,
   }, ground.planted);
-  const obstacles = buildObstacles(L, lift, hf.heightAt);
+  const dressing = graphics.wfc === false ? null : loadDressing({ layout: L, T, ground, hf, trees: plainTrees, protectedAt });
+  const trees = dressing?.trees ?? plainTrees;
+  const obstacles = [...buildObstacles(L, lift, hf.heightAt), ...(dressing?.obstacles ?? [])];
 
   /** @type {number[]} */
   const near = [];
@@ -97,7 +101,9 @@ export function buildMountain(tuning, L = layout, graphics = {}) {
       if (s.z < b.zMin || s.z > b.zMax) { s.z = Math.max(b.zMin, Math.min(b.zMax, s.z)); s.vz = 0; }
       return false;
     },
-    layout: L, ground, hf, sculpted, terrainData, protectedAt, lift, jumps, rails, trees, obstacles, shape,
+    layout: L, ground, hf, sculpted, terrainData, protectedAt, lift, jumps, rails, trees, obstacles, shape, dressing,
+    /** Where forest stands, on the ground's grid. */
+    forestMask: dressing?.forestMask ?? ground.forestMask,
     /** True if (x, z) is on a run. @param {number} x @param {number} z */
     onRun: (/** @type {number} */ x, /** @type {number} */ z) => maskAt(hf, ground.runMask, x, z) > 0,
   };
