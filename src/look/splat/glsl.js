@@ -20,7 +20,7 @@ export const splatPars = (rings) => /* glsl */ `
   uniform vec2 uShine;
   uniform float uPillows, uCordBoost, uPatches;
   float snowIce = 0.0; // 0..1, how icy: ready before the light is worked out
-  float splatGroomed, splatForest, splatPowder, splatFine, splatPass; // splatFine: metres per pixel
+  float splatPillow, splatGroomed, splatForest, splatPowder, splatFine, splatPass; // splatFine: metres per pixel
   vec4 splatMid; // the pillows' pattern here
   vec2 splatOver; // across the groomer's lines
   vec3 splatRockSlope = vec3(0.0);
@@ -33,23 +33,25 @@ export const splatPars = (rings) => /* glsl */ `
 /** Rock: three flat views of one pattern, each from the side the ground faces most, and only where there's rock. */
 const rockGlsl = /* glsl */ `
     float rocky = ground.r;
-    if (rocky > 0.01) {
-      vec3 dx = dFdxPos, dy = dFdyPos, face = pow(abs(vSnowN), vec3(5.0));
+    if (rocky > 0.08) { // under this none can show
+      vec3 dx = dFdxPos, dy = dFdyPos, face = pow(abs(vSnowN), vec3(6.0));
+      // Leaves out the views that would hardly show, without a jump where one comes in.
+      face = max(face / (face.x + face.y + face.z) - 0.08, 0.0);
       face /= face.x + face.y + face.z;
       vec4 near = vec4(0.0); // sticks out, slopes, shade
       vec2 far = vec2(0.0); // the same pattern, bigger: sticks out, shade
       vec3 tilt = vec3(0.0), at = vSnowPos;
-      if (face.x > 0.02) {
+      if (face.x > 0.0) {
         vec4 t = textureGrad(uRockLayer, at.zy * uTiles.x, dx.zy * uTiles.x, dy.zy * uTiles.x);
         near += t * face.x; tilt.zy += (t.gb - 0.5) * face.x;
         far += textureGrad(uRockLayer, at.zy * uTiles.y + 0.37, dx.zy * uTiles.y, dy.zy * uTiles.y).ra * face.x;
       }
-      if (face.z > 0.02) {
+      if (face.z > 0.0) {
         vec4 t = textureGrad(uRockLayer, at.xy * uTiles.x + 0.5, dx.xy * uTiles.x, dy.xy * uTiles.x);
         near += t * face.z; tilt.xy += (t.gb - 0.5) * face.z;
         far += textureGrad(uRockLayer, at.xy * uTiles.y + 0.11, dx.xy * uTiles.y, dy.xy * uTiles.y).ra * face.z;
       }
-      if (face.y > 0.02) {
+      if (face.y > 0.0) {
         vec4 t = textureGrad(uRockLayer, at.xz * uTiles.x, dx.xz * uTiles.x, dy.xz * uTiles.x);
         near += t * face.y; tilt.xz += (t.gb - 0.5) * face.y;
         far += textureGrad(uRockLayer, at.xz * uTiles.y + 0.63, dx.xz * uTiles.y, dy.xz * uTiles.y).ra * face.y;
@@ -87,7 +89,8 @@ export const splatColor = (rings) => /* glsl */ `
     splatMid = texture2D(uSnowLayer, wp * uTiles.z);
     float cloud = texture2D(uSnowLayer, (SPLAT_TURN * wp) * uTiles.w).b - 0.5; // big, soft patches
     // The same patches drawn out along the wind: loose snow blown in streaks over the ice.
-    float drift = texture2D(uSnowLayer, (SPLAT_WIND * wp) * vec2(0.45, 2.2) * uTiles.z).b - 0.5;
+    float drift = texture2D(uSnowLayer, (SPLAT_WIND * wp) * vec2(0.29, 1.27) * uTiles.z).b - 0.5;
+    drift *= clamp(1.25 - splatFine * 2.5, 0.0, 1.0); // from afar they'd only show as hatching
     float ragged = splatMid.b - 0.5, soft = 0.05 + min(0.35, splatFine * 0.1);
 
     splatGroomed = splatCut(snow.r + ragged * 0.07, 0.03 + min(0.3, splatFine * 0.1));
@@ -96,6 +99,8 @@ export const splatColor = (rings) => /* glsl */ `
     snowIce *= 1.0 - splatForest;
     ${rings ? '' : 'splatGroomed *= 1.0 - splatJump; snowIce *= 1.0 - splatJump; splatForest *= 1.0 - splatJump;'}
     splatPowder = clamp(1.0 - splatGroomed - snowIce, 0.0, 1.0);
+    // Higher in some places than others, and gone from afar, so their repeats don't show.
+    splatPillow = uPillows * (0.6 + 0.8 * snow.g) * (1.0 + cloud) * clamp(1.4 - splatFine * 4.0, 0.0, 1.0);
 
     // The groomer's direction snaps to sixteenths of a turn, so a bend is made of straight passes that meet at a seam.
     vec2 run = ground.gb * 2.0 - 1.0;
@@ -126,7 +131,7 @@ export const splatRelief = /* glsl */ `
     vec2 slope = rip * uRipple * dot(vec3(splatPowder, snowIce, splatGroomed * 0.3), vec3(mix(uRipples.x, uRipples.z, splatForest), uRipples.y, 1.0))
       + str * uStreaks * (1.0 + (uRipples.w - 1.0) * snowIce) * (1.0 - 0.7 * splatGroomed)
       + bump * uBumps * (1.0 - 0.3 * splatGroomed)
-      + (splatMid.rg - 0.5) * 2.0 * uPillows * splatPowder;
+      + (splatMid.rg - 0.5) * 2.0 * splatPillow * splatPowder;
     if (splatGroomed > 0.0) {
       float across = dot(wp, splatOver) / uCordSpacing;
       float cord = uCord * uCordBoost * clamp(1.6 - splatFine / uCordSpacing * 3.0, 0.0, 1.0) * sin(across * 6.2832);

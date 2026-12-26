@@ -10,14 +10,14 @@ import { SPLAT_CELL, bakeWeights } from './weights.js';
 
 /** @typedef {ReturnType<typeof createSplat>} Splat */
 
-/** A small texture with smaller copies for far away. @param {Uint8Array} data @param {number} w @param {number} h @param {boolean} repeat */
-function texture(data, w, h, repeat) {
+/** A small texture with smaller copies for far away. @param {Uint8Array} data @param {number} w @param {number} h @param {boolean} repeat @param {number} [sharp] how well it holds up seen from the side: 1 is quickest */
+function texture(data, w, h, repeat, sharp = 1) {
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = repeat ? 4 : 1;
+  t.anisotropy = sharp;
   t.colorSpace = THREE.NoColorSpace;
   t.needsUpdate = true;
   return t;
@@ -55,8 +55,8 @@ export function createSplat(M, tuning) {
       const w = bakeWeights(M, S), rock = rockLayer(), snow = snowLayer();
       maps.uSplatSnow.value = texture(w.snow, w.nx, w.nz, false);
       maps.uSplatGround.value = texture(w.ground, w.nx, w.nz, false);
-      maps.uRockLayer.value = texture(rock.data, LAYER_SIZE, LAYER_SIZE, true);
-      maps.uSnowLayer.value = texture(snow.data, LAYER_SIZE, LAYER_SIZE, true);
+      maps.uRockLayer.value = texture(rock.data, LAYER_SIZE, LAYER_SIZE, true, 2);
+      maps.uSnowLayer.value = texture(snow.data, LAYER_SIZE, LAYER_SIZE, true, 2);
       uniforms.uSplatMap.value.set(M.hf.xMin, M.hf.zMin, 1 / (w.nx * SPLAT_CELL), 1 / (w.nz * SPLAT_CELL));
       rockSlope = rock.slopeMax; snowSlope = snow.slopeMax;
     },

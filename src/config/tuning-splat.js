@@ -15,7 +15,7 @@ export const splatTuning = {
     treeReach: 4.5,
 
     /** Each type's colour (× the snow's own colour). */
-    groomedColor: 0xf0f6ff,
+    groomedColor: 0xe8f0ff,
     powderColor: 0xffffff,
     iceColor: 0xc6dff5,
     forestColor: 0xecebe6,
@@ -42,13 +42,13 @@ export const splatTuning = {
     corduroy: 1.15,
     /** Groomer passes: width of one (m), how much lighter every second one is, and the ridge between them (cm). */
     passWidth: 5,
-    passTone: 0.05,
+    passTone: 0.08,
     passRidge: 3,
     /** Large, soft patches of lighter and darker snow (0 = none), and metres across one repeat. */
     patches: 0.12,
     patchTile: 131,
     /** Sunlight glinting off the ice, and twinkling in the powder near you (0 = none). */
-    iceShine: 0.5,
+    iceShine: 0.3,
     sparkle: 0.8,
   },
 };
