@@ -194,9 +194,9 @@ async function checkGolden() {
   // Half a pixel's turn. Where nothing in the picture moved, the beams may barely change; where a tree's
   // edge moved, the light behind it is covered or uncovered, so it may change by half of what the tree did.
   const edge = moved(turned[0], turned[1]), steps = near[0].map((v, i) => Math.abs(v - near[1][i]));
-  const still = Math.max(...steps.filter((_, i) => edge[i] < 2)), share2 = Math.max(...steps.map((v, i) => (edge[i] < 2 ? 0 : v / edge[i])));
+  const calm = Math.max(...steps.filter((_, i) => edge[i] < 2)), atEdges = Math.max(...steps.map((v, i) => (edge[i] < 2 ? 0 : v / edge[i])));
   const mean = steps.reduce((a, v) => a + v, 0) / steps.length;
-  want(still < 1 && share2 < 0.5 && mean < 0.2, `no shimmer: a twentieth of a degree changes the beams by ${mean.toFixed(2)} of 255 on average, ${still.toFixed(2)} at most where nothing moved, and ${(share2 * 100).toFixed(0)}% of what a moving tree edge changes by itself`);
+  want(calm < 1 && atEdges < 0.5 && mean < 0.2, `no shimmer: a twentieth of a degree changes the beams by ${mean.toFixed(2)} of 255 on average, ${calm.toFixed(2)} at most where nothing moved, and ${(atEdges * 100).toFixed(0)}% of what a moving tree edge changes by itself`);
   want(!errors.length, `golden: no errors ${errors.join('; ').slice(0, 600)}`);
   await page.browserContext().close();
 }
