@@ -100,7 +100,7 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 
 ## Snow types, trees and rocks
 
-- [ ] You can tell groomed snow, powder, pale, greenish-blue ice and rock apart while skiing fast. Ice only looks different; it skis the same.
+- [ ] You can tell groomed snow, powder, light, slightly greenish-blue ice and rock apart while skiing fast. Ice only looks different; it skis the same.
 - [ ] The park's jumps are easy to see coming in Morning, Midday and Golden.
 - [ ] Off the runs there are glades, rock gardens and natural kickers. Big boulders crash you; small stones don't.
 - [ ] You can always get back to a run from anywhere, and the runs' own trees haven't moved.

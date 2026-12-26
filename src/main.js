@@ -353,7 +353,7 @@ function start() {
         cam.update(skier.mesh.position, camState, frameTime);
         if (fixedView) applyView(cam.camera, fixedView);
         feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift && !waiting, playback: playback.length > 0 });
-        slope.update(cam.camera, frameTime);
+        slope.update(cam.camera, frameTime, skier.mesh.position);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
         upkeep.draw(cam.camera);
         popup.setLive(skier.state.airborne ? tracker.current() : '');

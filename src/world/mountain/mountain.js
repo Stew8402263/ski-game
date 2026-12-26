@@ -125,15 +125,16 @@ export function createMountain(scene, tuning, snowSurface, graphics) {
     onRun: M.onRun,
     /**
      * Detail, trees and cabins around the camera's focus.
-     * @param {THREE.PerspectiveCamera} camera @param {number} dt
+     * @param {THREE.PerspectiveCamera} camera @param {number} dt @param {THREE.Vector3} [skier]
      */
-    update(camera, dt) {
+    update(camera, dt, skier) {
       const { x, z } = camera.position;
       snowSurface.showSplat(graphics.splat);
       if (useClipmap()) clipmap?.update(camera);
       else terrain.update(x, z, 2);
       treesMesh.update(x, z);
       propsMesh.update(x, z);
+      if (skier) propsMesh.clearView(camera.position, skier);
       liftsMesh.update(dt);
     },
     /** Builds every chunk around (x, z) at once (start-up, teleports). @param {number} x @param {number} z */

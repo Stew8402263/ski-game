@@ -49,7 +49,7 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
 | G sun rays | `src/look/rays/**`, `src/look/post.js`, `src/look/composite.js`, `src/look/world-look.js`, `src/config/tuning-rays.js`, `scripts/graphics/rays.mjs`, `tests/rays.test.js` | merged |
 | H performance | `src/core/quality.js`, `screen.js`, `loop.js`, `frame-stats.js`, `src/main.js`, `src/look/light.js`, `src/look/blur.js`, `src/world/mountain/trees-mesh.js`, `src/ui/graphics-test.js`, `css/graphics.css`, `src/config/tuning-quality.js`, `scripts/graphics/perf.mjs`, `tests/quality.test.js`, `tests/perf.test.js` | merged |
-| I reviewer | reads everything, changes nothing | done once |
+| I reviewer | reads everything, changes nothing | done twice |
 
 ## Checks after every merge
 
@@ -83,7 +83,7 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] **Stop: Corey published wave 2 (0.18.0), sent the first phone numbers (below) and said to start wave 3.** Before and after pictures are in `reference/graphics/wave2/`.
 - [x] Wave 3: G sun rays (merged; two small passes in golden light when the sun is in reach, 242 soft shafts between trees in one draw call)
 - [x] Wave 3: H performance (merged; High, Medium, Low and Auto, shaders made ready behind the start screen, recovery from a lost picture, better Copy results)
-- [ ] Wave 3: I reviewer: first review done, its fixes made (below), second look under way
+- [ ] Wave 3: I reviewer: two reviews done, their fixes made (below)
 - [ ] **Corey tries wave 3 (0.19.0)** and sends new phone results from all three layouts.
 
 First review, and what was done:
@@ -91,7 +91,9 @@ First review, and what was done:
 - Protected ground differed by millimetres from 5 m outside the runs, and by up to 12 cm near lift towers, because curves between saved points reach two points out: `readBy` in `scripts/bake/bake.mjs` now keeps all those points, and `openDips` cuts ways out of dips that must stay. Trees were placed again.
 - The open piste map held 227 MB on the inner screen: the mountain's picture is now let go while the map is up (131 MB).
 - Not every switch could be seen in the panel: it now fits on all three screens.
-- Ice looked like shade from above: it's now a paler, greener blue (`splat.iceColor`).
+- Ice looked like shade from above: it's now a greener blue (`splat.iceColor`).
+- Second review: off the runs, a skier could be trapped in the notch between two touching crags. Crags in a row now have a way through between them, and `scripts/mountain/rocks.mjs` aims skiers at every rock (also part of the dressing bake).
+- Boulders and crags between the Chase camera and the skier aren't drawn while they hide the skier (`dressing/clear-view.js`); they can still be hit.
 - Accepted as they are: seams between groomed runs where they meet, trees briefly in front of the Chase camera in thick forest (the camera may not change), tight spots on some off-run lines.
 
 ## Budgets (adjust after Corey's phone results)

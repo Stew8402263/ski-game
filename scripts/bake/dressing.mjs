@@ -22,6 +22,7 @@ import { findKickers } from './dressing/kickers.mjs';
 import { plant } from './dressing/plant.mjs';
 import { LINE_CAP, LINE_TRIES, skiLine } from './dressing/robot.mjs';
 import { dressingSettings as settings, TILES } from './dressing/settings.mjs';
+import { checkRocks } from '../mountain/rocks.mjs';
 import { surveyMountain } from './dressing/survey.mjs';
 import { giveThemes } from './dressing/themes.mjs';
 import { tilePuzzle } from './dressing/tiles.mjs';
@@ -65,6 +66,9 @@ for (let seed = settings.seed; seed < settings.seed + settings.seeds; seed++) {
   if (!problems.length) {
     const drops = checkDrops({ ...M, shape: finished.shape }, settings.checks);
     problems.push(...drops.problems); notes.push(...drops.notes);
+    const rocks = checkRocks(finished, D.obstacles);
+    notes.push(`${rocks.hit} skiers hit a rock on purpose, ${rocks.trapped.length} trapped`);
+    problems.push(...new Set(rocks.trapped.map((w) => `a skier is trapped at ${w}`)));
   }
   const count = TILES.map((t, i) => `${t} ${answer.tiles.reduce((n, v) => n + (v === i ? 1 : 0), 0)}`).join(', ');
   say(`seed ${seed}: ${answer.backtracks} dead ends; ${count}`);

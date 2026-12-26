@@ -135,12 +135,16 @@ export function plant(S, tiles, T, o, seed, lines, kickers, protectedAt) {
     const m = S.at(x, z);
     if (chance() > (thick('crags') * 210) / 2.2 * 1.5 * ease((S.steep[m] - 34) / 8)) continue;
     const slope = (/** @type {number} */ px, /** @type {number} */ pz) => { const e = S.at(px, pz); return Math.atan2(S.high[e + g.nx] - S.high[e - g.nx], S.high[e + 1] - S.high[e - 1]); };
-    for (let c = Math.round(between(P.cragsEach)), big = 1; c > 0; c--, big *= 0.85) {
-      const a = slope(x, z) + Math.PI / 2 + (chance() - 0.5) * 0.5, r = Math.max(P.crag[0], between(P.crag) * big);
-      if (!free(x, z, r * 1.45 + P.rockLane) || rocks.room(x, z, P.cragGap, q + 1000) < P.cragGap - r || trunks.room(x, z, 6) < r * 1.45 + 2.2 || S.steep[S.at(x, z)] < 33) break;
+    const wide = STONES[CRAG].wide;
+    let r = between(P.crag);
+    for (let c = Math.round(between(P.cragsEach)), big = 0.85; c > 0; c--, big *= 0.85) {
+      const a = slope(x, z) + Math.PI / 2 + (chance() - 0.5) * 0.5;
+      if (!free(x, z, r * wide + P.rockLane) || rocks.room(x, z, P.cragGap, q + 1000) < P.cragGap - r || trunks.room(x, z, 6) < r * wide + 2.2 || S.steep[S.at(x, z)] < 33) break;
       out.rocks.push({ x, z, size: r, yaw: -a + (chance() - 0.5) * 0.4, kind: CRAG });
-      rocks.add(x, z, r * 1.45, q + 1000);
-      const on = r * (1.5 + chance() * 0.7);
+      rocks.add(x, z, r * wide, q + 1000);
+      // A way through between each two: a notch between touching rocks would trap a skier.
+      const next = Math.max(P.crag[0], between(P.crag) * big), on = (r + next) * wide + between(P.cragWay);
+      r = next;
       x += Math.cos(a) * on; z += Math.sin(a) * on;
     }
   }
