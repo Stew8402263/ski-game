@@ -83,7 +83,7 @@ function fakeClock() {
  * Opens a page at a phone layout with the fake clock.
  * @param {import('puppeteer-core').Browser} browser
  * @param {string} url
- * @param {{ width: number, height: number, dsf?: number, tuning?: Record<string, number> | null, hideVersion?: boolean }} o
+ * @param {{ width: number, height: number, dsf?: number, tuning?: Record<string, number> | null, hideVersion?: boolean, graphics?: Record<string, unknown> }} o
  */
 export async function openPage(browser, url, o) {
   const page = await browser.newPage();
@@ -98,6 +98,9 @@ export async function openPage(browser, url, o) {
       if (t) localStorage.setItem('ski-game-tuning', t); else localStorage.removeItem('ski-game-tuning');
     } catch { /* ignore */ }
   }, o.tuning ? JSON.stringify(o.tuning) : '');
+  if (o.graphics && Object.keys(o.graphics).length) {
+    await page.evaluateOnNewDocument((g) => { try { localStorage.setItem('ski-game.graphics.v1', g); } catch { /* ignore */ } }, JSON.stringify(o.graphics));
+  }
   await page.goto(url, { waitUntil: 'load' });
   if (o.hideVersion) await page.addStyleTag({ content: '#version-tag, .menu-version { visibility: hidden !important; }' });
   return { page, errors };

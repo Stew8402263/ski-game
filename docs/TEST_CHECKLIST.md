@@ -1,12 +1,12 @@
 # Phone test checklist
 
-A full check of the game on the iPhone Duo, updated for the new look (version 0.16.0).
+A full check of the game on the iPhone Duo, updated for the new look (version 0.17.0).
 Open the game from its **Home Screen icon** for every test unless a step says otherwise.
 Three fingers tapped at once show or hide the debug overlay, which lists the version, screen, layout, frame rate and more.
 
 ## Before you start
 
-- [ ] The debug overlay (three-finger tap) shows **version 0.16.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
+- [ ] The debug overlay (three-finger tap) shows **version 0.17.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
 - [ ] The overlay says **app Home Screen** (not "Safari tab").
 
 ## Opening and updating
@@ -89,7 +89,7 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 
 ## The new look
 
-- [ ] Snow is lavender in the sun and blue in the shade, with long, crisp tree shadows across the runs.
+- [ ] Snow is bright in the sun and blue in the shade, with a blue sky, far mountains fading to blue, and long, crisp tree shadows across the runs.
 - [ ] Homeward and Cat Track have fine corduroy lines; everywhere else has wind ripples.
 - [ ] Cliffs are dark, streaky rock with ragged edges and snow caught in them.
 - [ ] Turning hard throws a white streak with a soft puff behind it. Landings and crashes throw a puff of snow.
@@ -97,6 +97,14 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 - [ ] Both cameras look right: Mountain (looking down) and Chase (sky, haze and far slopes).
 - [ ] Trees don't pop or flicker as you ski towards them.
 - [ ] Lodge windows glow, and riding the gondola you see your cabin's roof with a green rim.
+
+## Graphics Test panel
+
+- [ ] Hold the **pause** button for about a second: the Graphics Test panel opens. A short tap still pauses.
+- [ ] Each switch changes the picture. "Eroded mountains" reloads the game where you were.
+- [ ] Morning, Midday and Golden change the light.
+- [ ] **Ski** shrinks the panel so you can ski with the frame rate showing. **Copy results** copies the numbers to paste to Claude.
+- [ ] The mountains off the runs have ridges and gullies, the snow has no cracks or jumps in it, and the skis never float or sink.
 
 ## Juniper Peak (the mountain)
 

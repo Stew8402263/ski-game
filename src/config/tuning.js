@@ -8,6 +8,8 @@ import { fxTuning } from './tuning-fx.js';
 import { viewTuning } from './tuning-view.js';
 import { mountainTuning } from './tuning-mountain.js';
 import { lookTuning } from './tuning-look.js';
+import { clipmapTuning } from './tuning-clipmap.js';
+import { skyTuning } from './tuning-sky.js';
 
 export const tuning = {
   physics: {
@@ -380,6 +382,8 @@ export const tuning = {
   ...mountainTuning,
   ...viewTuning,
   ...lookTuning,
+  ...clipmapTuning,
+  ...skyTuning,
 };
 
 /** @typedef {typeof tuning} Tuning */

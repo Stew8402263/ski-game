@@ -3,11 +3,14 @@
 // tests and scripts/mountain/sim.mjs can ski it without drawing anything.
 import { layout, toWorld } from './layout.js';
 import { buildGround } from './terrain-build.js';
-import { createHeightfield } from './heightfield.js';
+import { createHeightfield, layerHeightfield } from './heightfield.js';
 import { maskAt, placeTrees, treeHeight } from './masks.js';
 import { buildLiftLine } from './lift-line.js';
 import { buildJumps, buildObstacles, jumpHeight } from './jumps.js';
 import { parkFeatures } from '../park.js';
+import { createProtection } from './protect.js';
+import { decodeTerrain, groundKey } from './terrain-data.js';
+import { bakedTerrain } from './baked/terrain.js';
 
 /** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
 
@@ -16,11 +19,16 @@ import { parkFeatures } from '../park.js';
  * rails, lift and things to crash into. The tests and the game share it.
  * @param {Tuning} tuning
  * @param {import('./layout.js').Layout} [L]
+ * @param {{ erosion?: boolean }} [graphics] erosion: false leaves the ground as sculpted, without the baked maps
  */
-export function buildMountain(tuning, L = layout) {
+export function buildMountain(tuning, L = layout, graphics = {}) {
   const T = tuning.mountain;
   const ground = buildGround(L, T);
-  const hf = createHeightfield(ground.grid, ground.heights);
+  const sculpted = createHeightfield(ground.grid, ground.heights);
+  const protectedAt = createProtection(L, ground.grid, ground.edge);
+  const terrainData = graphics.erosion === false ? null : decodeTerrain(bakedTerrain, groundKey(L, T), ground.grid);
+  // The one height everything uses: physics, drawing and placing things.
+  const hf = terrainData ? layerHeightfield(sculpted, terrainData) : sculpted;
 
   const G = L.gondola, span = G.bottom[1] - G.top[1];
   const lift = buildLiftLine({
@@ -89,7 +97,7 @@ export function buildMountain(tuning, L = layout) {
       if (s.z < b.zMin || s.z > b.zMax) { s.z = Math.max(b.zMin, Math.min(b.zMax, s.z)); s.vz = 0; }
       return false;
     },
-    layout: L, ground, hf, lift, jumps, rails, trees, obstacles, shape,
+    layout: L, ground, hf, sculpted, terrainData, protectedAt, lift, jumps, rails, trees, obstacles, shape,
     /** True if (x, z) is on a run. @param {number} x @param {number} z */
     onRun: (/** @type {number} */ x, /** @type {number} */ z) => maskAt(hf, ground.runMask, x, z) > 0,
   };

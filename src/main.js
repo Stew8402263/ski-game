@@ -39,20 +39,25 @@ import { createWorldLook } from './look/world-look.js';
 import { createQualityGovernor } from './core/quality.js';
 import { setupMenus } from './game/menus.js';
 import { createLookLab } from './looklab/look-lab.js';
+import { loadGraphics, restartHere, takeResume } from './core/graphics.js';
+import { createFrameStats } from './core/frame-stats.js';
+import { setupProbe, applyView } from './core/probe.js';
+import { createGraphicsTest } from './ui/graphics-test.js';
 
 /**
  * The mountain, unless the address has ?testslope or building it fails.
  * @param {THREE.Scene} scene
- * @param {THREE.Material} snow the ground's material
+ * @param {ReturnType<typeof createSnowSurface>} snow the ground's materials
+ * @param {import('./core/graphics.js').Graphics} graphics
  */
-function createWorld(scene, snow) {
-  if (new URLSearchParams(location.search).has('testslope')) return { slope: createSlope(scene, tuning, snow), mountain: null };
+function createWorld(scene, snow, graphics) {
+  if (new URLSearchParams(location.search).has('testslope')) return { slope: createSlope(scene, tuning, snow.terrain), mountain: null };
   try {
-    const mountain = createMountain(scene, tuning, snow);
+    const mountain = createMountain(scene, tuning, snow, graphics);
     return { slope: mountain, mountain };
   } catch (err) {
     showError(err, 'the mountain (using the test slope instead)');
-    return { slope: createSlope(scene, tuning, snow), mountain: null };
+    return { slope: createSlope(scene, tuning, snow.terrain), mountain: null };
   }
 }
 
@@ -61,6 +66,7 @@ function start() {
   setupAudioUnlock();
   setupUpdateCheck({ version: VERSION });
   mergeSaved(tuning, loadSaved(), ranges);
+  const graphics = loadGraphics(); // the graphics techniques' switches
 
   const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -73,21 +79,12 @@ function start() {
 
   const scene = new THREE.Scene();
   const snow = createSnowSurface(tuning);
-  const { slope, mountain } = createWorld(scene, snow.terrain);
+  const { slope, mountain } = createWorld(scene, snow, graphics);
   const groundAt = (/** @type {number} */ x, /** @type {number} */ z) => slope.shape.heightAt(x, z);
   slope.prepare(slope.start.x, slope.start.z);
   const { skier, updateFigure } = createLookSkier(scene, slope, tuning);
-  // Opt-in measuring hook (add ?probe to the address): lets test scripts read the skier's state.
-  if (new URLSearchParams(location.search).has('probe')) {
-    /** @type {any} */ (window).__probe = () => skier.state;
-    /** @type {any} */ (window).__probeGround = groundAt;
-    /** @type {any} */ (window).__probeCam = () => cam.camera;
-    /** @type {any} */ (window).__probeDraws = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
-    /** @type {any} */ (window).__probePoles = () => ({ ...poles.status, held: poles.held });
-    /** @type {any} */ (window).__probeTricks = () => ({ total: tracker.total, current: tracker.current() });
-    /** @type {any} */ (window).__lifts = mountain?.lifts;
-    /** @type {any} */ (window).__probeQuality = () => ({ fpsCap: quality.fpsCap, cap: quality.cap, blur: look.blurOn, ratio: renderer.getPixelRatio() });
-  }
+  /** A fixed camera for before/after pictures (test scripts only, see core/probe.js). @type {import('./core/probe.js').FixedView | null} */
+  let fixedView = null;
   const spray = createPlume(scene, tuning, groundAt);
   const poles = createPoles(canvas, tuning);
   const cam = createCameraRig(slope, tuning, loadCameraPrefs());
@@ -96,7 +93,7 @@ function start() {
     cam.camera.updateProjectionMatrix();
   }
   // Light, sky, shadows, haze, falling snow, the edge blur and the colour grade.
-  const look = createWorldLook({ scene, renderer, tuning, heightAt: groundAt, far: cam.camera.far });
+  const look = createWorldLook({ scene, renderer, tuning, heightAt: groundAt, far: cam.camera.far, graphics });
   look.receiveShadows();
   const quality = createQualityGovernor(tuning.render);
   // The look lab: its own little scene for matching GMA's art style.
@@ -106,8 +103,9 @@ function start() {
     scene, tuning, spray, camera: cam, sounds: createSounds(tuning),
     groundAt, grooves: snow.grooves(),
   });
-  if (new URLSearchParams(location.search).has('probe')) /** @type {any} */ (window).__probeFeel = feel;
+  look.adopt(); // everything that's drawn exists now
   const controls = noInput();
+  const drawSize = new THREE.Vector2();
   const savePrefs = () => saveCameraPrefs({ view: cam.view, zoom: cam.zoom });
   const camButton = createCameraButton({
     getView: () => cam.view,
@@ -152,7 +150,6 @@ function start() {
     },
   }) : null;
   /** @type {HTMLElement} */ (document.getElementById('map-btn')).style.display = play ? 'flex' : 'none';
-  if (play && new URLSearchParams(location.search).has('probe')) /** @type {any} */ (window).__probePlay = play;
 
   createRewindButton(() => {
     if (play?.busy) return;
@@ -261,7 +258,24 @@ function start() {
     onRestart: backToTop,
     onPauseChange: applyPause,
     // Closing the lab goes back to the pause menu, over a fresh picture of the run.
+    onPauseHeld() { graphicsTest.open(); },
     onLookLab() { lab.open(() => { menus.pause.set(true); loop?.redraw(); }); },
+  });
+
+  // The hidden Graphics Test panel (hold the pause button).
+  const stats = createFrameStats();
+  const graphicsTest = createGraphicsTest({
+    version: VERSION, graphics, stats,
+    now: () => {
+      const size = renderer.getDrawingBufferSize(drawSize);
+      return {
+        layout: screen.info.layout, res: `${size.x} × ${size.y} pixels`, ratio: screen.info.pixelRatio,
+        draws: renderer.info.render.calls, tris: renderer.info.render.triangles, quality: quality.describe(),
+      };
+    },
+    onOpen() { poles.cancelAll(); },
+    onChange() {},
+    onRestart() { restartHere(skier.state); },
   });
 
   const screen = createScreen({ maxPixelRatio: tuning.render.maxPixelRatio, layout: tuning.layout });
@@ -291,6 +305,8 @@ function start() {
   /** @type {import('./skier/physics.js').SkierState} */
   const rideView = /** @type {any} */ ({});
   let failed = false;
+  /** When the game's own work on this frame began, ms. */
+  let workStart = 0;
   loop = startLoop({
     stepsPerSecond: tuning.physics.stepsPerSecond,
     maxStepsPerFrame: tuning.physics.maxStepsPerFrame,
@@ -298,9 +314,9 @@ function start() {
     step(dt) {
       if (failed) return;
       try {
-        if (menus.starting || playback.length || mapOpen || lab.isOpen || play?.riding.lift) {
+        if (menus.starting || playback.length || mapOpen || lab.isOpen || graphicsTest.holding || play?.riding.lift) {
           poles.sample(controls); // swallow taps made during playback, the map or a ride
-          play?.stepRide(dt);
+          if (!graphicsTest.holding) play?.stepRide(dt);
           return;
         }
         skier.step(dt, poles.sample(controls));
@@ -316,6 +332,7 @@ function start() {
     },
     idle() {
       if (failed) return;
+      workStart = performance.now();
       try {
         screen.update();
       } catch (err) {
@@ -341,16 +358,18 @@ function start() {
           return;
         }
         if (playback.length) stepPlayback(frameTime);
-        skier.render(alpha, frameTime);
+        const waiting = graphicsTest.holding; // the skier waits while the panel is up
+        skier.render(waiting ? 1 : alpha, frameTime);
         play?.render();
         updateFigure();
         snow.update();
-        spray.update(skier.mesh.position, skier.state, frameTime);
+        spray.update(skier.mesh.position, skier.state, waiting ? 0 : frameTime);
         // In a cabin the camera looks up at it from below, like GMA's gondola rides.
         const camState = play?.inCabin ? Object.assign(rideView, skier.state, { heading: skier.state.heading + Math.PI }) : skier.state;
         cam.update(skier.mesh.position, camState, frameTime);
-        feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift, playback: playback.length > 0 });
-        slope.update(cam.camera.position.x, cam.camera.position.z, frameTime);
+        if (fixedView) applyView(cam.camera, fixedView);
+        feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift && !waiting, playback: playback.length > 0 });
+        slope.update(cam.camera, frameTime);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
         look.render(cam.camera);
         const change = quality.sample(frameTime, screen.info.pixelRatio, look.blurOn);
@@ -359,13 +378,36 @@ function start() {
         popup.setLive(skier.state.airborne ? tracker.current() : '');
         menus.hud.update(menus.keeper.run, poles.status);
         overlay.update(frameTime, screen.info);
+        stats.add(frameTime, { layout: screen.info.layout, work: performance.now() - workStart, draws: renderer.info.render.calls, tris: renderer.info.render.triangles, res: `${renderer.domElement.width} × ${renderer.domElement.height} pixels` });
+        graphicsTest.update(frameTime);
       } catch (err) {
         failed = true; // stop the loop spamming the same error every frame
         showError(err, 'render');
       }
     },
   });
+  setupProbe({
+    __probe: () => skier.state,
+    __probeGround: groundAt,
+    __probeCam: () => cam.camera,
+    __probeView: (/** @type {typeof fixedView} */ v) => { fixedView = v; },
+    __probeDraws: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+    __probePoles: () => ({ ...poles.status, held: poles.held }),
+    __probeTricks: () => ({ total: tracker.total, current: tracker.current() }),
+    __probeQuality: () => ({ fpsCap: quality.fpsCap, cap: quality.cap, blur: look.blurOn, ratio: renderer.getPixelRatio() }),
+    __probeScene: scene,
+    __probeFeel: feel,
+    __probePlay: play,
+    __lifts: mountain?.lifts,
+  });
   screen.emit();
+  // Back where you were after a Graphics Test switch rebuilt the world.
+  const resume = takeResume();
+  if (resume && play) {
+    menus.skipStart();
+    play.goTo(resume.x, resume.z);
+    graphicsTest.open();
+  }
   if (new URLSearchParams(location.search).has('looklab')) lab.open();
   warmOfflineCache();
 }

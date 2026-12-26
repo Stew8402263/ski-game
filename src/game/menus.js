@@ -20,11 +20,12 @@ import { createPauseMenu } from '../ui/pause-menu.js';
  * @param {() => void} o.onRestart back to the top
  * @param {() => void} o.onPauseChange the pause menu opened or closed
  * @param {() => void} o.onLookLab open the look lab
+ * @param {() => void} o.onPauseHeld a long press on the pause button
  */
 export function setupMenus(o) {
   const settings = loadSettings();
   const keeper = createScorekeeper(loadBests(), (b) => saveBests(b));
-  const hud = createHud({ onPause: () => pause.set(true) });
+  const hud = createHud({ onPause: () => pause.set(true), onPauseHeld: o.onPauseHeld });
   const bests = () => bestsLines(keeper.bests, o.play ? o.play.records : null, o.play ? o.play.explored.fraction() : undefined);
   const credits = o.play ? () => o.play?.showCredits() : null;
 
@@ -73,6 +74,8 @@ export function setupMenus(o) {
     keeper,
     hud,
     pause,
+    /** Straight to skiing, without the start screen. */
+    skipStart() { start.set(false); },
     /** The start screen is up: the skier waits at the top. */
     get starting() { return start.shown; },
     /** The pause menu is open: physics and drawing stop. */

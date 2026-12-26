@@ -13,6 +13,7 @@ import { buildingSpot } from './jumps.js';
 import { jumpMesh } from './jumps-mesh.js';
 import { asTint, palette } from '../look/palette.js';
 import { buildParkMeshes } from '../park-mesh.js';
+import { createClipmap } from '../clipmap/clipmap.js';
 
 /** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
 /** @typedef {import('./terrain-mesh.js').Surface} Surface */
@@ -20,11 +21,13 @@ import { buildParkMeshes } from '../park-mesh.js';
 /**
  * @param {THREE.Scene} scene
  * @param {Tuning} tuning
- * @param {THREE.Material} snowMaterial the matched look's terrain snow (look/snow.js)
+ * @param {ReturnType<typeof import('../../look/snow.js').createSnowSurface>} snowSurface the matched look's snow materials
+ * @param {import('../../core/graphics.js').Graphics} graphics the graphics techniques' switches
  */
-export function createMountain(scene, tuning, snowMaterial) {
+export function createMountain(scene, tuning, snowSurface, graphics) {
+  const snowMaterial = snowSurface.terrain;
   const T = tuning.mountain;
-  const M = buildMountain(tuning);
+  const M = buildMountain(tuning, undefined, graphics);
   const { hf, lift, trees, shape } = M;
   const { runMask, groomMask, runDir, forestMask } = M.ground;
 
@@ -76,7 +79,17 @@ export function createMountain(scene, tuning, snowMaterial) {
 
   const group = new THREE.Group();
   scene.add(group);
-  const terrain = createTerrainMesh(group, hf, surfaceAt, { chunkCells: 48, lodDistances: [T.lod1, T.lod2, T.lod3], skirt: 20 }, snowMaterial);
+  const chunks = new THREE.Group();
+  group.add(chunks);
+  const terrain = createTerrainMesh(chunks, hf, surfaceAt, { chunkCells: 48, lodDistances: [T.lod1, T.lod2, T.lod3], skirt: 20 }, snowMaterial);
+  const clipmap = createClipmap({ group, hf, heightAt: shape.heightAt, surfaceAt, snow: snowSurface, tuning });
+  /** True while the clipmap draws the ground instead of the chunks. */
+  const useClipmap = () => {
+    const on = !!clipmap && graphics.clipmap;
+    clipmap?.setVisible(on);
+    chunks.visible = !on;
+    return on;
+  };
   const treesMesh = createTreesMesh(group, trees, tuning);
   const rocks = placeRocks(hf, runMask, { spacing: T.rockSpacing, rockDeg: T.rockDeg, cliffChance: T.cliffRocks, openChance: T.openRocks });
   const scrub = placeScrub(hf, runMask, M.ground.edge, { spacing: T.scrubSpacing, chance: T.scrubChance, rockDeg: T.rockDeg });
@@ -110,17 +123,19 @@ export function createMountain(scene, tuning, snowMaterial) {
     onRun: M.onRun,
     /**
      * Detail, trees and cabins around the camera's focus.
-     * @param {number} x @param {number} z @param {number} dt
+     * @param {THREE.PerspectiveCamera} camera @param {number} dt
      */
-    update(x, z, dt) {
-      terrain.update(x, z, 2);
+    update(camera, dt) {
+      const { x, z } = camera.position;
+      if (useClipmap()) clipmap?.update(camera);
+      else terrain.update(x, z, 2);
       treesMesh.update(x, z);
       propsMesh.update(x, z);
       liftsMesh.update(dt);
     },
     /** Builds every chunk around (x, z) at once (start-up, teleports). @param {number} x @param {number} z */
     prepare(x, z) {
-      terrain.update(x, z);
+      if (!useClipmap()) terrain.update(x, z);
       treesMesh.reset();
       treesMesh.update(x, z);
       propsMesh.reset();
@@ -131,7 +146,7 @@ export function createMountain(scene, tuning, snowMaterial) {
     setRider: (at, yaw) => liftsMesh.setRider(at, yaw),
     /** For the debug overlay. */
     debugLine() {
-      return `world    ${M.layout.name}  chunks ${terrain.chunkCount}  trees ${treesMesh.drawn}/${trees.count}  rocks ${propsMesh.rockCount}`;
+      return `world    ${M.layout.name}  ${clipmap && graphics.clipmap ? clipmap.info : `chunks ${terrain.chunkCount}`}  trees ${treesMesh.drawn}/${trees.count}  rocks ${propsMesh.rockCount}`;
     },
   };
 }

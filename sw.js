@@ -18,7 +18,7 @@ const PAGE_TIMEOUT = 4;
 const OFFLINE_LOAD_WINDOW = 30;
 /** Saved on install. The game's own code files are added by the page after it loads. */
 const PRECACHE = [
-  './', './index.html', './manifest.webmanifest', './css/menus.css',
+  './', './index.html', './manifest.webmanifest', './css/menus.css', './css/graphics.css',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   './vendor/three/three.module.js', './vendor/three/three.core.js', './vendor/lil-gui/lil-gui.esm.js',
 ];

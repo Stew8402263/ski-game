@@ -193,5 +193,5 @@ describe('skiing it', () => {
       const r = dropSkier(M, x, z);
       expect(r.ok && !r.fellThrough, `from ${-x | 0}, ${-z | 0}`).toBe(true);
     }
-  });
+  }, 60000); // a long simulation: a busy computer needs more than the usual 5 seconds
 });

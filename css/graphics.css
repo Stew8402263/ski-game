@@ -1,0 +1,41 @@
+/* The hidden Graphics Test panel (hold the pause button). It keeps to one
+   side of the inner screen's crease; --fold-x and --fold-y come from main.js. */
+#graphics-test {
+  position: fixed; z-index: 22; display: none; box-sizing: border-box; flex-direction: column;
+  top: calc(env(safe-area-inset-top) + 58px); left: calc(env(safe-area-inset-left) + 10px);
+  width: min(320px, calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px));
+  max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 70px);
+  padding: 10px 14px; border-radius: 16px; background: rgba(24, 30, 48, 0.8); color: #fff;
+  font: 500 15px/1.3 -apple-system, system-ui, sans-serif;
+}
+#graphics-test.open { display: flex; }
+.gt-head { display: flex; align-items: center; gap: 8px; }
+.gt-title { flex: 1; font: italic 700 20px/1.2 Georgia, 'Times New Roman', serif; color: #ffd94a; }
+#graphics-test button { font: inherit; color: #fff; border: none; border-radius: 12px; background: rgba(255, 255, 255, 0.16); min-height: 44px; min-width: 44px; padding: 0 14px; touch-action: manipulation; }
+#graphics-test button:active { background: rgba(255, 255, 255, 0.35); }
+.gt-nums { margin: 8px 0; font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre; }
+.gt-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.gt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.gt-row i { font-size: 12px; opacity: 0.6; }
+#graphics-test .gt-switch { flex-shrink: 0; width: 56px; min-width: 56px; height: 44px; padding: 7px 2px; background: none; }
+.gt-switch b { display: block; position: relative; width: 52px; height: 30px; border-radius: 15px; background: rgba(255, 255, 255, 0.22); }
+.gt-switch b::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: #fff; transition: left 0.15s; }
+.gt-switch.on b { background: #3fae6b; }
+.gt-switch.on b::after { left: 25px; }
+.gt-sky { flex-wrap: wrap; padding: 6px 0; }
+.gt-seg { display: flex; gap: 4px; }
+#graphics-test .gt-seg button { padding: 0 10px; font-size: 14px; }
+#graphics-test .gt-seg button.on { background: #ffd94a; color: #182030; }
+.gt-foot { display: flex; gap: 8px; padding: 8px 0 2px; }
+.gt-foot button { flex: 1; padding: 0 6px !important; }
+#graphics-pill {
+  position: fixed; z-index: 21; display: none; border: none; color: #fff;
+  top: calc(env(safe-area-inset-top) + 58px); right: calc(env(safe-area-inset-right) + 10px);
+  min-height: 44px; padding: 0 12px; border-radius: 14px; background: rgba(24, 30, 48, 0.6);
+  font: 13px/1 ui-monospace, Menlo, monospace; touch-action: manipulation;
+}
+#graphics-pill.open { display: block; }
+html[data-layout="inner-sideways"] #graphics-test { width: min(340px, calc(var(--fold-x) - var(--fold-gap) - env(safe-area-inset-left) - 10px)); }
+html[data-layout="inner-upright"] #graphics-test { max-height: calc(var(--fold-y) - var(--fold-gap) - env(safe-area-inset-top) - 58px); }
+html.menu-open #graphics-test, html.menu-open #graphics-pill, html.map-open #graphics-test, html.map-open #graphics-pill,
+html.lab-open #graphics-test, html.lab-open #graphics-pill { display: none !important; }
