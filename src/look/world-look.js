@@ -144,6 +144,8 @@ export function createWorldLook(o) {
     render(camera) { post.render(scene, camera); },
     /** @param {Partial<LookQuality>} q live, from the quality level */
     setQuality(q) { Object.assign(allowed, q); },
+    /** The map is up: gives back memory only the mountain needs. */
+    rest() { post.rest(); },
     /** Whether the edge blur is drawing now. */
     get blurOn() { return post.blurOn; },
     /** @param {boolean} v false turns the edge blur off to save time */

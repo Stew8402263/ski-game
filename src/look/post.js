@@ -66,6 +66,8 @@ export function createPost(renderer, tuning, tone = null, rays = null) {
     get blurOn() { return blurActive; },
     /** @param {boolean} v */
     setBlurAllowed(v) { blurAllowed = v; },
+    /** Gives the big picture's memory back while something else is on the screen; the next frame makes it again. */
+    rest() { target?.dispose(); target = null; composite.uniforms.tScene.value = null; },
     dispose() {
       blur.dispose();
       target?.dispose();

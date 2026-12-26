@@ -25,7 +25,7 @@ import { createPauseMenu } from '../ui/pause-menu.js';
 export function setupMenus(o) {
   const settings = loadSettings();
   const keeper = createScorekeeper(loadBests(), (b) => saveBests(b));
-  const hud = createHud({ onPause: () => pause.set(true), onPauseHeld: o.onPauseHeld });
+  const hud = createHud({ hold: () => o.tuning.quality.panelHold, onPause: () => pause.set(true), onPauseHeld: o.onPauseHeld });
   const bests = () => bestsLines(keeper.bests, o.play ? o.play.records : null, o.play ? o.play.explored.fraction() : undefined);
   const credits = o.play ? () => o.play?.showCredits() : null;
 

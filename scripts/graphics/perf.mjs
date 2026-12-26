@@ -202,6 +202,13 @@ async function memory() {
     const sum = (/** @type {string} */ kind) => list.filter((v) => v.kind === kind).reduce((a, v) => a + v.bytes, 0);
     const total = sum('texture') + sum('picture') + sum('buffer');
     console.log(`textures ${mb(sum('texture')).trim()} MB, smoothed pictures ${mb(sum('picture')).trim()} MB, buffers ${mb(sum('buffer')).trim()} MB; together ${mb(total).trim()} MB`, want(total < 150e6, `${name}: ${mb(total)} MB`));
+    const mapped = await page.evaluate(() => {
+      const w = /** @type {any} */ (window), sum = () => [...w.__held.values()].reduce((a, v) => a + v.bytes, 0), btn = /** @type {HTMLElement} */ (document.getElementById('map-btn'));
+      btn.click();
+      for (let i = 0; i < 5; i++) w.__frame('map');
+      return sum();
+    });
+    console.log(`with the map open ${mb(mapped).trim()} MB`, want(mapped < 150e6, `${name}, map open: ${mb(mapped)} MB`));
     await close();
   }
 }

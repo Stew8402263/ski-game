@@ -53,7 +53,7 @@ export function createUpkeep(o) {
   stats.note('start');
 
   const loss = setupContextLoss({
-    canvas: renderer.domElement,
+    canvas: renderer.domElement, times: tuning.quality,
     onLost() { stats.note('picture lost'); o.onHold(); },
     onBack(told) {
       warmed = false; // the shaders are all gone

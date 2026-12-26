@@ -15,14 +15,14 @@
 #graphics-test button:active { background: rgba(255, 255, 255, 0.35); }
 .gt-nums { margin: 8px 0; font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre; }
 .gt-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.gt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.gt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .gt-row i { font-size: 12px; opacity: 0.6; }
 #graphics-test .gt-switch { flex-shrink: 0; width: 56px; min-width: 56px; height: 44px; padding: 7px 2px; background: none; }
 .gt-switch b { display: block; position: relative; width: 52px; height: 30px; border-radius: 15px; background: rgba(255, 255, 255, 0.22); }
 .gt-switch b::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: #fff; transition: left 0.15s; }
 .gt-switch.on b { background: #3fae6b; }
 .gt-switch.on b::after { left: 25px; }
-.gt-sky { padding: 2px 0; }
+.gt-body.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent); mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }
 .gt-seg { display: flex; gap: 4px; }
 #graphics-test .gt-seg button { padding: 0 10px; font-size: 14px; }
 #graphics-test .gt-seg button.on { background: #ffd94a; color: #182030; }
@@ -40,12 +40,12 @@ html[data-layout="inner-sideways"] #graphics-test { width: min(340px, calc(var(-
 html[data-layout="inner-upright"] #graphics-test { width: min(640px, calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px)); }
 html[data-layout="inner-upright"] .gt-nums { position: absolute; top: 9px; left: 190px; margin: 0; font-size: 12px; line-height: 1.4; }
 html[data-layout="inner-upright"] .gt-body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; margin-top: 8px; }
-html[data-layout="inner-upright"] .gt-row { min-height: 44px; }
+/* The two buttons take the free place beside the last switch. */
+html[data-layout="inner-upright"] .gt-foot { position: absolute; right: 14px; bottom: 10px; width: calc(50% - 24px); padding: 0; }
+html[data-layout="inner-upright"] #graphics-test .gt-foot button { font-size: 14px; }
 html[data-layout="inner-upright"] #graphics-test { max-height: calc(var(--fold-y) - var(--fold-gap) - env(safe-area-inset-top) - 58px); }
 html.menu-open #graphics-test, html.menu-open #graphics-pill, html.map-open #graphics-test, html.map-open #graphics-pill,
 html.lab-open #graphics-test, html.lab-open #graphics-pill { display: none !important; }
-/* Quality levels, on their own line under their name. */
-.gt-quality { padding: 2px 0; }
 /* The graphics went away and haven't come back yet (core/context-loss.js). Off the crease on the inner screen. */
 #picture-lost {
   position: fixed; z-index: 27; display: none; box-sizing: border-box; flex-direction: column; gap: 12px;

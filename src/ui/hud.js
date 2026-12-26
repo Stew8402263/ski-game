@@ -3,11 +3,9 @@
 // see-through ski-pole icons marking the left and right touch zones, which
 // light up while that side is held.
 
-/** Holding the pause button this long opens the Graphics Test panel, milliseconds. */
-const HOLD_MS = 600;
-
 /**
  * @param {object} o
+ * @param {() => number} o.hold seconds the pause button is held to open the Graphics Test panel
  * @param {() => void} o.onPause
  * @param {() => void} o.onPauseHeld a long press on the pause button
  */
@@ -26,7 +24,7 @@ export function createHud(o) {
     e.stopPropagation();
     held = false;
     clearTimeout(holdTimer);
-    holdTimer = setTimeout(() => { held = true; o.onPauseHeld(); }, HOLD_MS);
+    holdTimer = setTimeout(() => { held = true; o.onPauseHeld(); }, o.hold() * 1000);
   });
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) pauseBtn.addEventListener(type, () => clearTimeout(holdTimer));
   pauseBtn.addEventListener('click', () => { if (!held) o.onPause(); held = false; });

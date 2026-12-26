@@ -149,7 +149,7 @@ function start() {
     onMapToggle(open) {
       mapOpen = open;
       document.documentElement.classList.toggle('map-open', open);
-      if (!open) mapPicture.free();
+      if (open) look.rest(); else mapPicture.free(); // only one big picture at a time
       poles.cancelAll();
     },
   }) : null;

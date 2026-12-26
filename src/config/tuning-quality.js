@@ -29,6 +29,12 @@ export const qualityTuning = {
     /** Trees thin out from this far from the camera, bit by bit over this much further, metres. Never nearer. */
     treesFrom: 185,
     treesOver: 90,
+    /** If the phone takes the graphics away: seconds before a message shows, before the game restarts at the same spot, and before it may do that again. */
+    lossTell: 1.5,
+    lossRestart: 6,
+    lossAgain: 120,
+    /** Holding the pause button this long opens the Graphics Test panel, seconds. */
+    panelHold: 0.6,
   },
 };
 
@@ -50,6 +56,10 @@ export const qualityRanges = {
   'quality.retrySeconds': [10, 600, 10, 'Auto: try better after (s)'],
   'quality.trySeconds': [0.5, 4, 0.5, '120 fps check (s)'],
   'quality.treesFrom': [175, 320, 5, 'Trees thin out from (m)'],
+  'quality.lossTell': [0.5, 10, 0.5, 'Lost picture: message after (s)'],
+  'quality.lossRestart': [2, 30, 1, 'Lost picture: restart after (s)'],
+  'quality.lossAgain': [10, 600, 10, 'Lost picture: not again within (s)'],
+  'quality.panelHold': [0.3, 2, 0.1, 'Hold pause for this panel (s)'],
   'quality.treesOver': [0, 200, 10, 'Trees thin out over (m)'],
 };
 

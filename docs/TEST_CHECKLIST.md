@@ -1,12 +1,12 @@
 # Phone test checklist
 
-A full check of the game on the iPhone Duo, updated for the new look (version 0.17.0).
+A full check of the game on the iPhone Duo, updated for the new look (version 0.19.0).
 Open the game from its **Home Screen icon** for every test unless a step says otherwise.
 Three fingers tapped at once show or hide the debug overlay, which lists the version, screen, layout, frame rate and more.
 
 ## Before you start
 
-- [ ] The debug overlay (three-finger tap) shows **version 0.18.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
+- [ ] The debug overlay (three-finger tap) shows **version 0.19.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
 - [ ] The overlay says **app Home Screen** (not "Safari tab").
 
 ## Opening and updating
@@ -100,10 +100,18 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 
 ## Snow types, trees and rocks
 
-- [ ] You can tell groomed snow, powder, pale blue ice and rock apart while skiing fast. Ice only looks different; it skis the same.
+- [ ] You can tell groomed snow, powder, pale, greenish-blue ice and rock apart while skiing fast. Ice only looks different; it skis the same.
 - [ ] The park's jumps are easy to see coming in Morning, Midday and Golden.
 - [ ] Off the runs there are glades, rock gardens and natural kickers. Big boulders crash you; small stones don't.
 - [ ] You can always get back to a run from anywhere, and the runs' own trees haven't moved.
+
+## Sunbeams and quality
+
+- [ ] With the Golden sky in Chase view, light glows round the sun and spills over ridges. No tree or jump gets harder to see, and the skier's colours stay the same.
+- [ ] The Graphics Test panel shows all seven switches on every screen, and nothing sits on the crease.
+- [ ] Quality on Auto: the game looks and plays smoothly on all three screens. High, Medium and Low change at once, without a restart.
+- [ ] The first gondola ride after opening the game starts without a stutter.
+- [ ] After a long time in another app, the game comes back to the same spot.
 
 ## Graphics Test panel
 

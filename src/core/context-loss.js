@@ -5,10 +5,6 @@
 // they don't come back, a short message says so, and the game restarts itself
 // at the same spot.
 
-/** Seconds before the message shows, and before the game restarts itself. */
-const TELL_AFTER = 1.5, RESTART_AFTER = 6;
-/** It restarts itself only once in this many seconds; after that, there's just the button. */
-const RESTART_GAP = 120;
 const KEY = 'ski-game.graphics.lost';
 
 /** @param {string} key */
@@ -24,11 +20,13 @@ export function takeLossRestart() {
 /**
  * @param {object} o
  * @param {HTMLCanvasElement} o.canvas
+ * @param {import('../config/tuning.js').Tuning['quality']} o.times lossTell, lossRestart and lossAgain: it restarts itself only once in that long; after that, there's just the button
  * @param {() => void} o.onLost hold the run
  * @param {(told: boolean) => void} o.onBack carry on; `told` = the message was up, so the player may have let go
  * @param {() => void} o.restart reload at the same spot
  */
 export function setupContextLoss(o) {
+  const T = o.times;
   let lost = false, gone = 0;
   /** @type {ReturnType<typeof setInterval> | undefined} */ let timer;
   const el = document.createElement('div');
@@ -51,13 +49,13 @@ export function setupContextLoss(o) {
   function wait() {
     if (document.hidden) return; // it often comes back only when you do
     gone += 0.25;
-    if (gone < TELL_AFTER) return;
+    if (gone < T.lossTell) return;
     el.classList.add('open');
     text.textContent = 'The picture went missing. Bringing it back…';
-    if (gone < RESTART_AFTER) return;
+    if (gone < T.lossRestart) return;
     el.classList.add('stuck');
     text.textContent = 'The picture didn’t come back. You’ll carry on from this spot.';
-    if (Date.now() - Number(read(KEY) || 0) > RESTART_GAP * 1000) { clearInterval(timer); restart(); }
+    if (Date.now() - Number(read(KEY) || 0) > T.lossAgain * 1000) { clearInterval(timer); restart(); }
   }
 
   o.canvas.addEventListener('webglcontextlost', (e) => {
@@ -74,7 +72,7 @@ export function setupContextLoss(o) {
     lost = false;
     clearInterval(timer);
     el.classList.remove('open', 'stuck');
-    o.onBack(gone >= TELL_AFTER);
+    o.onBack(gone >= T.lossTell);
   });
   return {
     /** True while there's nothing to draw with. */

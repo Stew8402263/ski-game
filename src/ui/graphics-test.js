@@ -23,7 +23,7 @@ export function createGraphicsTest(o) {
   const { graphics, stats } = o;
   const el = document.createElement('div');
   el.id = 'graphics-test';
-  const yes = TECHNIQUES.map((t) => `<div class="gt-row"><span>${t.label}${t.reload ? ' <i>restarts</i>' : ''}</span>${t.ready
+  const yes = TECHNIQUES.map((t) => `<div class="gt-row"><span>${t.label}${t.reload ? ' <i>restarts</i>' : t.id === 'rays' ? ' <i>needs Real sky</i>' : ''}</span>${t.ready
     ? `<button class="gt-switch" role="switch" data-tech="${t.id}" aria-label="${t.label}"><b></b></button>` : '<i>not built yet</i>'}</div>`).join('');
   el.innerHTML = `
     <div class="gt-head"><span class="gt-title">Graphics Test</span><button data-act="ski">Ski</button><button data-act="close" aria-label="Close">✕</button></div>
@@ -34,6 +34,10 @@ export function createGraphicsTest(o) {
     </div>
     <div class="gt-foot"><button data-act="copy">Copy results</button><button data-act="reset">Restart counting</button></div>`;
   document.body.appendChild(el);
+  const body = /** @type {HTMLElement} */ (el.querySelector('.gt-body'));
+  /** Fades the bottom edge while there's more to scroll to. */
+  const more = () => body.classList.toggle('more', body.scrollTop + body.clientHeight < body.scrollHeight - 4);
+  body.addEventListener('scroll', more, { passive: true });
   const nums = /** @type {HTMLElement} */ (el.querySelector('.gt-nums'));
   const pill = document.createElement('button');
   pill.id = 'graphics-pill';
@@ -65,6 +69,7 @@ export function createGraphicsTest(o) {
     const n = o.now(), t = stats.totals(n.layout);
     pill.textContent = `${stats.fps.toFixed(0)} fps · ${stats.slow.toFixed(0)} ms`;
     if (state !== 'open') return;
+    more();
     nums.textContent = `${stats.fps.toFixed(0)} fps   slowest frame ${t.slowest.toFixed(0)} ms\n${n.draws} draw calls   ${Math.round(n.tris / 1000)}k triangles\n${n.res}   ×${+n.ratio.toFixed(2)}`;
   }
 
