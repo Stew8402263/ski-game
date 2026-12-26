@@ -51,6 +51,7 @@ Run these at the same time where possible:
 - `npm run check` and `npx vitest run --dir tests` (`--dir` keeps out agents' unfinished copies in `.claude/worktrees`; includes the feel test, `tests/feel-baseline.test.js`: fixed inputs on every route must end within 1 mm of version 0.16.0. Never re-record it to make a graphics change pass.)
 - `node scripts/mountain/sim.mjs --many=20`, `drops.mjs`, `ski-routes.mjs`, `features.mjs`
 - `node scripts/graphics/sky.mjs` (banding, presets, haze on every material exactly once)
+- `node scripts/graphics/clipmap.mjs` (height under the skis, cracks, popping; about a minute) and `node scripts/graphics/fallback.mjs` (a phone without float textures gets the old ground)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
 - `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0`) every number must be 0.00.
 - `python3 scripts/graphics/sheet.py out.jpg --cols=3 a.jpg b.jpg …` puts pictures side by side.
@@ -59,7 +60,7 @@ Run these at the same time where possible:
 
 - [x] Phase 0: baseline pictures (`reference/graphics/baseline/`), feel test, Graphics Test panel (hold the pause button), protected mask, shared formats
 - [ ] Wave 1: A erosion
-- [ ] Wave 1: B clipmaps
+- [x] Wave 1: B clipmaps (merged; 8 rings, one draw call, about 8.7 MB of textures)
 - [x] Wave 1: C sky (merged; `look.atmosphere`, typedef in `src/look/atmosphere/index.js`)
 - [ ] **Stop: Corey skis the new terrain and approves it**
 - [ ] Wave 2: D splatting, E wave function collapse, F image-based light
@@ -76,3 +77,5 @@ Run these at the same time where possible:
 - Any material made after `look.adopt()` needs `look.atmosphere.attach(material)`, or it misses the haze.
 - For F (light): midday is the flattest preset (relief hard to see from above); golden hour's snow ripples are a bit busy; snow keeps a slight lavender tint from `lookSnow.color`.
 - For G (rays): there are no clouds yet.
+- For D (splatting): tint and groom reach the clipmap through `surfaceAt` on the 4 m grid; its material is in `src/look/snow.js`. Faint scallops from the 4 m grid show along run edges from high up.
+- For H (performance): the ground's share is 28,000 to 46,000 triangles while skiing, up to 97,000 from the two highest cameras.
