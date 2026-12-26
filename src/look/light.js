@@ -3,7 +3,8 @@
 // fitted to the ground the camera sees (shadow-fit.js), so shadows stay
 // sharp; softness, bias and darkness are sliders (Look › Shadows).
 // With "Real sky and haze" on, the sun and sky come from atmosphere/ instead
-// of the sliders. The look lab never passes that in, so it keeps its own light.
+// of the sliders, and with "Light from the sky" on, ibl/ takes the sky light's
+// place. The look lab never passes either in, so it keeps its own light.
 import * as THREE from 'three';
 import { fitShadowBox, groundCorners } from './shadow-fit.js';
 
@@ -74,8 +75,9 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
      * box fitted to what the camera sees.
      * @param {THREE.Camera} camera @param {THREE.Vector3} focus the skier
      * @param {import('./atmosphere/index.js').Atmosphere | null} [air] the physical sky, when it sets the light
+     * @param {import('./ibl/index.js').Ibl | null} [ibl] takes over the sky light while its switch is on
      */
-    update(camera, focus, air = null) {
+    update(camera, focus, air = null, ibl = null) {
       const back = air ? SUN_BACK_SKY : SUN_BACK;
       sun.color.setHex(T.sunColor);
       sun.intensity = T.sunIntensity;
@@ -91,6 +93,8 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
       // lets ripples and grooves show faintly in the shade too.
       const tilt = (T.skyTiltDeg * Math.PI) / 180, flat = Math.hypot(dir.x, dir.z) || 1;
       hemi.position.set((Math.sin(tilt) * dir.x) / flat, Math.cos(tilt), (Math.sin(tilt) * dir.z) / flat);
+
+      ibl?.update(sun, hemi, dir, air);
 
       const size = Math.round(S.mapSize);
       if (size !== mapSize) {

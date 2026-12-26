@@ -3,12 +3,14 @@
 // colour grade). The snow, trees, rocks, skier and spray are their own files.
 // The "Real sky and haze" switch swaps the sliders' sun, haze and sky for the
 // physical ones (atmosphere/), live, with its own brightness for the picture.
+// "Light from the sky" (ibl/) then takes the soft light from whichever sky shows.
 import * as THREE from 'three';
 import { createLookLight } from './light.js';
 import { createSky } from './sky.js';
 import { createPost } from './post.js';
 import { createFlakes } from './flakes.js';
 import { createAtmosphere, PRESET_GROUPS } from './atmosphere/index.js';
+import { createIbl, iblPreset, IBL_GROUPS } from './ibl/index.js';
 
 /**
  * The tuning as the picture pipeline should see it: the same live object, but
@@ -32,6 +34,44 @@ export function gradeWithSky(tuning, graphics) {
 }
 
 /**
+ * The tuning as the atmosphere should see it: the same live object, but while
+ * the light comes from the sky, its settings may move the sun and add ozone.
+ * @param {typeof import('../config/tuning.js').tuning} tuning
+ * @param {import('../core/graphics.js').Graphics} graphics
+ * @returns {typeof import('../config/tuning.js').tuning}
+ */
+export function skyWithIbl(tuning, graphics) {
+  /** @type {PropertyDescriptorMap} */ const groups = {};
+  for (const preset of /** @type {const} */ (['morning', 'midday', 'golden'])) {
+    const P = tuning[PRESET_GROUPS[preset]], I = tuning[IBL_GROUPS[preset]];
+    groups[PRESET_GROUPS[preset]] = { value: Object.create(P, {
+      elevation: { enumerable: true, get: () => P.elevation + (graphics.ibl ? I.higher : 0) },
+      ozone: { enumerable: true, get: () => Math.max(0, P.ozone + (graphics.ibl ? I.ozone : 0)) },
+    }) };
+  }
+  return Object.create(tuning, groups);
+}
+
+/**
+ * What the last pass does to bright snow while the light comes from the sky
+ * (composite.js), read live.
+ * @param {typeof import('../config/tuning.js').tuning} tuning
+ * @param {import('../core/graphics.js').Graphics} graphics
+ * @returns {import('./composite.js').SnowTone}
+ */
+export function snowTone(tuning, graphics) {
+  const S = tuning.ibl, P = () => iblPreset(tuning, graphics);
+  return {
+    get on() { return graphics.ibl; },
+    get exposure() { return P().exposure; },
+    get contrast() { return P().snowContrast; },
+    get from() { return S.snowFrom; },
+    get at() { return S.snowAt; },
+    get ease() { return S.ease; },
+  };
+}
+
+/**
  * @param {object} o
  * @param {THREE.Scene} o.scene
  * @param {THREE.WebGLRenderer} o.renderer
@@ -42,26 +82,32 @@ export function gradeWithSky(tuning, graphics) {
  */
 export function createWorldLook(o) {
   const { scene, tuning, graphics } = o;
-  const atmosphere = createAtmosphere(tuning);
+  const atmosphere = createAtmosphere(skyWithIbl(tuning, graphics));
   atmosphere.update(graphics.skyPreset, graphics.sky);
   const light = createLookLight(scene, o.renderer, tuning, o.heightAt);
   const sky = createSky(scene, tuning, o.far * 0.9, atmosphere);
+  const ibl = createIbl(scene, tuning, graphics);
   const flakes = createFlakes(scene, tuning);
-  const post = createPost(o.renderer, gradeWithSky(tuning, graphics));
+  const post = createPost(o.renderer, gradeWithSky(tuning, graphics), snowTone(tuning, graphics));
   return {
     /** The sun and sky, for anything else that needs them (see atmosphere/index.js). */
     atmosphere,
+    /** The surroundings for reflections: `uniforms` and `glsl` for a shader (see ibl/index.js). */
+    ibl,
     /** Everything lit that's in the world now catches the sun's shadows. */
     receiveShadows() {
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh && !(obj.material instanceof THREE.ShaderMaterial)) obj.receiveShadow = true;
       });
     },
-    /** Call once when everything that will be drawn is in the scene: gives it all the physical haze. */
+    /** Call once when everything that will be drawn is in the scene: gives it all the physical haze, and the sky's reflection to materials that ask for it. */
     adopt() {
       scene.traverse((obj) => {
         const m = /** @type {THREE.Mesh} */ (obj).material;
-        for (const one of Array.isArray(m) ? m : m ? [m] : []) atmosphere.attach(one);
+        for (const one of Array.isArray(m) ? m : m ? [m] : []) {
+          one.userData.useIbl?.(ibl);
+          atmosphere.attach(one);
+        }
       });
     },
     /**
@@ -74,7 +120,7 @@ export function createWorldLook(o) {
     update(camera, focus, frameTime, pixelRatio) {
       camera.updateMatrixWorld(); // the shadow fit needs this frame's view
       atmosphere.update(graphics.skyPreset, graphics.sky);
-      light.update(camera, focus, graphics.sky ? atmosphere : null);
+      light.update(camera, focus, graphics.sky ? atmosphere : null, ibl);
       if (graphics.sky) sky.updateAir(camera);
       else sky.update(camera, /** @type {THREE.Fog} */ (scene.fog));
       flakes.update(camera, frameTime, pixelRatio);
