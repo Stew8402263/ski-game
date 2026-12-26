@@ -244,6 +244,24 @@ describe('clipmap ground', () => {
     }
   });
 
+  it('carries the snow on past the map edge without a step or a fold, and knows how high it goes', () => {
+    const h = createHeights(M.hf), out = { low: 0, high: 0 }, r = random(5), L = 2, s = cellOf(L);
+    h.fill([], () => 0);
+    for (let gz = 40; gz < 1100; gz += 7) {
+      const [a, b, c] = [-1, 0, 1].map((i) => h.read(L, i, gz));
+      // The same slope on both sides (a mirror alone would turn it round).
+      expect(Math.abs((c - b) - (b - a)), `at ${gz}`).toBeLessThan(0.05);
+    }
+    for (let k = 0; k < 200; k++) {
+      const x0 = Math.floor(r() * 1400 - 350), z0 = Math.floor(r() * 1700 - 350), w = 2 + Math.floor(r() * 60);
+      h.rangeIn(x0 * s, z0 * s, (x0 + w) * s, (z0 + w) * s, out);
+      for (let i = 0; i < 40; i++) {
+        const y = h.read(L, x0 + Math.floor(r() * w), z0 + Math.floor(r() * w));
+        expect(y).toBeGreaterThan(out.low); expect(y).toBeLessThan(out.high);
+      }
+    }
+  });
+
   it('turns numbers into 16-bit floats like three.js', () => {
     const from = [0, 1, -1, 0.5, 0.1, -3.14159, 280, 65000, -0.001, 1e-9, 1.03], to = new Uint16Array(from.length);
     toHalf(from, to);

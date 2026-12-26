@@ -36,9 +36,9 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 
 | Agent | Files | State |
 |---|---|---|
-| A erosion | `scripts/bake/**`, `src/world/mountain/baked/terrain.js`, `tests/erosion.test.js` | |
-| B clipmaps | `src/world/clipmap/**`, `src/config/tuning-clipmap.js`, `src/look/snow.js`, `src/world/mountain/jumps-mesh.js`, `scripts/graphics/clipmap.mjs`, `tests/clipmap.test.js` | |
-| C sky | `src/look/atmosphere/**`, `src/look/sky.js`, `src/look/light.js`, `src/look/world-look.js`, `src/config/tuning-sky.js`, `scripts/graphics/sky.mjs`, `tests/atmosphere.test.js` | |
+| A erosion | `scripts/bake/**`, `src/world/mountain/baked/terrain.js`, `tests/erosion.test.js` | merged |
+| B clipmaps | `src/world/clipmap/**`, `src/config/tuning-clipmap.js`, `src/look/snow.js`, `src/world/mountain/jumps-mesh.js`, `scripts/graphics/clipmap.mjs`, `tests/clipmap.test.js` | merged |
+| C sky | `src/look/atmosphere/**`, `src/look/sky.js`, `src/look/light.js`, `src/look/world-look.js`, `src/config/tuning-sky.js`, `scripts/graphics/sky.mjs`, `tests/atmosphere.test.js` | merged |
 | D splatting | wave 2 | |
 | E wave function collapse | wave 2 | |
 | F image-based light | wave 2 | |
@@ -58,11 +58,13 @@ Run these at the same time where possible:
 
 ## Progress
 
+Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
+
 - [x] Phase 0: baseline pictures (`reference/graphics/baseline/`), feel test, Graphics Test panel (hold the pause button), protected mask, shared formats
-- [ ] Wave 1: A erosion
+- [x] Wave 1: A erosion (merged; `node scripts/bake/terrain.mjs`, about 15 s, writes `src/world/mountain/baked/terrain.js`)
 - [x] Wave 1: B clipmaps (merged; 8 rings, one draw call, about 8.7 MB of textures)
 - [x] Wave 1: C sky (merged; `look.atmosphere`, typedef in `src/look/atmosphere/index.js`)
-- [ ] **Stop: Corey skis the new terrain and approves it**
+- [ ] **Stop: Corey skis the new terrain and approves it** (before and after pictures are in `reference/graphics/wave1/`; every check above passed. Nothing is confirmed on the phone yet. Don't start wave 2 until Corey says yes.)
 - [ ] Wave 2: D splatting, E wave function collapse, F image-based light
 - [ ] Wave 3: G sun rays, H performance, I reviewer
 
@@ -79,3 +81,8 @@ Run these at the same time where possible:
 - For G (rays): there are no clouds yet.
 - For D (splatting): tint and groom reach the clipmap through `surfaceAt` on the 4 m grid; its material is in `src/look/snow.js`. Faint scallops from the 4 m grid show along run edges from high up.
 - For H (performance): the ground's share is 28,000 to 46,000 triangles while skiing, up to 97,000 from the two highest cameras.
+- After any change to `layout.js` or the sculpted ground, bake the erosion again (`node scripts/bake/terrain.mjs`), or the saved layer no longer fits; `tests/erosion.test.js` notices.
+- If the ground off the runs feels too steep on the phone (its typical slope went from 21 to 33 degrees), lower `valleys.steepest` or `valleys.lift` in `scripts/bake/settings.mjs` and bake again. The runs themselves can't change.
+- For D (splatting): the sediment map has beads along the run edges (blur it or use a threshold), and snow is thin at the map's border. The jagged dark walls beside The Plunge and The Keyhole are the old rock paint and read as harsh stripes from the gondola.
+- For E (placement): trees and rocks still stand where they did before erosion, dropped onto the new ground. Far trees can sit slightly off the coarse snow under them.
+- Past the map's edge the clipmap mirrors the mountain, carrying on smoothly for the first 60 m (`carryOn` in `heights.js`, and the same in `ring-glsl.js`): change both together.

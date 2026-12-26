@@ -24,6 +24,17 @@ const LIGHT_SPAN = 2;
 const TILE = 16;
 
 /** @typedef {(x: number, z: number) => number} HeightAt */
+/** Past the map's edge, the snow keeps the slope it had there for about this far, metres. */
+export const BEND = 60;
+/**
+ * Past the map's edge the snow is the mountain again, mirrored, so its ridges
+ * carry on instead of being drawn out into straight stripes. On its own that
+ * would fold the snow along the edge, so close to it the snow carries on
+ * smoothly first (`carryOn`).
+ * @param {number} v @param {number} size the map's length, in the same units
+ */
+export const mirror = (v, size) => Math.min(size, Math.max(0, size - Math.abs(size - Math.abs(v))));
+
 /** @typedef {{ x: number, z: number, reach: number }} Spot a jump: nothing further than `reach` along x or z is raised */
 
 /**
@@ -31,6 +42,7 @@ const TILE = 16;
  */
 export function createHeights(hf) {
   const nx = Math.ceil((hf.xMax - hf.xMin) / TEXEL) + 1, nz = Math.ceil((hf.zMax - hf.zMin) / TEXEL) + 1;
+  const width = hf.xMax - hf.xMin, depth = hf.zMax - hf.zMin;
   // Asked for up front: if there isn't room, it's found out before the old ground is hidden.
   const map = new Float32Array(nx * nz);
   /** Slopes along x and z as 16-bit floats, full size first, each next one half as big. */
@@ -45,6 +57,16 @@ export function createHeights(hf) {
   function groundAt(x, z) {
     const wx = Math.min(hf.xMax, Math.max(hf.xMin, x + hf.xMin)), wz = Math.min(hf.zMax, Math.max(hf.zMin, z + hf.zMin));
     return hf.heightAt(wx, wz) - dentAt(wx, wz);
+  }
+  /**
+   * The snow at a spot that may be past the map's edge. The shader does the same.
+   * @param {HeightAt} at the snow on the map @param {number} x @param {number} z @param {number} w the map's size @param {number} d @param {number} bend all in the same units
+   */
+  function carryOn(at, x, z, w, d, bend) {
+    const twin = at(mirror(x, w), mirror(z, d)), px = Math.max(0, -x, x - w), pz = Math.max(0, -z, z - d);
+    if (px === 0 && pz === 0) return twin;
+    const edge = at(Math.min(w, Math.max(0, x)), Math.min(d, Math.max(0, z)));
+    return twin + 2 * Math.exp(-(px * px + pz * pz) / (bend * bend)) * (edge - twin);
   }
   /** @param {number} x @param {number} z */
   function dentAt(x, z) {
@@ -138,12 +160,19 @@ export function createHeights(hf) {
     let r = range[0];
     for (let i = 1; i < range.length && r.size < want; i++) r = range[i];
     const clamp = (/** @type {number} */ v, /** @type {number} */ n) => Math.min(n - 1, Math.max(0, Math.floor(v / r.size)));
-    const a0 = clamp(x0, r.nx), a1 = clamp(x1, r.nx), b0 = clamp(z0, r.nz), b1 = clamp(z1, r.nz);
+    const a0 = clamp(Math.min(x0, 2 * width - x1), r.nx), a1 = clamp(Math.max(x1, -x0), r.nx);
+    const b0 = clamp(Math.min(z0, 2 * depth - z1), r.nz), b1 = clamp(Math.max(z1, -z0), r.nz);
     out.low = Infinity; out.high = -Infinity;
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
       const k = b * r.nx + a;
       if (r.low[k] < out.low) out.low = r.low[k];
       if (r.high[k] > out.high) out.high = r.high[k];
+    }
+    // Past the edge, carrying on can take it above or below its mirrored twin.
+    const px = Math.max(0, -x1, x0 - width), pz = Math.max(0, -z1, z0 - depth);
+    if (x0 < 0 || z0 < 0 || x1 > width || z1 > depth) {
+      const more = 2 * Math.exp(-(px * px + pz * pz) / (BEND * BEND)) * (out.high - out.low);
+      out.low -= more; out.high += more;
     }
     // Up to half a metre extra: rings 0 and 1 have points between the map's.
     out.low -= 0.5; out.high += 0.5;
@@ -162,7 +191,7 @@ export function createHeights(hf) {
       const row = (gz & mask) * NEAR_SIZE, had = gz >= oz && gz <= oz + N;
       for (let gx = lx; gx <= lx + N; gx++) {
         if (had && gx >= ox && gx <= ox + N) { gx = ox + N; continue; }
-        w.data[row + (gx & mask)] = groundAt(gx * s, gz * s);
+        w.data[row + (gx & mask)] = carryOn(groundAt, gx * s, gz * s, width, depth, BEND);
       }
     }
     w.lx = lx; w.lz = lz;
@@ -170,13 +199,13 @@ export function createHeights(hf) {
   }
 
   /**
-   * What the textures hold for a ring's grid point (past the edge, the edge's height).
+   * What the textures hold for a ring's grid point (past the edge, the mirrored mountain's).
    * @type {import('./rings.js').HeightOf}
    */
   function read(level, gx, gz) {
     if (level < NEAR_LEVELS) return near[level].data[(gz & (NEAR_SIZE - 1)) * NEAR_SIZE + (gx & (NEAR_SIZE - 1))];
     const k = 2 ** (level - NEAR_LEVELS);
-    return map[Math.min(nz - 1, Math.max(0, gz * k)) * nx + Math.min(nx - 1, Math.max(0, gx * k))];
+    return carryOn((x, z) => map[z * nx + x], gx * k, gz * k, nx - 1, nz - 1, BEND / TEXEL);
   }
 
   return { nx, nz, map, slopes, near, fill, groundAt, rangeIn, moveWindow, read };
