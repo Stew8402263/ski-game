@@ -8,6 +8,8 @@ import { tileNoise } from '../snow-maps.js';
 
 /** Metres between points. */
 export const SPLAT_CELL = 2;
+/** The snow's depth, flow and soil, and what's a ridge, can't be trusted this many points from the map's border. */
+const RIM = 10;
 
 /**
  * @typedef {object} Weights
@@ -140,12 +142,12 @@ export function bakeWeights(M, S) {
       const l = Math.max(0, i - 1), r = Math.min(nx - 1, i + 1);
       const sx = (h[j * nx + r] - h[j * nx + l]) / ((r - l) * cell), sz = (h[down + i] - h[up + i]) * perZ;
       const steep = Math.atan(Math.sqrt(sx * sx + sz * sz)) * deg;
-      const ridge = h[k] - wide[k]; // metres above (or below) the ground round it
+      // By the border the maps and averages are off: look a little further in.
+      const m = Math.max(RIM, Math.min(nz - 1 - RIM, j)) * nx + Math.max(RIM, Math.min(nx - 1 - RIM, i));
+      const ridge = h[m] - wide[m]; // metres above (or below) the ground round it
       const e = edge[k];
-      // Where the maps end the snow looks thinner than it is.
-      const rim = Math.min(i, j, nx - 1 - i, nz - 1 - j);
-      const deep = depth ? Math.max(depth[k], rim < 6 ? 0.8 : 0) : 0.9;
-      const soils = soil ? soil[k] : 0.1, wet = flow ? flow[k] : 0;
+      const deep = depth ? depth[m] : 0.9;
+      const soils = soil ? soil[m] : 0.1, wet = flow ? flow[m] : 0;
 
       const thin = step(0.75, 0.25, deep) * 0.6 + step(0.3, 1.6, ridge) * 0.6;
       const rock = clamp01((steep + S.rockThinDeg * Math.min(1, thin) - from) / (full - from));

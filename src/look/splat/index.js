@@ -35,7 +35,7 @@ export function createSplat(M, tuning) {
   const uniforms = {
     ...maps,
     uSplatMap: { value: new THREE.Vector4(M.hf.xMin, M.hf.zMin, 1, 1) },
-    uGroomedColor: color(), uPowderColor: color(), uIceColor: color(), uForestColor: color(), uNeedleColor: color(), uSplatRock: color(),
+    uGroomedColor: color(), uPowderColor: color(), uIceColor: color(), uForestColor: color(), uNeedleColor: color(), uSplatRock: color(), uJumpColor: color(),
     /** Pattern sizes, metres: rock, its big shapes, pillows, patches. */
     uTiles: { value: new THREE.Vector4(1, 1, 1, 1) },
     /** Rock: raggedness, light and dark, slope. */
@@ -69,6 +69,7 @@ export function createSplat(M, tuning) {
       u.uForestColor.value.setHex(S.forestColor);
       u.uNeedleColor.value.setHex(S.needleColor);
       u.uSplatRock.value.setHex(S.rockColor);
+      u.uJumpColor.value.setHex(S.jumpColor);
       const rock = Math.max(1, S.rockTile), pillow = Math.max(1, S.pillowTile), pass = Math.max(1, S.passWidth);
       u.uTiles.value.set(1 / rock, 1 / (rock * Math.max(1.1, S.rockBig)), 1 / pillow, 1 / Math.max(10, S.patchTile));
       // A slab sticks out by about a tenth of the pattern's size.

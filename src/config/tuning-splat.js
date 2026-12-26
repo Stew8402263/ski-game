@@ -20,6 +20,8 @@ export const splatTuning = {
     iceColor: 0xc6dff5,
     forestColor: 0xecebe6,
     needleColor: 0x8a7a62,
+    /** Jumps: bluer than the snow round them, so you see them coming. */
+    jumpColor: 0xb9d0f0,
     /** The rock's colour, its lightest and darkest facets (0 = all alike), and how rough it is. */
     rockColor: 0x7d6f72,
     rockContrast: 0.8,
@@ -66,6 +68,7 @@ export const splatRanges = {
   'splat.forestColor': [0, 0xffffff, 0, 'Forest snow'],
   'splat.needleColor': [0, 0xffffff, 0, 'Fallen needles'],
   'splat.rockColor': [0, 0xffffff, 0, 'Rock'],
+  'splat.jumpColor': [0, 0xffffff, 0, 'Jumps'],
   'splat.rockContrast': [0, 1, 0.01, 'Rock: light and dark facets'],
   'splat.rockRelief': [0, 8, 0.1, 'Rock: roughness'],
   'splat.rockTile': [4, 40, 0.5, 'Rock: pattern size (m)'],

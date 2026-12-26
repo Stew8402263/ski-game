@@ -97,6 +97,8 @@ export function createSnowSurface(tuning) {
   /** The snow and rock types, once there's a mountain, and whether they show. @type {import('./splat/index.js').Splat | null} */
   let types = null;
   let typesOn = false;
+  /** The sky's reflection for the ice, once there's a sky (world-look.js hands it over; the look lab has none). @type {import('./ibl/index.js').Ibl | null} */
+  let ibl = null;
 
   /**
    * A snow material with relief. The mountain's one also takes a colour per
@@ -110,7 +112,7 @@ export function createSnowSurface(tuning) {
     mat.onBeforeCompile = (shader) => {
       const splat = terrain && typesOn;
       // The types' uniforms go in even while they're off: three.js keeps the first list it gets when a material goes back to a program it already has.
-      Object.assign(shader.uniforms, uniforms, rings, terrain ? types?.uniforms : null);
+      Object.assign(shader.uniforms, uniforms, rings, terrain ? types?.uniforms : null, terrain ? ibl?.uniforms : null);
       if (rings) {
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', `#include <common>\nvarying vec3 vSnowPos;\n${ringVertexPars}`)
@@ -132,12 +134,14 @@ export function createSnowSurface(tuning) {
           varying vec3 vSnowPos; ${rings ? ringFragmentPars : 'varying vec3 vSnowN;'}
           ${terrain ? `uniform float uCord, uCordSpacing, uRockSnow, uRockRough; uniform vec3 uRock;
           ${rings ? '' : 'varying vec3 vGroom;'} float snowRock = 0.0;` : ''}
-          ${splat ? splatPars(!!rings) : ''}`)
+          ${splat ? splatPars(!!rings) : ''}
+          ${splat && ibl ? ibl.glsl : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${splat ? splatColor(!!rings) : `${rings ? ringFragment : ''}\n${terrain ? rockGlsl : ''}`}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl(terrain, splat)}`);
-      if (splat) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `${splatShine}\n#include <opaque_fragment>`);
+      if (splat) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `${splatShine}\n${ibl ? 'if (snowIce > 0.0) outgoingLight = iblIce(outgoingLight, snowIce, normal, normalize(vViewPosition));' : ''}\n#include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => `${rings ? 'look-snow-rings' : terrain ? 'look-snow-terrain' : 'look-snow'}${terrain && typesOn ? '-types' : ''}`;
+    mat.customProgramCacheKey = () => `${rings ? 'look-snow-rings' : terrain ? 'look-snow-terrain' : 'look-snow'}${terrain && typesOn ? '-types' : ''}${terrain && typesOn && ibl ? '-ice' : ''}`;
+    if (terrain) mat.userData.useIbl = (/** @type {import('./ibl/index.js').Ibl} */ got) => { ibl = got; mat.needsUpdate = true; };
     return mat;
   }
   const ground = snowMaterial(false);

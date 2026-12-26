@@ -14,7 +14,7 @@ export const splatPars = (rings) => /* glsl */ `
   uniform sampler2D uSplatGround; // rock, the run's direction, ridge or hollow
   uniform sampler2D uRockLayer, uSnowLayer; // see layers.js
   uniform vec4 uSplatMap; // the map's corner, then 1 / its size
-  uniform vec3 uGroomedColor, uPowderColor, uIceColor, uForestColor, uNeedleColor, uSplatRock;
+  uniform vec3 uGroomedColor, uPowderColor, uIceColor, uForestColor, uNeedleColor, uSplatRock, uJumpColor;
   uniform vec4 uTiles, uRipples;
   uniform vec3 uRockShape, uPasses;
   uniform vec2 uShine;
@@ -81,9 +81,9 @@ export const splatColor = (rings) => /* glsl */ `
     vSnowN = normalize(vec3(-slope.x, 1.0, -slope.y));`
     : /* glsl */ `
     vec2 at = wp - uSplatMap.xy;
-    // A jump's own mesh is tinted blue: it's packed smooth, whatever lies round it.
+    // A jump's own mesh is tinted blue: it's packed smooth, whatever lies round it, and must stand out from afar.
     splatJump = clamp((vColor.b - vColor.r) * 7.5, 0.0, 1.0);
-    diffuseColor.rgb = diffuse * mix(vec3(1.0), vColor.rgb, splatJump);`}
+    diffuseColor.rgb = diffuse * mix(vec3(1.0), uJumpColor, splatJump);`}
     vec2 uv = (at + 1.0) * uSplatMap.zw;
     vec4 snow = texture2D(uSplatSnow, uv), ground = texture2D(uSplatGround, uv);
     splatMid = texture2D(uSnowLayer, wp * uTiles.z);
