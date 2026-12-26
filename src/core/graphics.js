@@ -18,7 +18,7 @@ export const TECHNIQUES = [
   { id: 'sky', label: 'Real sky and haze', reload: false, ready: true },
   { id: 'splat', label: 'Snow and rock types', reload: false, ready: false },
   { id: 'wfc', label: 'New trees and rocks', reload: true, ready: false },
-  { id: 'ibl', label: 'Light from the sky', reload: false, ready: false },
+  { id: 'ibl', label: 'Light from the sky', reload: false, ready: true },
   { id: 'rays', label: 'Sunbeams', reload: false, ready: false },
 ];
 

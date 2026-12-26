@@ -46,7 +46,7 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | C sky | `src/look/atmosphere/**`, `src/look/sky.js`, `src/look/light.js`, `src/look/world-look.js`, `src/config/tuning-sky.js`, `scripts/graphics/sky.mjs`, `tests/atmosphere.test.js` | merged |
 | D splatting | `src/look/splat/**`, `src/look/snow.js`, `src/config/tuning-splat.js`, `scripts/graphics/splat.mjs`, `tests/splat.test.js` | working |
 | E wave function collapse | `src/world/mountain/dressing/**`, `scripts/bake/dressing.mjs`, `scripts/bake/dressing/**`, `trees-mesh.js`, `props-mesh.js`, `props.js`, `masks.js` (all in `src/world/mountain/`), `src/look/pine.js`, `src/look/rocks.js`, `scripts/graphics/dressing.mjs`, `tests/dressing.test.js` | working |
-| F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | working |
+| F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
 | G sun rays, H performance, I reviewer | wave 3 | |
 
 ## Checks after every merge
@@ -57,8 +57,9 @@ Run these at the same time where possible:
 - `node scripts/mountain/sim.mjs --many=20`, `drops.mjs`, `ski-routes.mjs`, `features.mjs`
 - `node scripts/graphics/sky.mjs` (banding, presets, haze on every material exactly once)
 - `node scripts/graphics/clipmap.mjs` (height under the skis, cracks, popping; about a minute) and `node scripts/graphics/fallback.mjs` (a phone without float textures gets the old ground)
+- `node scripts/graphics/ibl.mjs` (nothing lit twice, no clipped snow, blue shade; about a minute)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
-- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0`) every number must be 0.00.
+- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0`) every number must be 0.00.
 - `python3 scripts/graphics/sheet.py out.jpg --cols=3 a.jpg b.jpg …` puts pictures side by side.
 
 ## Progress
@@ -70,7 +71,8 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] Wave 1: B clipmaps (merged; 8 rings, one draw call, about 8.7 MB of textures)
 - [x] Wave 1: C sky (merged; `look.atmosphere`, typedef in `src/look/atmosphere/index.js`)
 - [x] **Stop: Corey published wave 1 (0.17.0) and said to start wave 2.** They sent no phone numbers, so nothing is confirmed on the phone yet.
-- [ ] Wave 2: D splatting, E wave function collapse, F image-based light
+- [x] Wave 2: F image-based light (merged; `look.ibl`, 64 KB of textures. Still to do once D is in: join `snowIce` to `iblIce`, see the comment above `iblGlsl`)
+- [ ] Wave 2: D splatting, E wave function collapse
 - [ ] Wave 3: G sun rays, H performance, I reviewer
 
 ## Budgets (adjust after Corey's phone results)
