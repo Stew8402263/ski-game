@@ -2,6 +2,8 @@
 // shadow, blue light from the sky that fills the shade, and distance haze. The sun's shadow box is
 // fitted to the ground the camera sees (shadow-fit.js), so shadows stay
 // sharp; softness, bias and darkness are sliders (Look › Shadows).
+// With "Real sky and haze" on, the sun and sky come from atmosphere/ instead
+// of the sliders. The look lab never passes that in, so it keeps its own light.
 import * as THREE from 'three';
 import { fitShadowBox, groundCorners } from './shadow-fit.js';
 
@@ -9,6 +11,8 @@ import { fitShadowBox, groundCorners } from './shadow-fit.js';
 
 /** How far the shadow camera sits back from the view along the sunlight, metres. */
 const SUN_BACK = 150;
+/** The same with the physical sky: its golden-hour sun is so low that what shades the view can stand further off. */
+const SUN_BACK_SKY = 260;
 
 /**
  * Unit vector pointing towards the sun. Azimuth: 0 = from downhill (-z, the
@@ -49,14 +53,30 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
   const dir = new THREE.Vector3();
   const ground = Array.from({ length: 5 }, () => ({ x: 0, y: 0, z: 0 }));
 
+  /** Sun, sky light and bounce as the physical sky has them. @param {import('./atmosphere/index.js').Atmosphere} air */
+  function lightFromSky(air) {
+    dir.copy(air.sunDir);
+    sun.color.copy(air.sunColor);
+    sun.intensity = air.sunIntensity;
+    hemi.color.copy(air.skyColor);
+    hemi.groundColor.copy(air.groundBounce).multiplyScalar(tuning.sky.bounce);
+    hemi.intensity = 1;
+    // Anything the haze isn't attached to still fades a little, into the horizon's colour.
+    fog.color.copy(air.horizonColor);
+    fog.near = 200;
+    fog.far = 4000;
+  }
+
   return {
     sun,
     /**
      * Each frame: colours and strengths from the sliders, then the shadow
      * box fitted to what the camera sees.
      * @param {THREE.Camera} camera @param {THREE.Vector3} focus the skier
+     * @param {import('./atmosphere/index.js').Atmosphere | null} [air] the physical sky, when it sets the light
      */
-    update(camera, focus) {
+    update(camera, focus, air = null) {
+      const back = air ? SUN_BACK_SKY : SUN_BACK;
       sun.color.setHex(T.sunColor);
       sun.intensity = T.sunIntensity;
       hemi.color.setHex(T.skyColor);
@@ -66,6 +86,7 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
       fog.near = H.near;
       fog.far = Math.max(H.near + 1, H.far);
       sunDirection(T.sunAzimuthDeg, Math.min(T.sunElevationDeg, 89), dir);
+      if (air) lightFromSky(air);
       // The sky is brightest towards the sun: leaning the sky light that way
       // lets ripples and grooves show faintly in the shade too.
       const tilt = (T.skyTiltDeg * Math.PI) / 180, flat = Math.hypot(dir.x, dir.z) || 1;
@@ -79,7 +100,7 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
         sun.shadow.map = null;
       }
       sun.shadow.radius = S.softness;
-      sun.shadow.bias = S.bias;
+      sun.shadow.bias = (S.bias * SUN_BACK) / back; // the bias counts in shares of the shadow's depth
       sun.shadow.normalBias = S.normalBias;
       sun.shadow.intensity = S.darkness;
 
@@ -93,11 +114,11 @@ export function createLookLight(scene, renderer, tuning, heightAt) {
         r.x * box.cx + u.x * box.cy + f.x * cz,
         r.y * box.cx + u.y * box.cy + f.y * cz,
         r.z * box.cx + u.z * box.cy + f.z * cz);
-      sun.position.copy(sun.target.position).addScaledVector(dir, SUN_BACK);
+      sun.position.copy(sun.target.position).addScaledVector(dir, back);
       sun.target.updateMatrixWorld();
-      if (cam.right !== box.hw || cam.top !== box.hh) {
+      if (cam.right !== box.hw || cam.top !== box.hh || cam.far !== back * 2) {
         cam.left = -box.hw; cam.right = box.hw; cam.top = box.hh; cam.bottom = -box.hh;
-        cam.near = 1; cam.far = SUN_BACK * 2;
+        cam.near = 1; cam.far = back * 2;
         cam.updateProjectionMatrix();
       }
     },
