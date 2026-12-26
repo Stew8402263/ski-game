@@ -47,7 +47,7 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | D splatting | `src/look/splat/**`, `src/look/snow.js`, `src/config/tuning-splat.js`, `scripts/graphics/splat.mjs`, `tests/splat.test.js` | merged |
 | E wave function collapse | `src/world/mountain/dressing/**`, `scripts/bake/dressing.mjs`, `scripts/bake/dressing/**`, `trees-mesh.js`, `props-mesh.js`, `props.js`, `masks.js` (all in `src/world/mountain/`), `src/look/pine.js`, `src/look/rocks.js`, `scripts/graphics/dressing.mjs`, `tests/dressing.test.js` | merged |
 | F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
-| G sun rays | `src/look/rays/**`, `src/look/post.js`, `src/look/composite.js`, `src/look/world-look.js`, `src/config/tuning-rays.js`, `scripts/graphics/rays.mjs`, `tests/rays.test.js` | working |
+| G sun rays | `src/look/rays/**`, `src/look/post.js`, `src/look/composite.js`, `src/look/world-look.js`, `src/config/tuning-rays.js`, `scripts/graphics/rays.mjs`, `tests/rays.test.js` | merged |
 | H performance | `src/core/quality.js`, `screen.js`, `loop.js`, `frame-stats.js`, `src/main.js`, `src/look/light.js`, `src/look/blur.js`, `src/world/mountain/trees-mesh.js`, `src/ui/graphics-test.js`, `css/graphics.css`, `src/config/tuning-quality.js`, `scripts/graphics/perf.mjs`, `tests/quality.test.js`, `tests/perf.test.js` | working |
 | I reviewer | reads everything, changes nothing | after G and H |
 
@@ -62,8 +62,9 @@ Run these at the same time where possible:
 - `node scripts/graphics/ibl.mjs` (nothing lit twice, no clipped snow, blue shade; about a minute)
 - `node scripts/graphics/splat.mjs` (where each snow type lies, live switching; about a minute)
 - `node scripts/graphics/dressing.mjs <folder>` (off-run spots: everything drawn can be hit, nothing floats)
+- `node scripts/graphics/rays.mjs` (sunbeams: nothing when off, no leaks from snow, trees and skier stay clear; about 80 s)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
-- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0`) every number must be 0.00.
+- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0,rays:0`) every number must be 0.00.
 - `python3 scripts/graphics/sheet.py out.jpg --cols=3 a.jpg b.jpg …` puts pictures side by side.
 
 ## Progress

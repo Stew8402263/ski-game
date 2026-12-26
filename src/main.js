@@ -95,6 +95,7 @@ function start() {
   // Light, sky, shadows, haze, falling snow, the edge blur and the colour grade.
   const look = createWorldLook({ scene, renderer, tuning, heightAt: groundAt, far: cam.camera.far, graphics });
   look.receiveShadows();
+  if (mountain) look.useWorld(mountain); // sunbeams find the gaps between its trees
   const quality = createQualityGovernor(tuning.render);
   // The look lab: its own little scene for matching GMA's art style.
   const lab = createLookLab({ renderer, tuning, defaults: tuningDefaults, showError });

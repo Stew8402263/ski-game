@@ -14,15 +14,15 @@ export const raysTuning = {
     /** How far the sun may be past the screen's edge before its beams are gone (1 = half a screen). */
     offScreen: 0.7,
     /** How far round the sun the sky feeds the beams (1 = half the screen's shorter side). */
-    glow: 0.15,
+    glow: 0.35,
     /** How far beams reach from the sun: the share of the way back to it each spot gathers light from. */
     reach: 1,
     /** Makes beams stand out from the haze between them (1 = as they are). */
-    crisp: 1.1,
+    crisp: 1.6,
     /** How much weaker the beams are over the sun itself (0 = no weaker). */
     core: 0.9,
     /** How much weaker a beam gets by its far end (0 = not at all, 1 = gone). */
-    fall: 0.5,
+    fall: 0.4,
     /** Beams' strength in front of snow, compared to the sky; and in front of dark things like trees, so they never hide one. */
     onSnow: 0.6,
     onDark: 0.08,
@@ -41,7 +41,7 @@ export const raysTuning = {
   /** @type {RaysPreset} */
   raysMidday: { beams: 0.05, shafts: 0, tint: 0xffffff },
   /** @type {RaysPreset} */
-  raysGolden: { beams: 2.2, shafts: 0.22, tint: 0xf4ffe0 },
+  raysGolden: { beams: 3.6, shafts: 0.22, tint: 0xf4ffe0 },
 };
 
 /** @type {Record<string, [number, number, number, string]>} */
@@ -71,7 +71,7 @@ export const raysLabels = {
 };
 for (const group of ['raysMorning', 'raysMidday', 'raysGolden']) {
   Object.assign(raysRanges, {
-    [`${group}.beams`]: [0, 6, 0.05, 'Beams from the sun'],
+    [`${group}.beams`]: [0, 12, 0.05, 'Beams from the sun'],
     [`${group}.shafts`]: [0, 1, 0.01, 'Shafts between the trees'],
     [`${group}.tint`]: [0, 0xffffff, 0, 'Colour'],
   });

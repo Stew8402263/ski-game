@@ -19,7 +19,7 @@ export const TECHNIQUES = [
   { id: 'splat', label: 'Snow and rock types', reload: false, ready: true },
   { id: 'wfc', label: 'New trees and rocks', reload: true, ready: true },
   { id: 'ibl', label: 'Light from the sky', reload: false, ready: true },
-  { id: 'rays', label: 'Sunbeams', reload: false, ready: false },
+  { id: 'rays', label: 'Sunbeams', reload: false, ready: true },
 ];
 
 /** @type {{ id: SkyPreset, label: string }[]} */

@@ -86,6 +86,12 @@ function blocks(a, b) {
   for (let y = 0; y < n * 16; y++) for (let x = 0; x < n * 16; x++) { const i = (y * SIZE + x) * 4; sum[(y >> 4) * n + (x >> 4)] += (b[i] + b[i + 1] + b[i + 2] - a[i] - a[i + 1] - a[i + 2]) / 768; }
   return sum;
 }
+/** How much the pixels of every such block changed on average, whichever way: large where an edge moved. @param {Uint8Array} a @param {Uint8Array} b */
+function moved(a, b) {
+  const n = Math.floor(SIZE / 16), sum = new Array(n * n).fill(0);
+  for (let y = 0; y < n * 16; y++) for (let x = 0; x < n * 16; x++) { const i = (y * SIZE + x) * 4; for (let k = 0; k < 3; k++) sum[(y >> 4) * n + (x >> 4)] += Math.abs(a[i + k] - b[i + k]) / 768; }
+  return sum;
+}
 const lin = Float64Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
 const light = (/** @type {Uint8Array} */ d, /** @type {number} */ i) => 0.2126 * lin[d[i]] + 0.7152 * lin[d[i + 1]] + 0.0722 * lin[d[i + 2]];
 
@@ -175,7 +181,7 @@ async function checkGolden() {
   const top = Math.max(...adds), jump = Math.max(...adds.slice(1).map((v, i) => Math.abs(v - adds[i]))), gone = strengths.findIndex((v) => v === 0);
   want(gone > 3 && gone < strengths.length - 1 && adds.slice(gone).every((v) => v === 0) && jump < 4 * 0.1 * top,
     `turning away: ${adds.map((v) => v.toFixed(1)).join(' ')}; at most ${((100 * jump) / 4 / top).toFixed(0)}% a degree, then exactly 0`);
-  const near = [];
+  const near = [], /** @type {Uint8Array[]} */ turned = [];
   for (const turn of [20, 20.05]) {
     await look(page, at, 50 + turn, 2);
     await share(page, 0);
@@ -183,10 +189,14 @@ async function checkGolden() {
     await share(page, 1);
     const lit = await pixels(page);
     near.push(blocks(plain, lit));
+    turned.push(plain);
   }
-  // Half a pixel's turn: only blocks with a tree's edge in them may change by more than a trace.
-  const steps = near[0].map((v, i) => Math.abs(v - near[1][i])), shimmer = Math.max(...steps), mean = steps.reduce((a, v) => a + v, 0) / steps.length;
-  want(shimmer < 3 && mean < 0.2, `no shimmer: a twentieth of a degree changes the beams by ${mean.toFixed(2)} of 255 on average, ${shimmer.toFixed(2)} at most`);
+  // Half a pixel's turn. Where nothing in the picture moved, the beams may barely change; where a tree's
+  // edge moved, the light behind it is covered or uncovered, so it may change by half of what the tree did.
+  const edge = moved(turned[0], turned[1]), steps = near[0].map((v, i) => Math.abs(v - near[1][i]));
+  const still = Math.max(...steps.filter((_, i) => edge[i] < 2)), share2 = Math.max(...steps.map((v, i) => (edge[i] < 2 ? 0 : v / edge[i])));
+  const mean = steps.reduce((a, v) => a + v, 0) / steps.length;
+  want(still < 1 && share2 < 0.5 && mean < 0.2, `no shimmer: a twentieth of a degree changes the beams by ${mean.toFixed(2)} of 255 on average, ${still.toFixed(2)} at most where nothing moved, and ${(share2 * 100).toFixed(0)}% of what a moving tree edge changes by itself`);
   want(!errors.length, `golden: no errors ${errors.join('; ').slice(0, 600)}`);
   await page.browserContext().close();
 }
