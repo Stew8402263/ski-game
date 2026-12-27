@@ -19,7 +19,7 @@ const vertexShader = /* glsl */ `
   // aPos = middle, and metres across; aLook = turned by, which ball, how solid, what it is;
   // aDir = a streak's direction, or the snow under the middle: its height, and its slope along x and z.
   attribute vec4 aPos; attribute vec4 aLook; attribute vec3 aDir;
-  uniform vec3 uSkier, uToSun; uniform float uStreakWidth;
+  uniform vec3 uSkier, uToSun; uniform float uStreakWidth, uInShade;
   varying vec2 vAt; varying vec2 vUv; varying vec2 vTurn; varying vec4 vInfo; // vInfo: how solid, what it is, sunlight that gets here, height above the snow (× size)
   void main() {
     vAt = position.xy * 2.0;
@@ -61,6 +61,8 @@ const vertexShader = /* glsl */ `
         sun = 0.25 * (texture(directionalShadowMap[0], q + vec3(o.x, o.y * 0.4, 0.0)) + texture(directionalShadowMap[0], q + vec3(-o.y * 0.4, o.y, 0.0))
           + texture(directionalShadowMap[0], q + vec3(-o.x, -o.y * 0.4, 0.0)) + texture(directionalShadowMap[0], q + vec3(o.x * 0.4, -o.y, 0.0)));
         sun = mix(1.0, sun, directionalLightShadows[0].shadowIntensity);
+        // Spray stands up into the light around a tree's thin shadow, so it never goes as dark and blue as the snow in it.
+        if (!shadow) sun = mix(uInShade, 1.0, sun);
       }
     #endif
     // Where the slope itself turns away from the sun, less of it gets to the spray too.
@@ -120,7 +122,7 @@ export function puffMaterial() {
     vertexShader, fragmentShader, lights: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
-      uShape: { value: puffAtlas() }, uColor: { value: new THREE.Color() }, uCreases: { value: 0 }, uWrap: { value: 0 }, uThrough: { value: 0 }, uBright: { value: 1 }, uSnow: { value: new THREE.Color() }, uLevel: { value: 1 }, uTop: { value: 2 },
+      uShape: { value: puffAtlas() }, uColor: { value: new THREE.Color() }, uCreases: { value: 0 }, uWrap: { value: 0 }, uThrough: { value: 0 }, uInShade: { value: 0 }, uBright: { value: 1 }, uSnow: { value: new THREE.Color() }, uLevel: { value: 1 }, uTop: { value: 2 },
       uSkier: { value: new THREE.Vector3() }, uToSun: { value: new THREE.Vector3(0, 1, 0) }, uStreakWidth: { value: 0.1 },
     },
   });

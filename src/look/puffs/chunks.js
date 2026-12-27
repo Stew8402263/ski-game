@@ -50,7 +50,7 @@ export function createChunks(scene, heightAt) {
       c.q.setFromEuler(e.set(rand() * 6, rand() * 6, rand() * 6));
       c.size = size; c.stay = stay; c.t = age; c.landed = -1e9; c.live = true;
     },
-    /** @param {number} dt seconds @param {number} gravity @param {THREE.ColorRepresentation} color the puffs' @param {number} bright × */
+    /** @param {number} dt seconds @param {number} gravity @param {THREE.ColorRepresentation} color theirs @param {number} bright × */
     update(dt, gravity, color, bright) {
       mat.color.set(color).multiplyScalar(bright);
       let n = 0;

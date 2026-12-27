@@ -1,21 +1,9 @@
-// The sums behind the puffy spray, with no drawing: which side the snow flies
-// to, how much of it, where each piece is born along the skier's path, and
+// The sums behind the puffy spray, with no drawing: how much snow flies and
+// how heavily, where each piece is born along the skier's path, and
 // how it flies. A piece's place depends only on when and where it was born,
 // never on how many frames were drawn since, so 30 and 60 fps look the same.
 
 /** @typedef {import('../../config/tuning.js').tuning['puffySpray']} PuffTuning */
-
-/**
- * The side the skis throw snow to: the outside of the turn, seen along the way the skier travels.
- * @param {{ turnRate: number, heading: number, vx: number, vz: number }} s
- * @returns {-1 | 0 | 1} 1 = right, -1 = left, 0 = both (braking or sliding straight)
- */
-export function throwSide(s) {
-  if (Math.abs(s.turnRate) > 0.05) return s.turnRate > 0 ? -1 : 1;
-  // Not turning, but the skis lie across the way they slide: they push snow ahead of their flat side.
-  const across = s.vx * Math.cos(s.heading) + s.vz * Math.sin(s.heading);
-  return Math.abs(across) > 1 ? (across > 0 ? 1 : -1) : 0;
-}
 
 /**
  * How strong the streaks behind the skis are, 0..1: fast and straight, on snow.
@@ -30,7 +18,8 @@ export function straightAmount(s, turning, P) {
 }
 
 /**
- * Evenly spaced births along the path. Keeps what's left over for the next frame.
+ * Evenly spaced births along the path. Keeps what's left over for the next
+ * frame, as a share of the spacing, so the spacing may change on the way.
  * @param {number} spacing metres between births
  */
 export function createSpacer(spacing) {
@@ -42,12 +31,40 @@ export function createSpacer(spacing) {
      * @param {(share: number) => void} born called for each birth, with how far along this frame's path it is (0..1)
      */
     step(moved, born) {
-      let at = this.spacing - left;
+      let at = (1 - left) * this.spacing;
       for (; at <= moved; at += this.spacing) born(at / moved);
-      left = moved - (at - this.spacing);
+      left = Math.max(0, 1 - (at - moved) / this.spacing);
     },
     reset() { left = 0; },
   };
+}
+
+/**
+ * How a clump of puffs differs from a plain turn's: each number is a ×.
+ * @typedef {object} Recipe
+ * @property {number} puffs how many of them @property {number} size how big @property {number} out how fast outwards @property {number} up how fast upwards
+ * @property {number} lasts how long they last @property {number} solid how solid @property {number} chunks how many throw a chunk of snow
+ */
+
+/**
+ * A wall of snow in a drift or hard stop, more and softer snow in powder, and a low cloud of dust from someone sliding after a fall.
+ * @param {number} heavy 0..1 (sprayThrow in plume.js) @param {number} powder 0 groomed .. 1 deep powder @param {boolean} fallen
+ * @param {{ wall: number, wallSize: number, wallUp: number, deep: number, deepSoft: number, dust: number }} P
+ * @param {Recipe} out
+ */
+export function clumpRecipe(heavy, powder, fallen, P, out) {
+  if (fallen) {
+    Object.assign(out, { puffs: P.dust, size: 0.8 + 0.2 * powder, out: 0.45, up: 0.7, lasts: 0.8, solid: 0.6, chunks: 0.4 });
+    return out;
+  }
+  out.puffs = (1 + P.wall * heavy) * (1 + P.deep * powder);
+  out.size = (1 + P.wallSize * heavy) * (1 + 0.5 * P.deep * powder);
+  out.up = (1 + P.wallUp * heavy) * (1 + 0.4 * P.deepSoft * powder);
+  out.out = (1 + 0.35 * heavy) * (1 - 0.3 * P.deepSoft * powder); // light snow stops sooner
+  out.lasts = 1 + 0.5 * P.deepSoft * powder;
+  out.solid = 1 - 0.3 * P.deepSoft * powder;
+  out.chunks = 1 - 0.35 * powder; // deep snow breaks into fewer lumps
+  return out;
 }
 
 /**

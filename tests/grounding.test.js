@@ -4,28 +4,18 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { tuning } from '../src/config/tuning.js';
-import { sprayAmount } from '../src/look/plume.js';
+import { offSnow, sprayAmount, sprayThrow } from '../src/look/plume.js';
 import { createPuffs } from '../src/look/puffs/index.js';
-import { createSpacer, flown, presence, straightAmount, swollen, throwSide } from '../src/look/puffs/math.js';
+import { clumpRecipe, createSpacer, flown, presence, straightAmount, swollen } from '../src/look/puffs/math.js';
 import { BAND, DISC, RIM, discIndex, discPatch, rimIndex, rimPatch, stoneOutline, wallsOutline } from '../src/look/contact/patches.js';
 import { createAtmosphere } from '../src/look/atmosphere/index.js';
+
+const F = { size: 8, solid: 11, age: 6 };
 
 const slope = (/** @type {number} */ x, /** @type {number} */ z) => 0.3 * z + 0.05 * x + Math.sin(x) * 0.1;
 
 /** A skier's state: heading 0 goes towards -z, and right is +x. @param {object} [more] */
-const skier = (more = {}) => ({ airborne: false, rail: -1, speed: 12, turnRate: 0, heading: 0, vx: 0, vz: -12, fallTimer: 0, skid: 0, brake: 0, ...more });
-
-describe('which way the snow flies', () => {
-  it('goes to the outside of the turn', () => {
-    expect(throwSide(skier({ turnRate: 1 }))).toBe(-1); // turning right, thrown left
-    expect(throwSide(skier({ turnRate: -1 }))).toBe(1);
-  });
-  it('goes the way the skis slide when they are across it, and both ways when straight', () => {
-    expect(throwSide(skier({ vx: 5 }))).toBe(1);
-    expect(throwSide(skier({ vx: -5 }))).toBe(-1);
-    expect(throwSide(skier())).toBe(0);
-  });
-});
+const skier = (more = {}) => ({ airborne: false, rail: -1, speed: 12, turnRate: 0, heading: 0, vx: 0, vz: -12, fallTimer: 0, crashed: false, ux: 0, uy: 1, uz: 0, edge: 0, slip: 0, skid: 0, sideSpeed: 0, brake: 0, powder: 0, ...more });
 
 describe('how much', () => {
   const P = tuning.puffySpray;
@@ -62,17 +52,17 @@ it('births are evenly spaced however the way is cut up', () => {
   many.slice(0, 19).forEach((v, i) => expect(v).toBeCloseTo((i + 1) * 0.6, 6));
 });
 
-/** Skis a steady right-hand turn with the real puffs. @param {number} fps @param {number} seconds @param {(t: number, s: any) => void} [change] */
-function ski(fps, seconds, change) {
-  const scene = new THREE.Scene(), puffs = createPuffs(scene, tuning, slope, sprayAmount);
+/** Skis a steady right-hand turn with the real puffs. @param {number} fps @param {number} seconds @param {(t: number, s: any) => void} [change] @param {number} [flying] 1.5 m up from this time on */
+function ski(fps, seconds, change, flying = Infinity) {
+  const scene = new THREE.Scene(), puffs = createPuffs(scene, tuning, slope, { amountOf: sprayAmount, throwOf: sprayThrow, offSnow });
   const kept = /** @type {any} */ (scene.children.find((o) => o.userData.puffs)).userData.puffs;
   const at = new THREE.Vector3(), v = 12, turn = 1.2, r = v / turn;
   let s = skier();
   for (let i = 0; i <= Math.round(seconds * fps); i++) {
     const t = i / fps, h = turn * t;
     at.set(r - r * Math.cos(h), 0, -r * Math.sin(h));
-    at.y = slope(at.x, at.z);
-    s = skier({ turnRate: turn, heading: h, vx: v * Math.sin(h), vz: -v * Math.cos(h) });
+    at.y = slope(at.x, at.z) + (t > flying ? 1.5 : 0);
+    s = skier({ turnRate: turn, heading: h, vx: v * Math.sin(h), vz: -v * Math.cos(h), edge: 0.6 });
     change?.(t, s);
     puffs.update(at, s, i ? 1 / fps : 0);
   }
@@ -101,12 +91,45 @@ describe('the real puffs in a turn', () => {
       expect(Math.abs(mean(other, 8) / mean(b, 8) - 1)).toBeLessThan(0.05); // how big
     }
   });
-  it('nothing new in the air or on a rail', () => {
-    for (const how of [{ airborne: true }, { rail: 0 }]) {
-      const list = ski(60, 1.2, (t, s) => { if (t > 0.8) Object.assign(s, how); }).all();
+  it('nothing new in the air, on a rail or tumbling through the air', () => {
+    for (const how of [{ airborne: true }, { rail: 0 }, { crashed: true, fallTimer: 2, tumbling: true }]) {
+      const list = ski(60, 1.2, (t, s) => { if (t > 0.8) Object.assign(s, how); }, 'tumbling' in how ? 0.8 : Infinity).all();
       expect(list.length).toBeGreaterThan(5); // what was there floats on
       expect(Math.min(...list.map((d) => d[6]))).toBeGreaterThan(0.36);
     }
+  });
+  it('fly outwards riding switch and drifting too', () => {
+    for (const how of [(/** @type {any} */ s) => { s.heading += Math.PI; s.edge = -0.6; }, (/** @type {any} */ s) => { s.heading += 0.7; Object.assign(s, { slip: -0.7, skid: 1, sideSpeed: 7 }); }]) {
+      const { all, middle } = ski(60, 1.2, (_t, s) => how(s)), list = all();
+      expect(list.length).toBeGreaterThan(20);
+      // Along the skis some may go either way; out of the turn nearly all.
+      const out = list.filter((d) => (d[0] + d[3] * 0.1 - middle.x) ** 2 + (d[2] + d[5] * 0.1 - middle.z) ** 2 > (d[0] - middle.x) ** 2 + (d[2] - middle.z) ** 2);
+      expect(out.length / list.length).toBeGreaterThan(0.95);
+    }
+  });
+  it('a drift or hard stop throws a heavier wall than a turn', () => {
+    const mean = (/** @type {Float32Array[]} */ l, /** @type {number} */ k) => l.reduce((s, d) => s + d[k], 0) / l.length;
+    const turn = ski(60, 1.2).all();
+    for (const how of [{ slip: -0.7, skid: 1, sideSpeed: 7 }, { turnRate: 0, brake: 1 }]) {
+      const wall = ski(60, 1.2, (_t, s) => Object.assign(s, how)).all();
+      expect(wall.length).toBeGreaterThan(turn.length * 1.4);
+      expect(mean(wall, F.size)).toBeGreaterThan(mean(turn, F.size) * 1.2);
+    }
+  });
+  it('powder throws a bit more, and softer', () => {
+    const P = tuning.puffySpray, make = (/** @type {number} */ heavy, /** @type {number} */ powder, fallen = false) => clumpRecipe(heavy, powder, fallen, P, { puffs: 0, size: 0, out: 0, up: 0, lasts: 0, solid: 0, chunks: 0 });
+    expect(make(0, 0)).toEqual({ puffs: 1, size: 1, out: 1, up: 1, lasts: 1, solid: 1, chunks: 1 });
+    const deep = make(0, 1);
+    for (const k of /** @type {const} */ (['puffs', 'size', 'lasts'])) expect(deep[k]).toBeGreaterThan(1);
+    for (const k of /** @type {const} */ (['out', 'solid', 'chunks'])) expect(deep[k]).toBeLessThan(1);
+    expect(make(1, 1).puffs).toBeGreaterThan(make(1, 0).puffs);
+    const dust = make(0, 0, true);
+    expect(dust.solid).toBeLessThan(1);
+    expect(dust.up).toBeLessThan(1);
+  });
+  it('sliding after a fall raises dust all the while, rolling head over heels or not', () => {
+    const list = ski(60, 1.2, (t, s) => { if (t > 0.3) Object.assign(s, { crashed: true, fallTimer: 2, turnRate: 0, edge: 0, uy: Math.cos(t * 12), uz: Math.sin(t * 12) }); }).all();
+    for (const from of [0.05, 0.25, 0.45, 0.65]) expect(list.some((d) => d[F.age] >= from && d[F.age] < from + 0.2)).toBe(true);
   });
   it('a jump of more than 5 m clears it, and being pulled back by Rewind adds nothing', () => {
     const one = ski(60, 1.2);
