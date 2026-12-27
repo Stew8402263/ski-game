@@ -130,6 +130,7 @@ async function checkSwitches() {
     w.__probeScene.traverse((/** @type {any} */ o) => { if (o.isMesh && [o.material].flat().some((m) => m?.customProgramCacheKey?.().includes('look-grooves'))) o.layers.disableAll(); });
   });
   await pixels(page);
+  const shaders = () => page.evaluate(() => /** @type {any} */ (window).__probeRenderer.info.programs.length), had = await shaders();
   const off = await pixels(page, 'contact-off'), before = await calls(), still = differ(off, await pixels(page, 'still'));
   await press('contact');
   const on = await pixels(page, 'contact-on'), during = await calls();
@@ -138,9 +139,11 @@ async function checkSwitches() {
   want(still === 0 && differ(off, on) > 0.05 && during - before === 1, `contact shadows change the picture by ${differ(off, on).toFixed(2)} of 255, with ${during - before} draw call`);
   want(differ(off, again) === 0 && await calls() === before, 'switched off: exactly the picture before');
   await press('puffs');
-  await pixels(page);
+  await page.evaluate(() => { const w = /** @type {any} */ (window), s = w.__probe(); w.__puffs.burst(s.x, s.y, s.z, 90, 3, 1); }); // the skier waits, so something has to be there to draw
+  want(differ(off, await pixels(page, 'puffs-on')) > 0.05, 'puffy spray changes the picture');
   await press('puffs');
   want(differ(off, await pixels(page)) === 0 && await calls() === before, 'puffy spray on and off again: exactly the picture before');
+  want(await shaders() === had, `switching made no new shader (${had})`);
   want(!errors.length, `switches: no errors ${errors.join('; ').slice(0, 400)}`);
   await page.browserContext().close();
 }
