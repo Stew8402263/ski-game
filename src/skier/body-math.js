@@ -184,9 +184,9 @@ export function poseFor(s, now, b, p) {
   const slide = clamp01(Math.max(now.brake, Math.abs(now.angle) / 0.9) * clamp01(s.speed / 3));
   // Nearly standing: taller and at ease.
   mix(p, 1 - ramp(0.5, 5, s.speed), -0.07, -0.3, -0.3, 0.1, 0);
-  // Straight and fast: a small tuck, hands in front.
+  // Straight and fast: a small tuck, arms in and poles trailing.
   const straight = (1 - ramp(1.5, 6, Math.abs(now.pull))) * (1 - slide) * (s.wobble > 0 || s.switch ? 0 : 1);
-  mix(p, b.tuck * ramp(b.tuckFrom, b.tuckFrom + 7, s.speed) * straight, 0.17, 0.35, -0.5, 0.95, 0.75);
+  mix(p, b.tuck * ramp(b.tuckFrom, b.tuckFrom + 7, s.speed) * straight, 0.17, 0.35, -0.5, 0.45, -0.05);
   // Sliding sideways: braced low and wide, chest up, still facing the way they're going.
   mix(p, slide, 0.13, -0.18, 0.4, 0.25, 0);
   p.twist = clamp(now.angle * b.faceTravel, -0.9, 0.9);

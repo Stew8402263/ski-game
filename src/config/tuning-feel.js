@@ -363,7 +363,7 @@ export const feelTuning = {
     poseRate: 9,
     settleRate: 10,
     /** The small tuck when running straight: how deep (0 to 1), and from which speed (m/s). */
-    tuck: 0.8,
+    tuck: 0.6,
     tuckFrom: 11,
     /** How far the arms swing on a pole push (radians). */
     pushSwing: 1.5,
