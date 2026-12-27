@@ -17,11 +17,16 @@ import { setupAudioUnlock } from './audio/unlock.js';
 import { createRotatePause } from './ui/rotate-pause.js';
 import { createSlope } from './world/slope.js';
 import { createMountain } from './world/mountain/mountain.js';
+import { loadBakes } from './world/mountain/bakes.js';
 import { setupMountainPlay } from './game/mountain-play.js';
 import { createLookSkier } from './look/skier-figure.js';
 import { createPlume } from './look/plume.js';
 import { createSnowSurface } from './look/snow.js';
 import { createFeel } from './fx/feel.js';
+import { createPress } from './fx/carve/press.js';
+import { createCarve } from './fx/carve/index.js';
+import { createContactShadows } from './look/contact/index.js';
+import { createWireframe } from './look/wireframe.js';
 import { createSounds } from './audio/sounds.js';
 import { noInput } from './skier/physics.js';
 import { createPoles } from './input/poles.js';
@@ -82,14 +87,15 @@ function start() {
 
   const mapPicture = createMapPicture(renderer);
   const scene = new THREE.Scene();
-  const snow = createSnowSurface(tuning);
+  const press = createPress(); // where skis have pressed the snow down
+  const snow = createSnowSurface(tuning, { press, graphics });
   const { slope, mountain } = createWorld(scene, snow, graphics);
   const groundAt = (/** @type {number} */ x, /** @type {number} */ z) => slope.shape.heightAt(x, z);
   slope.prepare(slope.start.x, slope.start.z);
   const { skier, updateFigure } = createLookSkier(scene, slope, tuning);
   /** A fixed camera for before/after pictures (test scripts only, see core/probe.js). @type {import('./core/probe.js').FixedView | null} */
   let fixedView = null;
-  const spray = createPlume(scene, tuning, groundAt);
+  const spray = createPlume(scene, tuning, groundAt, graphics);
   const poles = createPoles(canvas, tuning);
   const cam = createCameraRig(slope, tuning, loadCameraPrefs());
   if (mountain) {
@@ -107,6 +113,9 @@ function start() {
     scene, tuning, spray, camera: cam, sounds: createSounds(tuning),
     groundAt, grooves: snow.grooves(),
   });
+  const carve = createCarve({ renderer, tuning, tracks: feel.tracks, press });
+  const contact = mountain ? createContactShadows({ scene, tuning, world: mountain }) : null;
+  const wireframe = createWireframe(scene);
   look.adopt(); // everything that's drawn exists now
   const controls = noInput();
   const drawSize = new THREE.Vector2();
@@ -353,7 +362,10 @@ function start() {
         cam.update(skier.mesh.position, camState, frameTime);
         if (fixedView) applyView(cam.camera, fixedView);
         feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift && !waiting, playback: playback.length > 0 });
+        carve.update(skier.mesh.position, graphics.carve);
         slope.update(cam.camera, frameTime, skier.mesh.position);
+        contact?.update(cam.camera, graphics.contact);
+        wireframe.set(tuning.powder.wireframe >= 0.5);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
         upkeep.draw(cam.camera);
         popup.setLive(skier.state.airborne ? tracker.current() : '');
@@ -395,4 +407,7 @@ function start() {
   warmOfflineCache();
 }
 
-try { start(); } catch (err) { showError(err, 'start'); }
+try {
+  await loadBakes(loadGraphics());
+  start();
+} catch (err) { showError(err, 'start'); }

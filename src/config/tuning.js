@@ -14,6 +14,10 @@ import { splatTuning } from './tuning-splat.js';
 import { iblTuning } from './tuning-ibl.js';
 import { raysTuning } from './tuning-rays.js';
 import { qualityTuning } from './tuning-quality.js';
+import { powderTuning } from './tuning-powder.js';
+import { carveTuning } from './tuning-carve.js';
+import { snowlookTuning } from './tuning-snowlook.js';
+import { groundingTuning } from './tuning-grounding.js';
 
 export const tuning = {
   physics: {
@@ -392,6 +396,10 @@ export const tuning = {
   ...iblTuning,
   ...raysTuning,
   ...qualityTuning,
+  ...powderTuning,
+  ...carveTuning,
+  ...snowlookTuning,
+  ...groundingTuning,
 };
 
 /** @typedef {typeof tuning} Tuning */

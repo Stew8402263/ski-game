@@ -43,17 +43,21 @@ export function gradeWithSky(tuning, graphics) {
 
 /**
  * The tuning as the atmosphere should see it: the same live object, but while
- * the light comes from the sky, its settings may move the sun and add ozone.
+ * the light comes from the sky, its settings may move the sun and add ozone,
+ * and the Deep powder folder turns and raises the sun and changes the haze.
  * @param {typeof import('../config/tuning.js').tuning} tuning
  * @param {import('../core/graphics.js').Graphics} graphics
  * @returns {typeof import('../config/tuning.js').tuning}
  */
 export function skyWithIbl(tuning, graphics) {
   /** @type {PropertyDescriptorMap} */ const groups = {};
+  const D = tuning.powder;
   for (const preset of /** @type {const} */ (['morning', 'midday', 'golden'])) {
     const P = tuning[PRESET_GROUPS[preset]], I = tuning[IBL_GROUPS[preset]];
     groups[PRESET_GROUPS[preset]] = { value: Object.create(P, {
-      elevation: { enumerable: true, get: () => P.elevation + (graphics.ibl ? I.higher : 0) },
+      elevation: { enumerable: true, get: () => Math.min(85, Math.max(3, P.elevation + (graphics.ibl ? I.higher : 0) + D.sunHigher)) },
+      azimuth: { enumerable: true, get: () => P.azimuth + D.sunTurn },
+      haze: { enumerable: true, get: () => P.haze * D.haze },
       ozone: { enumerable: true, get: () => Math.max(0, P.ozone + (graphics.ibl ? I.ozone : 0)) },
     }) };
   }

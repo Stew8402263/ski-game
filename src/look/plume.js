@@ -58,8 +58,10 @@ export function sprayAmount(s, P) {
  * @param {THREE.Scene} scene
  * @param {import('../config/tuning.js').Tuning} tuning
  * @param {(x: number, z: number) => number} heightAt
+ * @param {import('../core/graphics.js').Graphics | null} [graphics] the switches, read live: "Puffy spray" (the look lab has none)
  */
-export function createPlume(scene, tuning, heightAt) {
+export function createPlume(scene, tuning, heightAt, graphics = null) {
+  void graphics;
   const P = tuning.lookSpray;
   let seed = 5;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

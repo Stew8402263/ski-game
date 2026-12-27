@@ -33,6 +33,9 @@ A new session can carry on from this file. Corey's full brief is below in short 
 | Ice, for a reflection | in the snow's shader, `float snowIce` (0 to 1), set before the lighting | Agent D | Joined to agent F's reflection by the lead |
 | Sky reflection | `look.ibl` with shared `uniforms` and `glsl` declaring `vec3 iblReflect(vec3 dir, float rough)`; world directions, linear colour, 0 when off | Agent F | Ice, goggles |
 
+| Snow depth map (ski tracks) | `src/fx/carve/press.js`: 1024 × 1024 points over 64 m round the skier, two 16-bit floats a point: red = groove 0 to 1, green = berm 0 to 1. Shared uniforms `uPress`, `uPressMap`; shader functions `pressInside`, `pressAt`; `pressHeight` turns them into height. A drawing only, made again every frame from the list of track pieces | Agent B2 | The snow's shader (C2), the old track ribbon |
+| Two saved mountains | `src/world/mountain/bakes.js`: the soft one (loaded always) and the craggy one from 0.19 (`terrain-craggy.js`, `saved-craggy.js`, fetched only while "Softer hills" is off) | Agent A2 | `buildMountain` |
+
 `delta` is exactly 0 for at least 4 m past every run edge, so heights there are bit-for-bit what they were.
 
 ## Who owns which files
@@ -132,3 +135,19 @@ The quality line read `cap 60↓  blur ok  ratio ok`: it tried for 120, fell bac
 - No compressed textures, on purpose. All colour textures together are under 5 MB, the big ones (heights, slopes, snow types) hold exact numbers that compression would damage, and most memory is the screen's own pictures, which can't be compressed. It would also need a new library. Look again if large painted textures are ever added.
 - Memory, by calculation: about 79 MB on the outer screen and 131 MB on the inner one, map open or not.
 - Exact picture comparisons need `quality:high` in `--graphics=`; on Auto, slow frames lower the quality.
+
+## Deep powder upgrade (version 0.20 on)
+
+Corey's brief: snow that feels deep and soft, in GMA's style; where realism and GMA disagree, GMA wins. No change to physics, controls, tricks, cameras or runs, and the feel test must pass without being recorded again. Corey approved the plan on 2026-12-27, including two things that change what they know: the picture gets darker and more lavender (GMA's colours, `LOOK.md`), and the ground, trees, off-run lines and natural kickers move off the runs.
+
+Six switches: `hills` (restarts), `carve`, `powder`, `gma`, `contact`, `puffs`. The tuning panel's **Deep powder** folder has the seven main controls (`src/config/tuning-powder.js`).
+
+| Agent | Files | State |
+|---|---|---|
+| A2 terrain | `scripts/bake/**`, `src/world/mountain/baked/terrain.js`, `src/world/mountain/dressing/**`, `tests/erosion.test.js`, `tests/dressing.test.js` | working |
+| B2 carving | `src/fx/tracks.js`, `src/fx/carve/index.js` (and new files beside it), `src/config/tuning-carve.js`, `scripts/graphics/carve.mjs`, `tests/carve.test.js` | working |
+| C2 snow | `src/look/snow.js`, `snow-maps.js`, `splat/**`, `world-look.js`, `composite.js`, `ibl/**`, `src/config/tuning-snowlook.js`, `scripts/graphics/snowlook.mjs`, `tests/snowlook.test.js` | working |
+| D2 grounding and spray | `src/look/contact/**`, `src/look/plume.js`, `src/look/atmosphere/**`, `src/look/sky.js`, `src/config/tuning-grounding.js`, `scripts/graphics/grounding.mjs`, `tests/grounding.test.js` | working |
+| E2 reviewer | changes nothing | after the merges |
+
+The lead owns everything else, `press.js` included. `node scripts/graphics/turns.mjs <folder>` takes pictures in the middle of turns.

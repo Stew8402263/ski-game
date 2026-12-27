@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { reliefHeights, packSlopes, grooveNormals } from './snow-maps.js';
 import { splatColor, splatPars, splatRelief, splatShine } from './splat/glsl.js';
+import { pressGlsl } from '../fx/carve/press.js';
 import { ringFragment, ringFragmentPars, ringNormalVertex, ringPositionVertex, ringVertexPars } from '../world/clipmap/ring-glsl.js';
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
@@ -76,8 +77,9 @@ const reliefGlsl = (terrain, splat) => /* glsl */ `
 /**
  * The ground's snow and the ski grooves' material.
  * @param {Tuning} tuning read live (`update` each frame)
+ * @param {{ press: import('../fx/carve/press.js').Press, graphics: import('../core/graphics.js').Graphics } | null} [deep] the deep powder upgrade: the snow-depth map and its switches, read live (the look lab has none)
  */
-export function createSnowSurface(tuning) {
+export function createSnowSurface(tuning, deep = null) {
   const S = tuning.lookSnow;
   relief ||= packSlopes(reliefHeights(SIZE), SIZE);
   const tex = new THREE.DataTexture(relief.data, SIZE, SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -177,23 +179,26 @@ export function createSnowSurface(tuning) {
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, u);
+      Object.assign(shader.uniforms, u, deep?.press);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           attribute vec2 aInfo; attribute float aSide;
           uniform float uTime, uFade, uFull;
-          varying float vAlpha; varying float vSide;`)
+          varying float vAlpha; varying float vSide;
+          ${deep ? 'varying vec2 vTrackAt;' : ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           float age = (uTime - aInfo.x) / uFade;
           vAlpha = min(1.0, aInfo.y / uFull) * clamp(1.0 - age, 0.0, 1.0) * clamp(1.0 - age * age, 0.0, 1.0);
-          vSide = aSide;`);
+          vSide = aSide;
+          ${deep ? 'vTrackAt = (modelMatrix * vec4(transformed, 1.0)).xz;' : ''}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vAlpha; varying float vSide;')
+        .replace('#include <common>', `#include <common>\nvarying float vAlpha; varying float vSide;\n${deep ? `varying vec2 vTrackAt;\n${pressGlsl}` : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           diffuseColor.a *= vAlpha * (1.0 - smoothstep(0.85, 1.0, abs(vSide)));
+          ${deep ? 'diffuseColor.a *= 1.0 - pressInside(vTrackAt); // where the snow itself is pressed in, this ribbon would hide it' : ''}
           if (diffuseColor.a < 0.005) discard;`);
     };
-    material.customProgramCacheKey = () => 'look-grooves';
+    material.customProgramCacheKey = () => (deep ? 'look-grooves-deep' : 'look-grooves');
     const set = { material, uniforms: u, settings };
     grooveSets.push(set);
     return set;

@@ -10,7 +10,7 @@ import { buildJumps, buildObstacles, jumpHeight } from './jumps.js';
 import { parkFeatures } from '../park.js';
 import { createProtection } from './protect.js';
 import { decodeTerrain, groundKey } from './terrain-data.js';
-import { bakedTerrain } from './baked/terrain.js';
+import { bakesFor } from './bakes.js';
 import { loadDressing } from './dressing/index.js';
 
 /** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
@@ -20,15 +20,17 @@ import { loadDressing } from './dressing/index.js';
  * rails, lift and things to crash into. The tests and the game share it.
  * @param {Tuning} tuning
  * @param {import('./layout.js').Layout} [L]
- * @param {{ erosion?: boolean, wfc?: boolean }} [graphics] erosion: false leaves the ground as sculpted, without the baked maps;
- *   wfc: false leaves trees and boulders where they stood before the saved dressing
+ * @param {{ erosion?: boolean, wfc?: boolean, hills?: boolean }} [graphics] erosion: false leaves the ground as sculpted, without the baked maps;
+ *   wfc: false leaves trees and boulders where they stood before the saved dressing;
+ *   hills: false takes the craggy mountain from before the deep powder upgrade (await loadBakes first)
  */
 export function buildMountain(tuning, L = layout, graphics = {}) {
   const T = tuning.mountain;
   const ground = buildGround(L, T);
   const sculpted = createHeightfield(ground.grid, ground.heights);
   const protectedAt = createProtection(L, ground.grid, ground.edge);
-  const terrainData = graphics.erosion === false ? null : decodeTerrain(bakedTerrain, groundKey(L, T), ground.grid);
+  const bakes = bakesFor(graphics);
+  const terrainData = graphics.erosion === false ? null : decodeTerrain(bakes.terrain, groundKey(L, T), ground.grid);
   // The one height everything uses: physics, drawing and placing things.
   const hf = terrainData ? layerHeightfield(sculpted, terrainData) : sculpted;
 
@@ -56,7 +58,7 @@ export function buildMountain(tuning, L = layout, graphics = {}) {
     spacing: T.treeSpacing, forestDensity: T.forestDensity, maxSlopeDeg: T.treeSlopeDeg,
     minSize: T.treeMinSize, maxSize: T.treeMaxSize, clear: T.liftClear,
   }, ground.planted);
-  const dressing = graphics.wfc === false ? null : loadDressing({ layout: L, T, ground, hf, trees: plainTrees, protectedAt });
+  const dressing = graphics.wfc === false ? null : loadDressing({ layout: L, T, ground, hf, trees: plainTrees, protectedAt }, bakes.dressing, bakes.terrain);
   const trees = dressing?.trees ?? plainTrees;
   const obstacles = buildObstacles(L, lift, hf.heightAt); // the dressing's boulders are looked up by bucket (treesNear)
 
