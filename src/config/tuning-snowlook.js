@@ -28,6 +28,8 @@ export const snowlookTuning = {
     ripples: 1.9,
     crust: 0.85,
     mounds: 14,
+    /** The mounds go smooth from this many metres a pixel, so far hillsides aren't hatched. */
+    moundsFade: 0.06,
     grain: 0.25,
     /** How far sunlight creeps round soft shapes into their dark side (0 = not at all). */
     creep: 0.3,
@@ -40,8 +42,8 @@ export const snowlookTuning = {
     /** Fallen needles under trees: how strongly they show (0 to 1). */
     needles: 0.4,
     /** Corduroy: the lines' height (cm) and metres between them; how much of the crust groomed snow keeps; the ridge between passes (cm), and how much of the passes' light and dark stays. */
-    corduroy: 0.55,
-    corduroySpacing: 0.15,
+    corduroy: 1.5,
+    corduroySpacing: 0.3,
     groomedCrust: 0.45,
     passRidge: 1.6,
     passTone: 0.35,
@@ -89,6 +91,7 @@ export const snowlookRanges = {
   'snowlook.ripples': [0, 8, 0.05, 'Wind ripples height (cm)'],
   'snowlook.crust': [0, 2, 0.01, 'Fine crust height (cm)'],
   'snowlook.mounds': [0, 60, 1, 'Broad mounds height (cm)'],
+  'snowlook.moundsFade': [0.01, 1, 0.01, 'Mounds go smooth from (m a pixel)'],
   'snowlook.grain': [0, 1, 0.01, 'Grains up close'],
   'snowlook.creep': [0, 0.8, 0.01, 'Sunlight creeps round shapes'],
   'snowlook.crest': [0, 0.5, 0.01, 'Lighter crests, darker hollows'],

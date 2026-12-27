@@ -2,9 +2,9 @@
 // and shade, no pure white, blue shade, glints only near you and towards the
 // sun, no more shimmer than the plain snow, ski tracks lit on one side and
 // dark on the other, and switches that leave nothing behind and make no new
-// shader. Three to six minutes: `--only` runs a part. The tracks are made up here, so this needs nothing
-// from fx/carve/.
-//   node scripts/graphics/snowlook.mjs [picture folder] [--only=colours,glints,shimmer,tracks,live] [--dsf=1]
+// shader. The tracks are made up here, so this needs nothing from fx/carve/.
+// All of it takes several minutes; each part named by --only about one (its beginning is enough: live = all five).
+//   node scripts/graphics/snowlook.mjs [picture folder] [--only=morning,midday,golden,glints,shimmer-powder,shimmer-run,tracks,live-all,live-splat,live-clipmap,live-ibl,live-sky] [--dsf=1]
 import fs from 'node:fs';
 import { serveRepo, launch, openPage, waitFor, advance, flags } from '../look/browser.mjs';
 
@@ -83,8 +83,8 @@ async function open(graphics, tuning = {}, size = [500, 500]) {
     await page.mouse.up();
     await advance(page, 80, 16);
   }
-  /** Stands at a spot with the Mountain view, and holds the camera there. @param {number[]} at @param {string} view */
-  const stand = async (at, view = 'mountain') => {
+  /** Stands at a spot with one of the game's two cameras, and holds the camera there. @param {number[]} at @param {string} view 'behind' or 'front' */
+  const stand = async (at, view = 'behind') => {
     await page.evaluate((x, z, v) => {
       const w = /** @type {any} */ (window), btn = /** @type {HTMLElement} */ (document.getElementById('cam-btn'));
       if (btn.dataset.view !== v) btn.click();
@@ -164,26 +164,41 @@ async function glints() {
   await p.close();
 }
 
-/** Glides the camera a few centimetres at a time and measures how much each picture jumps away from the average of its neighbours. */
-async function shimmer() {
-  const views = { above: [0, 30, 14], low: [-10, 5, 12], far: [-60, 45, 90] };
-  /** @type {Record<string, number[]>} */ const jumps = {};
-  const off = { powder: false, carve: false };
-  for (const graphics of [off, {}]) {
-    const p = await open(graphics);
-    await p.stand(SPOTS.trees);
-    for (const [place, at] of Object.entries({ powder: [40, -255], run: [228, -182] })) {
-      for (const [name, from] of Object.entries(views)) {
-        const three = [];
-        for (let i = 0; i < 3; i++) { await p.look([at[0], at[1] - i * 0.03], from); three.push(await p.pixels()); }
-        let s = 0;
-        for (let i = 0; i < three[0].length; i++) if (i % 4 < 3) s += Math.abs(three[1][i] - (three[0][i] + three[2][i]) / 2);
-        (jumps[`${place}, ${name}`] ||= []).push(s / (three[0].length * 0.75));
-      }
-    }
-    await p.close();
+/** What flickered: the plain snow's, then the powder's. @type {Record<string, number[]>} */
+const jumps = {};
+/**
+ * Glides the camera down the hill and measures how much each picture jumps away from the average of its neighbours:
+ * from the game's two cameras a few centimetres and a skier's 13 cm (8 m/s at 60 fps) at a time, and from low down and far off.
+ * @param {string} place @param {number[]} at @param {boolean} on with the deep powder snow, or plain
+ */
+async function glides(place, at, on) {
+  const p = await open(on ? {} : { powder: false, carve: false });
+  const glide = async (/** @type {string} */ name, /** @type {number} */ step, /** @type {(i: number) => Promise<unknown>} */ move) => {
+    const three = [];
+    for (let i = 0; i < 3; i++) { await move(-i * step); three.push(await p.pixels(i || !on ? '' : `glide-${name.replace(/\W+/g, '-')}`)); }
+    let s = 0;
+    for (let i = 0; i < three[0].length; i++) if (i % 4 < 3) s += Math.abs(three[1][i] - (three[0][i] + three[2][i]) / 2);
+    (jumps[name] ||= [])[on ? 1 : 0] = s / (three[0].length * 0.75);
+  };
+  for (const view of ['behind', 'front']) {
+    await p.stand(at, view);
+    const slide = (/** @type {number} */ z) => p.page.evaluate((d) => {
+      const w = /** @type {any} */ (window), c = w.__probeCam(), e = c.matrixWorld.elements, v = w.__held ||= [e[12], e[13], e[14], e[8], e[9], e[10], c.fov];
+      // Down the slope with the ground, as the game's camera goes.
+      const from = [v[0], v[1] + w.__probeGround(v[0], v[2] + d) - w.__probeGround(v[0], v[2]), v[2] + d];
+      w.__probeView({ from, at: [from[0] - v[3] * 9, from[1] - v[4] * 9, from[2] - v[5] * 9], fov: v[6] });
+    }, z);
+    await p.page.evaluate(() => { /** @type {any} */ (window).__held = null; });
+    for (const step of [0.03, 0.13]) await glide(`${place}, ${view}, ${step * 100} cm`, step, slide);
   }
-  for (const [name, [was, now]] of Object.entries(jumps)) want(now < was * 1.35 + 0.25, `flicker while gliding, ${name}: ${now.toFixed(2)} of 255 (plain snow ${was.toFixed(2)})`);
+  for (const [name, from] of Object.entries({ low: [-10, 5, 12], far: [-60, 45, 90] })) await glide(`${place}, ${name}, 3 cm`, 0.03, (z) => p.look([at[0], at[1] + z], from));
+  await p.close();
+}
+/** Plain snow first, then powder. @param {string} place @param {number[]} at */
+async function shimmer(place, at) {
+  await glides(place, at, false);
+  await glides(place, at, true);
+  for (const [name, [was, now]] of Object.entries(jumps)) if (name.startsWith(place)) want(now < was * 1.35 + 0.25, `flicker while gliding, ${name}: ${now.toFixed(2)} of 255 (plain snow ${was.toFixed(2)})`);
 }
 
 /**
@@ -266,36 +281,41 @@ async function tracks() {
   await p.close();
 }
 
-/** The switches, live: each changes the picture, makes no new shader, and leaves nothing behind. */
-async function live() {
-  for (const more of [{}, { splat: false }, { clipmap: false }, { ibl: false }, { sky: false }]) {
-    const { page, errors, pixels, stand, close } = await open({ powder: false, gma: false, carve: false, ...more }, {}, [382, 678]);
-    const what = Object.keys(more)[0] ? ` (with ${Object.keys(more)[0]} off)` : '';
-    await stand(SPOTS.trees);
-    const flip = (/** @type {string} */ id) => page.evaluate((t) => /** @type {HTMLElement} */ (document.querySelector(`[data-tech="${t}"]`)).click(), id);
-    const shaders = () => page.evaluate(() => /** @type {any} */ (window).__probeRenderer.info.programs.length);
-    const apart = (/** @type {Uint8Array} */ x, /** @type {Uint8Array} */ y) => { let s = 0; for (let i = 0; i < x.length; i++) if (i % 4 < 3) s += Math.abs(x[i] - y[i]); return s / (x.length * 0.75); };
-    await pixels();
-    const off = await pixels(), had = await shaders();
-    for (const id of ['powder', 'gma']) {
-      await flip(id);
-      const on = await pixels(id === 'powder' || !what ? '' : `without-${Object.keys(more)[0]}`);
-      await flip(id);
-      const again = await pixels();
-      if (!(id === 'gma' && 'sky' in more)) want(apart(off, on) > 0.5, `${id}${what}: changes the picture (by ${apart(off, on).toFixed(1)} of 255)`);
-      want(apart(off, again) < 0.005, // a cabin moving far off
-         `${id}${what}: off again gives exactly the old picture (${apart(off, again).toFixed(3)})`);
-    }
-    want(await shaders() === had, `switching${what} made no new shader (${had})`);
-    want(!errors.length, `switching${what}: no errors ${errors.join('; ').slice(0, 600)}`);
-    await close();
+/** The switches, live: each changes the picture, makes no new shader, and leaves nothing behind. @param {Record<string, boolean>} more switches to set besides */
+async function live(more) {
+  const { page, errors, pixels, stand, close } = await open({ powder: false, gma: false, carve: false, ...more }, {}, [382, 678]);
+  const what = Object.keys(more)[0] ? ` (with ${Object.keys(more)[0]} off)` : '';
+  await stand(SPOTS.trees);
+  const flip = (/** @type {string} */ id) => page.evaluate((t) => /** @type {HTMLElement} */ (document.querySelector(`[data-tech="${t}"]`)).click(), id);
+  const shaders = () => page.evaluate(() => /** @type {any} */ (window).__probeRenderer.info.programs.length);
+  const apart = (/** @type {Uint8Array} */ x, /** @type {Uint8Array} */ y) => { let s = 0; for (let i = 0; i < x.length; i++) if (i % 4 < 3) s += Math.abs(x[i] - y[i]); return s / (x.length * 0.75); };
+  await pixels();
+  const off = await pixels(), still = [await pixels(), await pixels(), await pixels()], had = await shaders();
+  // The skier breathes and cabins glide by: the 16-pixel squares that change by themselves, and those next to them, don't count.
+  const wide = 382 * Number(opts.dsf || 1), across16 = Math.ceil(wide / 16);
+  const squares = (/** @type {Uint8Array} */ x) => { const at = new Set(); for (let i = 0; i < x.length; i++) if (x[i] !== off[i]) at.add(Math.floor(((i >> 2) % wide) / 16) + Math.floor((i >> 2) / wide / 16) * across16); return at; };
+  const moving = new Set(still.flatMap((x) => [...squares(x)]).flatMap((k) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => k + dx + dy * across16))));
+  for (const id of ['powder', 'gma']) {
+    await flip(id);
+    const on = await pixels(id === 'powder' || !what ? '' : `without-${Object.keys(more)[0]}`);
+    await flip(id);
+    const again = await pixels();
+    if (!(id === 'gma' && 'sky' in more)) want(apart(off, on) > 0.5, `${id}${what}: changes the picture (by ${apart(off, on).toFixed(1)} of 255)`);
+    const left = [...squares(again)].filter((k) => !moving.has(k)).length;
+    want(left === 0 && apart(off, again) < 0.05, `${id}${what}: off again gives exactly the old picture (${left} squares differ; ${moving.size} move by themselves)`);
   }
+  want(await shaders() === had, `switching${what} made no new shader (${had})`);
+  want(!errors.length, `switching${what}: no errors ${errors.join('; ').slice(0, 600)}`);
+  await close();
 }
 
-const jobs = [['colours', () => colours('morning')], ['colours', () => colours('midday')], ['colours', () => colours('golden')], ['glints', glints], ['shimmer', shimmer], ['tracks', tracks], ['live', live]]
-  .filter(([k]) => !only || only.includes(/** @type {string} */ (k)));
+/** @type {[string, () => Promise<void>][]} */
+const all = [['morning', () => colours('morning')], ['midday', () => colours('midday')], ['golden', () => colours('golden')], ['glints', glints], ['shimmer-powder', () => shimmer('powder', [40, -255])], ['shimmer-run', () => shimmer('run', [228, -182])], ['tracks', tracks],
+  ['live-all', () => live({})], ...['splat', 'clipmap', 'ibl', 'sky'].map((k) => /** @type {[string, () => Promise<void>]} */ ([`live-${k}`, () => live({ [k]: false })]))];
+const jobs = all.filter(([k]) => !only || only.some((/** @type {string} */ o) => k.startsWith(o)));
+if (!jobs.length) { console.error(`--only: one or more of ${all.map(([k]) => k).join(', ')}`); failed = true; }
 try {
   // Three at a time: more only wait for each other.
-  await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await /** @type {() => Promise<void>} */ (/** @type {any} */ (jobs.shift())[1])(); }));
+  await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await /** @type {typeof all[number]} */ (jobs.shift())[1](); }));
 } catch (err) { failed = true; console.error(err); } finally { await browser.close(); server.close(); }
 process.exit(failed ? 1 : 0);

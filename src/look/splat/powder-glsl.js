@@ -19,7 +19,7 @@ import { pressGlsl } from '../../fx/carve/press.js';
 export const powderPars = /* glsl */ `
   uniform vec4 uPowder; // on, how far sunlight creeps round, crests and hollows, glow against the sun
   uniform vec4 uPowderShape; // slopes: mounds, corduroy; how much of the crust groomed snow keeps; grain
-  uniform vec3 uPowderCord; // lines a metre, passes a metre, slope of the ridge between passes
+  uniform vec4 uPowderCord; // lines a metre, passes a metre, slope of the ridge between passes; metres a pixel at which the mounds start to fade
   uniform vec2 uPowderGlint; // brightness, share of the places that have one
   uniform vec4 uCarve; // a full groove's depth and a full berm's height (m), steepness, metres a pixel at which it starts to fade
   uniform vec3 uCarveShare; // groomed, icy, forest snow: their share of the depth
@@ -58,12 +58,14 @@ export const carveColor = (splat) => /* glsl */ `
   }`;
 
 // Corduroy along the run. Its direction snaps to sixteenths of a turn, or the lines would bend into waves; where two
-// directions meet, both show, crossing each other, as where a groomer has gone over its own tracks.
+// directions meet, both show in a strip half a metre wide, as where a groomer has gone over its own tracks.
+// (Wider, their crossing makes bands across the whole run.)
 const corduroy = (/** @type {boolean} */ splat) => /* glsl */ `
       ${splat ? 'float groomed = splatGroomed, turned = splatTurn;'
     : 'float groomed = clamp(vGroom.x, 0.0, 1.0), turned = atan(vGroom.z, vGroom.y) / 0.3927;'}
+      float bend = length(vec2(dFdx(turned), dFdy(turned))) / max(snowFine, 1e-4); // how fast it turns, per metre
       if (groomed > 0.0) {
-        float near = floor(turned + 0.5), off = turned - near, both = smoothstep(0.36, 0.5, abs(off)) * 0.5;
+        float near = floor(turned + 0.5), off = turned - near, both = smoothstep(0.5 - clamp(bend * 0.25, 0.001, 0.1), 0.5, abs(off)) * 0.5;
         float a0 = near * 0.3927, a1 = (near + sign(off)) * 0.3927;
         vec2 over = vec2(-sin(a0), cos(a0)), other = vec2(-sin(a1), cos(a1));
         float show = uPowderShape.y * (1.0 - smoothstep(0.14, 0.36, snowFine * uPowderCord.x));
@@ -85,9 +87,11 @@ export const powderSlope = (splat) => /* glsl */ `
       vec2 mounds = (splatMid.rg - 0.5) * 2.0;`
     : `float open = 1.0 - clamp(vGroom.x, 0.0, 1.0), wild = 0.6, ice = 0.0, trees = 0.0;
       vec2 mounds = vec2(0.0);`}
+      // Mounds and bumps go smooth with distance: seen many at a time, their repeats would show as hatching on the hillsides.
+      float shapes = 1.0 - smoothstep(uPowderCord.w, uPowderCord.w * 3.5, snowFine);
       slope = rip * uRipple * (open * (0.25 + 0.9 * wild) * (1.0 - 0.5 * trees) + ice * 0.3)
         + str * uStreaks * (open * (1.25 - 0.5 * wild) + ice * 0.7 + (1.0 - open - ice) * uPowderShape.z)
-        + bump * uBumps + mounds * uPowderShape.x * open;
+        + (bump * uBumps + mounds * uPowderShape.x * open) * shapes;
       if (uPowderShape.w > 0.0 && snowFine < 0.03) {
         // Grains, seen only right up close.
         vec2 at = wp.yx / (uTile * 0.061);
