@@ -27,7 +27,7 @@ import { airGlsl, createAttach, createUniforms } from './shader.js';
  * @property {THREE.Color} horizonColor the sky at the horizon all the way round, averaged (sky light, before the soft limit in `airSky`)
  * @property {THREE.Color} groundBounce the light level snow throws back up, in the same units as skyColor
  * @property {(dir: { x: number, y: number, z: number }, out: THREE.Color) => THREE.Color} skyRadiance the sky's light from a
- *   direction, without the sun's disc; below the horizon it settles to the horizon's. Matches `airSkyLight` in the shader
+ *   direction, without the sun's disc; below the horizon it settles to the horizon's. Matches `airSkyLight` in the shader. The look's own tint isn't in it, so it never colours what the sky lights
  * @property {number} version goes up whenever anything above changed: redo work made from the sky when it does
  * @property {number} tables how many times the sky's table has been worked out
  * @property {import('./shader.js').AirUniforms} uniforms shared uniform objects: put these same objects in your shader
@@ -61,10 +61,10 @@ const SNOW = 0.85;
 
 /** @param {Tuning} tuning read live @returns {Atmosphere} */
 export function createAtmosphere(tuning) {
-  const S = tuning.sky, table = createSkyTable(), uniforms = createUniforms(table.texture);
+  const S = tuning.sky, G = tuning.grounding, table = createSkyTable(), uniforms = createUniforms(table.texture);
   /** The parts that don't depend on the sun, kept for each mix of dust and ozone used. @type {Map<string, import('./air.js').Air>} */ const airs = new Map();
   /** The numbers the current colours were made from: everything, and those the sky's table depends on. */
-  const used = new Float64Array(24).fill(NaN);
+  const used = new Float64Array(40).fill(NaN);
   let madeFor = '', spread = 0;
   const haze = /** @type {RGB} */ ([0, 0, 0]), clear = /** @type {RGB} */ ([0, 0, 0]), dust = /** @type {RGB} */ ([0, 0, 0]);
   const around = (/** @type {{ x: number, z: number }} */ d) =>
@@ -84,6 +84,10 @@ export function createAtmosphere(tuning) {
     hazeLeft(metres, out = [0, 0, 0]) {
       const d = metres > 0 ? (metres * metres) / (metres + S.hazeNear) : 0;
       for (let i = 0; i < 3; i++) out[i] = Math.exp(-haze[i] * d);
+      if (G.airMelt > 0) {
+        const t = Math.min(1, Math.max(0, (metres - G.airMeltFrom) / Math.max(1, G.airMeltTo - G.airMeltFrom)));
+        for (let i = 0; i < 3; i++) out[i] *= 1 - G.airMelt * t * t * (3 - 2 * t);
+      }
       return out;
     },
     update(preset, on = true) {
@@ -99,6 +103,7 @@ export function createAtmosphere(tuning) {
     const look = (/** @type {number} */ v) => { if (used[i] !== v) { used[i] = v; changed = true; } i++; };
     for (const k in P) look(P[k]);
     for (const k in S) look(/** @type {Record<string, number>} */ (S)[k]);
+    look(G.airTint); look(G.airTintMix); look(G.airMelt); look(G.airMeltFrom); look(G.airMeltTo);
     return changed || preset !== a.preset;
   }
 
@@ -143,7 +148,12 @@ export function createAtmosphere(tuning) {
     uniforms.uAirNear.value = Math.max(0.01, S.hazeNear);
     // The open sky's blue, as bright as the horizon, softly limited like the sky is drawn.
     const blue = a.skyColor.toArray(), level = brightness(a.horizonColor.toArray()) / Math.max(1e-6, brightness(blue));
-    uniforms.uAirBlue.value.fromArray(soft(blue.map((v) => v * level)));
+    // The look's own tint for the sky you see and the haze (Contact shadows and air › Sky and haze tint).
+    const tint = new THREE.Color(G.airTint).toArray(), t = brightness(tint);
+    uniforms.uAirTint.value.set(tint[0] / t || 1, tint[1] / t || 1, tint[2] / t || 1, G.airTintMix);
+    uniforms.uAirMelt.value.set(G.airMelt, G.airMeltFrom, 1 / Math.max(1, G.airMeltTo - G.airMeltFrom));
+    const mix1 = G.airTintMix, lit1 = level * brightness(blue);
+    uniforms.uAirBlue.value.fromArray(soft(blue.map((v, i) => (mix1 > 0 ? v * level * (1 - mix1) + (tint[i] / t) * lit1 * mix1 : v * level))));
     uniforms.uAirBlueMix.value = S.hazeBlue;
   }
 

@@ -32,6 +32,10 @@ export function createUniforms(table) {
     /** Leans the haze towards the blue of the open sky: its colour, and how much (0..1). */
     uAirBlue: { value: new THREE.Vector3() },
     uAirBlueMix: { value: 0 },
+    /** Leans the sky and the haze to a colour of the look's own, keeping their brightness: the colour (brightness 1), and how much (0..1, 0 = not at all). */
+    uAirTint: { value: new THREE.Vector4(1, 1, 1, 0) },
+    /** Hides the far distance: how much (0..1, 0 = not at all), from how far (m), and 1 / the metres it takes. Past that there's only sky. */
+    uAirMelt: { value: new THREE.Vector3(0, 1000, 0.001) },
   };
 }
 /** @typedef {ReturnType<typeof createUniforms>} AirUniforms */
@@ -39,6 +43,7 @@ export function createUniforms(table) {
 /**
  * GLSL for any shader that has the shared uniforms:
  * `airSkyLight(dir)`: the sky's light from a direction (world space, length 1), can be over 1;
+ * `airTone(light)`: that light leaned to the look's own colour, for the sky you see (never for what lights things);
  * `airSky(dir)`: the same as drawn, softly held under 1; below the horizon it settles to the horizon's colour;
  * `airDither(colour)`: noise of half a step of an 8-bit sRGB picture, so smooth gradients don't show bands.
  */
@@ -47,6 +52,7 @@ export const airGlsl = /* glsl */ `
   uniform vec3 uAirSun, uAirGain, uAirGlow;
   uniform vec2 uAirSunFlat;
   uniform float uAirG, uAirSpread;
+  uniform vec4 uAirTint;
   vec3 airSkyLight(vec3 d) {
     float around = dot(d.xz, uAirSunFlat) / max(length(d.xz), 1e-4);
     // The horizon's band is spread softly below and above the true horizon (softUp in index.js).
@@ -59,7 +65,8 @@ export const airGlsl = /* glsl */ `
     return texture2D(uAirTable, at).rgb * uAirGain + texture2D(uAirTable, at + vec2(0.0, 0.5)).rgb * uAirGlow * glow;
   }
   vec3 airSoft(vec3 c) { float top = max(max(c.r, c.g), max(c.b, 1e-4)); return c * ((1.0 - exp(-top)) / top); }
-  vec3 airSky(vec3 d) { return airSoft(airSkyLight(d)); }
+  vec3 airTone(vec3 c) { return uAirTint.w > 0.0 ? mix(c, uAirTint.rgb * dot(c, vec3(0.2126, 0.7152, 0.0722)), uAirTint.w) : c; }
+  vec3 airSky(vec3 d) { return airSoft(airTone(airSkyLight(d))); }
   vec3 airDither(vec3 c) {
     float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
     // One 8-bit step of a screen colour is about this much light.
@@ -98,13 +105,15 @@ export function createAttach(uniforms) {
         '#include <fog_vertex>', '#ifdef USE_FOG\nvAirRay = mvPosition.xyz * mat3(viewMatrix);\n#endif');
       shader.fragmentShader = after(shader.fragmentShader, '#include <fog_pars_fragment>', `#ifdef USE_FOG
           varying vec3 vAirRay;
-          uniform float uAirOn, uAirNear, uAirBlueMix; uniform vec3 uAirHaze, uAirBlue;
+          uniform float uAirOn, uAirNear, uAirBlueMix; uniform vec3 uAirHaze, uAirBlue, uAirMelt;
           ${airGlsl}
         #endif`).replace('#include <fog_fragment>', `#ifdef USE_FOG
           if (uAirOn > 0.5) {
             float airFar = length(vAirRay);
             vec3 airLeft = exp(-uAirHaze * (airFar * airFar / (airFar + uAirNear)));
-            vec3 airColor = mix(airSky(vAirRay / max(airFar, 1e-4)), uAirBlue, uAirBlueMix);
+            float airGone = 1.0;
+            if (uAirMelt.x > 0.0) { float t = clamp((airFar - uAirMelt.y) * uAirMelt.z, 0.0, 1.0); airGone -= uAirMelt.x * t * t * (3.0 - 2.0 * t); airLeft *= airGone; }
+            vec3 airColor = mix(airSky(vAirRay / max(airFar, 1e-4)), uAirBlue, uAirBlueMix * airGone);
             gl_FragColor.rgb = airDither(mix(airColor, gl_FragColor.rgb, airLeft));
           } else {
             #include <fog_fragment>

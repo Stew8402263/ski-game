@@ -4,8 +4,10 @@
 // are one draw call. A few faceted snow chunks fly out beside it, land, and
 // lie on the snow for a while (one more draw call, plus its shadow).
 // Landings and crashes throw a ring of the same puffs and chunks (burst).
+// With "Puffy spray" on, puffs/ draws all of it instead.
 import * as THREE from 'three';
 import { castsShadow } from '../world/look/parts.js';
+import { createPuffs } from './puffs/index.js';
 
 const POOL = 400;
 const CHUNKS = 48;
@@ -61,7 +63,6 @@ export function sprayAmount(s, P) {
  * @param {import('../core/graphics.js').Graphics | null} [graphics] the switches, read live: "Puffy spray" (the look lab has none)
  */
 export function createPlume(scene, tuning, heightAt, graphics = null) {
-  void graphics;
   const P = tuning.lookSpray;
   let seed = 5;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -101,6 +102,9 @@ export function createPlume(scene, tuning, heightAt, graphics = null) {
   lumps.frustumCulled = false;
   castsShadow(lumps);
   scene.add(lumps);
+  /** The puffy spray, made only for a world with switches. */
+  const puffs = graphics ? createPuffs(scene, tuning, heightAt, sprayAmount) : null;
+  let puffy = false;
   /** @type {{ p: THREE.Vector3, v: THREE.Vector3, q: THREE.Quaternion, size: number, left: number }[]} */
   const chunks = Array.from({ length: CHUNKS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), size: 1, left: 0 }));
 
@@ -174,13 +178,29 @@ export function createPlume(scene, tuning, heightAt, graphics = null) {
     c.left = P.chunkStay * (0.7 + 0.6 * rand());
   }
 
+  /** Forgets every piece of the plain spray. */
+  function clearPlain() {
+    for (let i = 0; i < POOL; i++) info.setX(i, -1);
+    for (const c of chunks) c.left = 0;
+    owed = owedChunks = 0;
+    started = false;
+  }
+
   return {
-    burst,
+    /** @type {typeof burst} */
+    burst(...a) { (puffy && puffs ? puffs.burst : burst)(...a); },
     /**
      * @param {THREE.Vector3} skierAt @param {any} s skier state
      * @param {number} frameTime seconds
      */
     update(skierAt, s, frameTime) {
+      if (puffs && puffy !== !!graphics?.puffs) {
+        puffy = !puffy;
+        plume.visible = lumps.visible = !puffy;
+        puffs.show(puffy);
+        clearPlain();
+      }
+      if (puffy && puffs) { puffs.update(skierAt, s, frameTime); return; }
       const dt = Math.min(frameTime, 0.1);
       const u = mat.uniforms;
       u.uStreak.value = P.streakLength; u.uWidth.value = P.streakWidth; u.uPuff.value = P.puffSize;
@@ -233,11 +253,6 @@ export function createPlume(scene, tuning, heightAt, graphics = null) {
       });
       lumps.instanceMatrix.needsUpdate = true;
     },
-    clear() {
-      for (let i = 0; i < POOL; i++) info.setX(i, -1);
-      for (const c of chunks) c.left = 0;
-      owed = owedChunks = 0;
-      started = false;
-    },
+    clear() { clearPlain(); puffs?.clear(); },
   };
 }
