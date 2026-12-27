@@ -1,12 +1,12 @@
 # Phone test checklist
 
-A full check of the game on the iPhone Duo, updated for the new movement (version 0.20.0).
+A full check of the game on the iPhone Duo, updated for deep powder snow (version 0.21.0).
 Open the game from its **Home Screen icon** for every test unless a step says otherwise.
 Three fingers tapped at once show or hide the debug overlay, which lists the version, screen, layout, frame rate and more.
 
 ## Before you start
 
-- [ ] The debug overlay (three-finger tap) shows **version 0.20.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
+- [ ] The debug overlay (three-finger tap) shows **version 0.21.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
 - [ ] The overlay says **app Home Screen** (not "Safari tab").
 
 ## Opening and updating
@@ -111,11 +111,12 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 
 ## The new look
 
-- [ ] Snow is bright in the sun and blue in the shade, with a blue sky, far mountains fading to blue, and long, crisp tree shadows across the runs.
+- [ ] Snow is soft lavender in the sun and blue in the shade, like Grand Mountain Adventure's, with far mountains fading gently into the sky, and long, crisp tree shadows across the runs.
 - [ ] Homeward and Cat Track have fine corduroy lines; everywhere else has wind ripples.
 - [ ] Cliffs are dark, streaky rock with ragged edges and snow caught in them.
-- [ ] Turning hard throws a white streak with a soft puff behind it. Landings and crashes throw a puff of snow.
-- [ ] Ski tracks stay behind you as two grooves, and the skis always show on top of them.
+- [ ] Turning hard throws lumpy puffs off the outside of the turn, and a wall of them in a hard stop. Landings and crashes throw a puff of snow.
+- [ ] Ski tracks are pressed into the snow as two grooves with a raised edge: deeper in powder, shallow on groomed runs. There are none under a jump, and Rewind takes them back.
+- [ ] Trees, rocks and buildings sit in soft shade where they meet the snow. Nothing seems to float.
 - [ ] Both cameras look right: Behind (high up, looking down the hill) and In front (looking back up it). Neither shakes, and neither swings with single turns.
 - [ ] Trees don't pop or flicker as you ski towards them.
 - [ ] Lodge windows glow, and riding the gondola you see your cabin's roof with a green rim.
@@ -130,7 +131,7 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 ## Sunbeams and quality
 
 - [ ] With the Golden sky, riding the gondola, light glows round the sun and spills over ridges. No tree or jump gets harder to see, and the skier's colours stay the same.
-- [ ] The Graphics Test panel shows all seven switches on every screen, and nothing sits on the crease.
+- [ ] The Graphics Test panel has two tabs, Powder (six switches) and Graphics (seven), which fit on every screen, and nothing sits on the crease.
 - [ ] Quality on Auto: the game looks and plays smoothly on all three screens. High, Medium and Low change at once, without a restart.
 - [ ] The first gondola ride after opening the game starts without a stutter.
 - [ ] After a long time in another app, the game comes back to the same spot.
@@ -138,10 +139,11 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 ## Graphics Test panel
 
 - [ ] Hold the **pause** button for about a second: the Graphics Test panel opens. A short tap still pauses.
-- [ ] Each switch changes the picture. "Eroded mountains" reloads the game where you were.
+- [ ] Each switch changes the picture. "Eroded mountains" and "Softer hills" reload the game where you were.
+- [ ] On the Powder tab, turning all six switches off brings back the brighter look from before version 0.21.0.
 - [ ] Morning, Midday and Golden change the light.
 - [ ] **Ski** shrinks the panel so you can ski with the frame rate showing. **Copy results** copies the numbers to paste to Claude.
-- [ ] The mountains off the runs have ridges and gullies, the snow has no cracks or jumps in it, and the skis never float or sink.
+- [ ] The mountains off the runs are soft, rounded bowls and ridges with a few rocky crags, the snow has no cracks or jumps in it, and the skis never float or sink.
 
 ## Juniper Peak (the mountain)
 

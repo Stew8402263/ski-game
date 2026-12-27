@@ -66,9 +66,10 @@ Run these at the same time where possible:
 - `node scripts/graphics/splat.mjs` (where each snow type lies, live switching; about a minute)
 - `node scripts/graphics/dressing.mjs <folder>` (off-run spots: everything drawn can be hit, nothing floats)
 - `node scripts/graphics/rays.mjs` (sunbeams: nothing when off, no leaks from snow, trees and skier stay clear; about 80 s)
+- `node scripts/graphics/carve.mjs` (pressed-in tracks: shape, jumps, Rewind, fading, cost), `node scripts/graphics/grounding.mjs` (contact shadows, spray, far haze) and `node scripts/graphics/snowlook.mjs` in parts, `--only=colours,glints`, `--only=live,tracks`, `--only=shimmer` (GMA's colours, no pure white, blue shade, shimmer)
 - `node scripts/graphics/perf.mjs --only=hitches,memory` (or `levels`, `folds`, `lost`; see its header: no shader made while skiing, texture memory, quality levels, folding, losing the graphics)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
-- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0,rays:0`) every number must be 0.00.
+- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0,rays:0,hills:0,carve:0,powder:0,gma:0,contact:0,puffs:0,quality:high`) every number must be 0.00.
 - `python3 scripts/graphics/sheet.py out.jpg --cols=3 a.jpg b.jpg …` puts pictures side by side.
 
 ## Progress
