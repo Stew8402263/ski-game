@@ -25,7 +25,7 @@ export const tuning = {
     /** Grabs count when held at least this long, seconds. */
     grabMinTime: 0.25,
     /** Spins count in 180° steps; this many degrees short still counts. */
-    spinTolerance: 40,
+    spinTolerance: 60,
     /** Flips and rolls count whole turns; this many degrees short still counts. */
     flipTolerance: 70,
     /** Seconds the trick names stay on screen. */
@@ -66,6 +66,10 @@ export const tuning = {
   rewind: {
     /** Each tap of Rewind goes back this many seconds. */
     seconds: 3,
+    /** The crash Rewind never drops you back in mid jump: it goes on to this many seconds before that take-off (0 = mid air is fine). */
+    runUp: 0.5,
+    /** Once you've been skiing again for this long after a crash, Rewind is an ordinary one, seconds. */
+    crashMemory: 6,
     /** How much history is kept, seconds. */
     historySeconds: 30,
     /** Snapshots saved per second. */
