@@ -141,6 +141,7 @@ export const feelRanges = {
   'rotate.levelRate': [0, 15, 0.1, 'Landing help strength'],
   'rotate.assistYawDeg': [0, 90, 1, 'Help facing travel within (°)'],
   'rotate.yawRate': [0, 15, 0.1, 'Help facing travel strength'],
+  'rotate.rideYawRate': [0, 12, 0.1, 'Line up with no trick (per s)'],
   'rotate.alignRate': [0, 15, 0.1, 'Align landing speed'],
   'rotate.alignStop': [0, 30, 0.5, 'Align landing stops spin'],
   'rotate.spreadRate': [1, 40, 0.5, 'Poles spread speed (per s)'],

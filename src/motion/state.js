@@ -55,8 +55,8 @@ import { slopeUnder } from './snow/contact.js';
  * @property {number} nz
  * @property {number} powder 0 groomed .. 1 deep powder
  * @property {TurnKind} turn
- * @property {number} edge edge angle, radians (+ = tipped to the skier's right)
- * @property {number} slip angle from the skis to the direction of travel, radians (0 = tracking cleanly; riding switch also reads 0)
+ * @property {number} edge edge angle, radians (+ = tipped to the right of the ski tips)
+ * @property {number} slip angle from the skis to the direction of travel, radians: + = sliding to the right of the way you face (0 = tracking cleanly; riding switch also reads 0)
  * @property {number} skid 0 = clean carve .. 1 = full slide
  * @property {number} sideSpeed speed of the sideways slide, m/s
  * @property {number} brake 0..1 braking now
@@ -68,6 +68,7 @@ import { slopeUnder } from './snow/contact.js';
  * In the air:
  * @property {boolean} airborne
  * @property {number} airTime seconds since leaving the snow (kept after landing)
+ * @property {boolean} tricked the thumbs have asked for a trick this flight
  * @property {boolean} popUsed this flight has had its jump
  * @property {number} jumpWanted seconds a jump press is still remembered (0 = none)
  * @property {number} lastPopTiming 0..1 how well the last jump was timed to a lip
@@ -135,7 +136,7 @@ export function createSkierState(terrain, x, z, speed = 0) {
     heading: 0, turnRate: 0,
     nx: n.x, ny: n.y, nz: n.z, powder: terrain.powderAt ? terrain.powderAt(x, z) : 0,
     turn: 'glide', edge: 0, slip: 0, skid: 0, sideSpeed: 0, brake: 0, turnIn: 0, sharpIn: 0, driftIn: 0, bump: 0,
-    airborne: false, airTime: 0, popUsed: false, jumpWanted: 0, lastPopTiming: 0,
+    airborne: false, airTime: 0, tricked: false, popUsed: false, jumpWanted: 0, lastPopTiming: 0,
     ux: n.x, uy: n.y, uz: n.z, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0,
     airClass: 'none', airStyle: '', spread: 0, grab: '', shifty: 0, spinTap: false, spinTapUsed: false, tapSpin: 0,
     switch: false, takeoffSwitch: false, press: 0, switchLock: false, switchBack: 1,

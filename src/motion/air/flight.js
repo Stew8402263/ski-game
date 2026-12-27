@@ -2,7 +2,7 @@
 // flying, and what the thumbs do up there. Touching down is in touchdown.js,
 // turning the body in spin.js. Pure maths, run inside the fixed 120 Hz step.
 import { lipAhead, lipTiming, lateTiming, popSpeed, pop } from './jump.js';
-import { readAir, bothVertical } from '../../tricks/air-gestures.js';
+import { readAir, bothVertical, isRotating } from '../../tricks/air-gestures.js';
 import { catchRail } from './rail.js';
 import { landingAhead } from './landing-spot.js';
 import { driveSpin, turnBody } from './spin.js';
@@ -38,6 +38,7 @@ export function leaveSnow(s) {
 export function takeOff(s, jumped, timing) {
   s.airborne = true;
   s.airTime = 0;
+  s.tricked = false;
   s.popUsed = jumped;
   if (jumped) s.jumpWanted = 0;
   s.takeoffSwitch = s.switch;
@@ -105,6 +106,7 @@ export function stepAir(s, input, terrain, t, dt) {
     intent.cls = 'none'; intent.pitch = 0; intent.style = '';
   }
   s.airClass = intent.cls;
+  if (isRotating(intent.cls)) s.tricked = true;
   s.airStyle = intent.style;
   s.grab = intent.cls === 'stretch' ? 'open' : intent.cls === 'shorten' ? 'tucked' : '';
   s.shifty = intent.cls === 'shifty' ? s.shifty + dt : 0;

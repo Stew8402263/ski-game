@@ -6,7 +6,7 @@ import { tuningDefaults as t } from '../src/config/tuning.js';
 import { createSkierState } from '../src/motion/state.js';
 import { noInput } from '../src/motion/input.js';
 import { stepSkier } from '../src/motion/step.js';
-import { setOrientation } from '../src/motion/air/flight.js';
+import { setOrientation, leaveSnow } from '../src/motion/air/flight.js';
 import { fromHeadingUp } from '../src/tricks/quat.js';
 import { DEG } from '../src/motion/vec.js';
 
@@ -80,7 +80,7 @@ describe('landings', () => {
   function land(yaw) {
     const ground = slope(22);
     const s = createSkierState(ground, 0, 0, 14);
-    s.airborne = true; s.airTime = 1.2; s.popUsed = true;
+    s.airborne = true; s.airTime = 1.2; s.popUsed = true; s.tricked = true;
     s.y += 0.6; s.vy -= 2;
     setOrientation(s, fromHeadingUp(yaw * DEG, { x: s.nx, y: s.ny, z: s.nz }));
     /** @type {any} */
@@ -94,6 +94,20 @@ describe('landings', () => {
     expect(fwd.s.switch).toBe(false);
     expect(back.s.switch).toBe(true);
     expect(back.s.speed).toBeCloseTo(fwd.s.speed, 1); // no penalty for switch
+  });
+  it('riding off something without asking for a trick never crashes, even tipped over and turning', () => {
+    const ground = slope(22);
+    for (const [yaw, roll] of [[60, 0], [0, 65], [-50, -60]]) {
+      const s = createSkierState(ground, 0, 0, 14);
+      s.y += 1.5; s.vy += 1;
+      s.heading = yaw * DEG; s.turnRate = 1.5;
+      s.ux = Math.sin(roll * DEG); s.uy = Math.cos(roll * DEG); s.uz = 0;
+      leaveSnow(s);
+      let crashed = false;
+      ski(s, ground, 2.5, () => { crashed ||= s.crashed; });
+      expect(crashed, `${yaw} ${roll}`).toBe(false);
+      expect(s.airborne).toBe(false);
+    }
   });
   it.each([90, -90])('sideways (%i) is not', (yaw) => {
     expect(['Perfect', 'Good']).not.toContain(land(yaw).grade);

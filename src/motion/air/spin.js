@@ -122,10 +122,12 @@ export function turnBody(q, s, intent, n, t, dt) {
   if (calm <= 0) return q;
   const up = upOf(q);
   const tilt = Math.acos(clamp(up.x * n.x + up.y * n.y + up.z * n.z, -1, 1));
-  if (tilt > k.assistDeg * DEG) return q;
+  // Just riding off something, with no trick asked for, always comes level and round: no surprise crashes.
+  if (s.tricked && tilt > k.assistDeg * DEG) return q;
   // Round to the way you're flying first (keeping the tilt), then level.
   const flat = fromForwardUp(forwardOf(q), n);
-  const yaw = Math.abs(way.yaw) <= k.assistYawDeg * DEG ? 1 - Math.exp(-k.yawRate * calm * dt) : 0;
+  const rate = !s.tricked ? k.rideYawRate : Math.abs(way.yaw) <= k.assistYawDeg * DEG ? k.yawRate : 0;
+  const yaw = 1 - Math.exp(-rate * calm * dt);
   q = slerp(q, flat, 1 - Math.exp(-k.levelRate * calm * dt));
   return yaw > 0 ? turnAbout(q, n, way.yaw * yaw) : q;
 }

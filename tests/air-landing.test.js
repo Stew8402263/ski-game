@@ -21,7 +21,7 @@ function touch({ slope = 17, yaw = 0, speed = 14, down = 4, airTime = 1, t = tun
   const s = createSkierState(terrain, 0, 0, speed);
   s.heading = yaw * RAD;
   takeOff(s, false, 0);
-  s.airTime = airTime;
+  s.airTime = airTime; s.tricked = true;
   s.vx -= s.nx * down; s.vy -= s.ny * down; s.vz -= s.nz * down;
   s.y += 0.01;
   const before = Math.hypot(s.vx, s.vy, s.vz);
@@ -60,7 +60,7 @@ describe('landing judgement', () => {
     const drop = (/** @type {number} */ slope, /** @type {number} */ fall) => {
       const terrain = planeTerrain(slope), t = tun(), s = createSkierState(terrain, 0, 0, 0);
       takeOff(s, false, 0);
-      s.vz = -14; s.vy = -fall; s.y += 0.01; s.airTime = 1;
+      s.vz = -14; s.vy = -fall; s.y += 0.01; s.airTime = 1; s.tricked = true;
       stepSkier(s, noInput(), terrain, t, DT);
       return s.landed;
     };
