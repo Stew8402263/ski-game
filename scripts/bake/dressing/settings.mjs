@@ -39,9 +39,13 @@ export const dressingSettings = {
   /** Which spots suit what. */
   land: {
     /** Trees thin out over this many metres of height, wandering up and down by `treeLineWander`. */
-    treeLine: 228, treeLineFade: 26, treeLineWander: 14,
+    treeLine: 210, treeLineFade: 26, treeLineWander: 14,
     /** Trees thin out over these slopes, degrees; cliff bands need at least this. */
     treeSteep: 41, treeTooSteep: 47, cliffSteep: 41,
+    /** How likely rock gardens are where the snow lies deep too. */
+    rocky: 0.2,
+    /** How wooded the mountain is, between the big patches (0 = hardly, 1 = mostly). */
+    wooded: 0.6,
     /** Metres across for the big patches of forest and open snow. */
     patch: 130,
     /** How close to a line its theme is felt, metres, and how strongly. */
@@ -55,11 +59,13 @@ export const dressingSettings = {
     follow: 0.8 },
 
   kickers: {
-    count: 8, apart: 60,
+    count: 8, apart: 45,
+    /** Likely spots tried, sharpest first. The snow is soft and round, so most of them hardly throw you: many are needed. */
+    tries: 1900,
     /** Speed at the lip in the tests, m/s, and metres of straight run-in. */
-    speeds: [9.5, 12, 14.5], runIn: 22,
+    speeds: [10, 13, 15.5], runIn: 22,
     /** Air time wanted, seconds, and the steepest and flattest landing, degrees. */
-    leastAir: 0.55, mostAir: 1.7, landing: [12, 43],
+    leastAir: 0.5, mostAir: 1.7, landing: [12, 43],
     /** Metres kept clear to each side, and past the landing. */
     clear: 5, after: 22,
     /** The two small trees that mark it: metres to each side of the lip. */
@@ -75,11 +81,11 @@ export const dressingSettings = {
   grow: /** @type {Record<TileName, { area: number, clump: number, gap: number, size: number[], snag: number, stones: number, crags: number, twigs: number }>} */ ({
     open: { area: 6000, clump: 3, gap: 14, size: [0.8, 1.5], snag: 0.15, stones: 9000, crags: 0, twigs: 5000 },
     sparse: { area: 430, clump: 4, gap: 11, size: [0.7, 1.65], snag: 0.06, stones: 4500, crags: 0, twigs: 1500 },
-    glade: { area: 135, clump: 2, gap: 7.8, size: [0.95, 1.65], snag: 0.02, stones: 0, crags: 0, twigs: 1800 },
-    dense: { area: 42, clump: 2, gap: 5.6, size: [0.75, 1.6], snag: 0.03, stones: 0, crags: 0, twigs: 0 },
+    glade: { area: 142, clump: 2, gap: 7.8, size: [0.95, 1.65], snag: 0.02, stones: 0, crags: 0, twigs: 1800 },
+    dense: { area: 56, clump: 2, gap: 6, size: [0.75, 1.6], snag: 0.03, stones: 0, crags: 0, twigs: 0 },
     edge: { area: 95, clump: 4, gap: 6.4, size: [0.5, 1.3], snag: 0.05, stones: 5000, crags: 0, twigs: 900 },
-    rocks: { area: 1500, clump: 2, gap: 12, size: [0.6, 1.2], snag: 0.35, stones: 270, crags: 2600, twigs: 700 },
-    cliff: { area: 0, clump: 1, gap: 9, size: [0.55, 0.9], snag: 0.4, stones: 1100, crags: 210, twigs: 0 },
+    rocks: { area: 1500, clump: 2, gap: 12, size: [0.6, 1.2], snag: 0.35, stones: 270, crags: 1500, twigs: 700 },
+    cliff: { area: 0, clump: 1, gap: 9, size: [0.55, 0.9], snag: 0.4, stones: 800, crags: 210, twigs: 0 },
     kicker: { area: 900, clump: 2, gap: 12, size: [0.6, 1.3], snag: 0.05, stones: 2000, crags: 0, twigs: 2000 },
     clearing: { area: 0, clump: 1, gap: 9, size: [0.8, 1.2], snag: 0, stones: 0, crags: 0, twigs: 1500 },
     run: { area: 0, clump: 1, gap: 9, size: [0.8, 1.2], snag: 0, stones: 0, crags: 0, twigs: 0 },

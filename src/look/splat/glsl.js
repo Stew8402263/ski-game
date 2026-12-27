@@ -21,6 +21,7 @@ export const splatPars = (rings) => /* glsl */ `
   uniform float uPillows, uCordBoost, uPatches;
   float snowIce = 0.0; // 0..1, how icy: ready before the light is worked out
   float splatPillow, splatGroomed, splatForest, splatPowder, splatFine, splatPass; // splatFine: metres per pixel
+  float splatCloud, splatTurn; // for the powder (powder-glsl.js): the big, soft patches, and the run's direction in sixteenths of a turn
   vec4 splatMid; // the pillows' pattern here
   vec2 splatOver; // across the groomer's lines
   vec3 splatRockSlope = vec3(0.0);
@@ -104,7 +105,9 @@ export const splatColor = (rings) => /* glsl */ `
 
     // The groomer's direction snaps to sixteenths of a turn, so a bend is made of straight passes that meet at a seam.
     vec2 run = ground.gb * 2.0 - 1.0;
-    float a0 = floor(atan(run.y, run.x) / 0.3927 + 0.5) * 0.3927;
+    splatTurn = atan(run.y, run.x) / 0.3927;
+    splatCloud = cloud;
+    float a0 = floor(splatTurn + 0.5) * 0.3927;
     splatOver = vec2(-sin(a0), cos(a0));
     splatPass = dot(wp, splatOver) * uPasses.x;
     float tone = abs(fract(splatPass * 0.5) * 2.0 - 1.0) - 0.5; // over 0 on every second pass
@@ -126,8 +129,9 @@ export const splatColor = (rings) => /* glsl */ `
 
 /**
  * The relief: takes the snow's \`rip\`, \`str\` and \`bump\` slopes (look/snow.js) and leaves \`slope\` and \`tilted\`.
+ * @param {string} deep what to do to the finished \`slope\` (powder-glsl.js)
  */
-export const splatRelief = /* glsl */ `
+export const splatRelief = (deep) => /* glsl */ `
     vec2 slope = rip * uRipple * dot(vec3(splatPowder, snowIce, splatGroomed * 0.3), vec3(mix(uRipples.x, uRipples.z, splatForest), uRipples.y, 1.0))
       + str * uStreaks * (1.0 + (uRipples.w - 1.0) * snowIce) * (1.0 - 0.7 * splatGroomed)
       + bump * uBumps * (1.0 - 0.3 * splatGroomed)
@@ -140,6 +144,7 @@ export const splatRelief = /* glsl */ `
       cord -= seam / wide * exp(1.0 - seam * seam / (wide * wide)) * uPasses.z / 0.18 * (0.035 / wide);
       slope += splatGroomed * splatOver * cord;
     }
+    ${deep}
     vec3 tilted = vSnowN / max(vSnowN.y, 0.2) - vec3(slope.x, 0.0, slope.y);
     tilted = mix(tilted, vSnowN - splatRockSlope, snowRock);`;
 

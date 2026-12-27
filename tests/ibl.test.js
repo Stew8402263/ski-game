@@ -20,7 +20,7 @@ const SKIES = /** @type {const} */ ([...PRESETS, 'plain']);
 
 /** Everything the light needs, for one sky. @param {typeof SKIES[number]} name */
 function setup(name) {
-  const t = fresh(), graphics = { ...defaultGraphics(), ibl: true, sky: name !== 'plain' };
+  const t = fresh(), graphics = { ...defaultGraphics(), ibl: true, sky: name !== 'plain', gma: false }; // the sky's own colours; GMA's are in snowlook.test.js
   if (name !== 'plain') graphics.skyPreset = name;
   const scene = new THREE.Scene(), ibl = createIbl(scene, t, graphics), air = createAtmosphere(skyWithIbl(t, graphics));
   const sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), dir = new THREE.Vector3();

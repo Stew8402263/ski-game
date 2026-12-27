@@ -5,8 +5,10 @@
 // into puffs. All pieces are one draw call. A few faceted snow chunks fly out
 // too, land, and lie on the snow for a while (one more draw call, plus its
 // shadow). Landings and crashes throw a ring of puffs and chunks (burst).
+// With "Puffy spray" on, puffs/ draws all of it instead.
 import * as THREE from 'three';
 import { castsShadow } from '../world/look/parts.js';
+import { createPuffs } from './puffs/index.js';
 
 const POOL = 700;
 const CHUNKS = 48;
@@ -70,6 +72,23 @@ export function sprayAmount(s, P) {
   return Math.min(1, pace * (Math.min(1, Math.abs(s.turnRate) / P.carveTurnFull) + s.skid + s.brake));
 }
 
+/** This far off the snow a fallen skier is flying, not sliding, metres. */
+const TUMBLING = 0.6;
+
+/**
+ * Whether there's no snow to throw: flying, on a rail, or tumbling through
+ * the air after a crash. Someone rolling head over heels along the snow is
+ * still on it, so what counts is the lower end of the body, feet or head.
+ * @param {{ airborne: boolean, rail: number, crashed?: boolean, ux?: number, uy?: number, uz?: number }} s
+ * @param {{ x: number, y: number, z: number }} feet @param {(x: number, z: number) => number} heightAt @param {number} tall the skier, metres
+ */
+export function offSnow(s, feet, heightAt, tall) {
+  if (s.airborne || s.rail >= 0) return true;
+  if (!s.crashed) return false;
+  const x = feet.x + (s.ux ?? 0) * tall, y = feet.y + (s.uy ?? 1) * tall, z = feet.z + (s.uz ?? 0) * tall;
+  return Math.min(feet.y - heightAt(feet.x, feet.z), y - heightAt(x, z)) > TUMBLING;
+}
+
 /** @param {number} v */
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 /** @param {number} from @param {number} to @param {number} v */
@@ -106,8 +125,9 @@ export function sprayThrow(s, P, out) {
  * @param {THREE.Scene} scene
  * @param {import('../config/tuning.js').Tuning} tuning
  * @param {(x: number, z: number) => number} heightAt
+ * @param {import('../core/graphics.js').Graphics | null} [graphics] the switches, read live: "Puffy spray" (the look lab has none)
  */
-export function createPlume(scene, tuning, heightAt) {
+export function createPlume(scene, tuning, heightAt, graphics = null) {
   const P = tuning.lookSpray;
   let seed = 5;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -148,6 +168,9 @@ export function createPlume(scene, tuning, heightAt) {
   lumps.frustumCulled = false;
   castsShadow(lumps);
   scene.add(lumps);
+  /** The puffy spray, made only for a world with switches. */
+  const puffs = graphics ? createPuffs(scene, tuning, heightAt, { amountOf: sprayAmount, throwOf: sprayThrow, offSnow }) : null;
+  let puffy = false;
   /** @type {{ p: THREE.Vector3, v: THREE.Vector3, q: THREE.Quaternion, size: number, left: number }[]} */
   const chunks = Array.from({ length: CHUNKS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), size: 1, left: 0 }));
 
@@ -246,13 +269,29 @@ export function createPlume(scene, tuning, heightAt) {
     c.left = P.chunkStay * (0.7 + 0.6 * rand());
   }
 
+  /** Forgets every piece of the plain spray. */
+  function clearPlain() {
+    for (let i = 0; i < POOL; i++) info.setX(i, -1);
+    for (const c of chunks) c.left = 0;
+    owed = owedChunks = owedPuffs = 0;
+    started = false;
+  }
+
   return {
-    burst,
+    /** @type {typeof burst} */
+    burst(...a) { (puffy && puffs ? puffs.burst : burst)(...a); },
     /**
      * @param {THREE.Vector3} skierAt @param {any} s skier state
      * @param {number} frameTime seconds
      */
     update(skierAt, s, frameTime) {
+      if (puffs && puffy !== !!graphics?.puffs) {
+        puffy = !puffy;
+        plume.visible = lumps.visible = !puffy;
+        puffs.show(puffy);
+        clearPlain();
+      }
+      if (puffy && puffs) { puffs.update(skierAt, s, frameTime); return; }
       const dt = Math.min(frameTime, 0.1);
       const u = mat.uniforms;
       u.uStreak.value = P.streakLength; u.uWidth.value = P.streakWidth; u.uPuff.value = P.puffSize;
@@ -270,7 +309,7 @@ export function createPlume(scene, tuning, heightAt) {
         along.normalize();
         side.set(-along.z, 0, along.x).normalize();
         // Tumbling through the air throws nothing.
-        const amount = P.enabled < 0.5 || (s.crashed && skierAt.y - heightAt(skierAt.x, skierAt.z) > 0.6) ? 0 : sprayAmount(s, P);
+        const amount = P.enabled < 0.5 || (s.crashed && skierAt.y - heightAt(skierAt.x, skierAt.z) > TUMBLING) ? 0 : sprayAmount(s, P);
         sprayThrow(s, P, how);
         // Off the edges: nothing until the turn bites, then more and more, and a wall of it in a slide.
         const bite = Math.max(ramp(P.biteFrom, 1, amount), how.heavy * Math.min(1, amount * 2)), powder = s.powder ?? 0;
@@ -321,11 +360,6 @@ export function createPlume(scene, tuning, heightAt) {
       });
       lumps.instanceMatrix.needsUpdate = true;
     },
-    clear() {
-      for (let i = 0; i < POOL; i++) info.setX(i, -1);
-      for (const c of chunks) c.left = 0;
-      owed = owedChunks = owedPuffs = 0;
-      started = false;
-    },
+    clear() { clearPlain(); puffs?.clear(); },
   };
 }

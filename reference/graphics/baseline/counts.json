@@ -1,86 +1,86 @@
 {
  "top-outer-upright": {
-  "calls": 61,
-  "tris": 159068
- },
- "top-inner-sideways": {
-  "calls": 62,
-  "tris": 161576
- },
- "midrun-outer-upright": {
-  "calls": 40,
-  "tris": 156678
+  "calls": 33,
+  "tris": 134852
  },
  "top-inner-upright": {
-  "calls": 61,
-  "tris": 160276
+  "calls": 33,
+  "tris": 134852
  },
- "midrun-inner-sideways": {
-  "calls": 41,
-  "tris": 158030
- },
- "trees-outer-upright": {
-  "calls": 42,
-  "tris": 195450
+ "top-inner-sideways": {
+  "calls": 33,
+  "tris": 134779
  },
  "midrun-inner-upright": {
-  "calls": 40,
-  "tris": 156678
+  "calls": 48,
+  "tris": 155933
  },
- "trees-inner-sideways": {
-  "calls": 40,
-  "tris": 192746
- },
- "jump-outer-upright": {
+ "midrun-outer-upright": {
   "calls": 47,
-  "tris": 157077
+  "tris": 154581
+ },
+ "midrun-inner-sideways": {
+  "calls": 47,
+  "tris": 151927
  },
  "trees-inner-upright": {
-  "calls": 42,
-  "tris": 195450
+  "calls": 50,
+  "tris": 197608
  },
- "jump-inner-sideways": {
-  "calls": 48,
-  "tris": 162077
+ "trees-outer-upright": {
+  "calls": 49,
+  "tris": 196308
  },
- "cliff-outer-upright": {
-  "calls": 53,
-  "tris": 171094
+ "trees-inner-sideways": {
+  "calls": 47,
+  "tris": 194806
  },
  "jump-inner-upright": {
-  "calls": 47,
-  "tris": 157077
+  "calls": 41,
+  "tris": 137730
  },
- "cliff-inner-sideways": {
-  "calls": 56,
-  "tris": 173230
+ "jump-outer-upright": {
+  "calls": 40,
+  "tris": 137718
  },
- "wide-outer-upright": {
-  "calls": 58,
-  "tris": 167956
+ "jump-inner-sideways": {
+  "calls": 41,
+  "tris": 140468
  },
  "cliff-inner-upright": {
-  "calls": 55,
-  "tris": 171878
+  "calls": 38,
+  "tris": 155521
  },
- "wide-inner-sideways": {
-  "calls": 64,
-  "tris": 173136
+ "cliff-outer-upright": {
+  "calls": 38,
+  "tris": 155521
  },
- "mountain-outer-upright": {
-  "calls": 57,
-  "tris": 50725
+ "cliff-inner-sideways": {
+  "calls": 38,
+  "tris": 155810
  },
  "wide-inner-upright": {
-  "calls": 61,
-  "tris": 170092
- },
- "mountain-inner-sideways": {
   "calls": 60,
-  "tris": 52805
+  "tris": 162716
+ },
+ "wide-outer-upright": {
+  "calls": 57,
+  "tris": 160580
+ },
+ "wide-inner-sideways": {
+  "calls": 63,
+  "tris": 165760
  },
  "mountain-inner-upright": {
-  "calls": 58,
-  "tris": 51061
+  "calls": 57,
+  "tris": 43697
+ },
+ "mountain-outer-upright": {
+  "calls": 56,
+  "tris": 43361
+ },
+ "mountain-inner-sideways": {
+  "calls": 59,
+  "tris": 45441
  }
 }

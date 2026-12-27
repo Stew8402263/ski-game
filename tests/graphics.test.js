@@ -11,7 +11,7 @@ function memory() {
 
 describe('graphics switches', () => {
   it('has one per technique, on once built', () => {
-    expect(TECHNIQUES.map((t) => t.id)).toEqual(['erosion', 'clipmap', 'sky', 'splat', 'wfc', 'ibl', 'rays']);
+    expect(TECHNIQUES.map((t) => t.id)).toEqual(['erosion', 'clipmap', 'sky', 'splat', 'wfc', 'ibl', 'rays', 'hills', 'carve', 'powder', 'gma', 'contact', 'puffs']);
     for (const t of TECHNIQUES) expect(defaultGraphics()[t.id]).toBe(t.ready);
   });
   it('ignores broken saves and techniques that are not built', () => {

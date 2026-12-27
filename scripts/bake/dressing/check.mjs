@@ -1,7 +1,7 @@
 // Is a planted mountain good to ski? Everything here has to pass, or the
 // layout is thrown away and the next seed is tried.
 import { clearStep, reachFromRuns, roomAround, STEPS } from './survey.mjs';
-import { outsideLane } from './kickers.mjs';
+import { fly, outsideLane } from './kickers.mjs';
 import { solids } from './plant.mjs';
 import { tileIndex } from './tiles.mjs';
 import { fits } from './wfc.mjs';
@@ -69,6 +69,10 @@ export function checkDressing({ S, planting, tiles, grid, beside, lines, kickers
   for (const [i, K] of kickers.entries()) {
     const inWay = things.filter(([x, z, r]) => outsideLane(K, o.kickers.clear - 0.2, x, z) < r && outsideLane({ ...K, run: 1, land: 2 }, o.kickers.gate + 3, x, z) > 0);
     if (inWay.length) problems.push(`${inWay.length} things in the way of kicker ${i + 1}`);
+    // With today's movement: when that changes, a lip may no longer throw anyone.
+    const flights = o.kickers.speeds.map((speed) => fly(world.shape.heightAt, world, K, speed, o.kickers)), airs = flights.map((f) => f.air.toFixed(2)).join(', ');
+    notes.push(`kicker ${i + 1}: ${airs} s of air`);
+    if (flights.some((f) => !f.good)) problems.push(`kicker ${i + 1} doesn't throw you well (${airs} s of air at ${o.kickers.speeds.join(', ')} m/s)`);
   }
 
   // Room between everything solid, old trees included.
@@ -143,15 +147,27 @@ export function checkDressing({ S, planting, tiles, grid, beside, lines, kickers
  * @returns {{ problems: string[], notes: string[] }}
  */
 export function checkDrops(M, o) {
-  let n = 0, crashes = 0, longest = 0;
+  let n = 0, crashes = 0, longest = 0, stuck = 0;
+  /** @type {Set<string>} */ const nooks = new Set();
   for (const gap of o.drops) {
     for (let x = M.hf.xMin + 20; x < M.hf.xMax - 10; x += gap) {
       for (let z = M.hf.zMin + 20; z < M.hf.zMax - 10; z += gap) {
         const r = dropSkier(M, x, z, o.dropLimit);
+        if (!r.ok && !r.fellThrough && notOurs(M, r.s)) { nooks.add(`${Math.round(-r.s.x)}, ${Math.round(-r.s.z)}`); n++; stuck++; continue; }
         if (!r.ok || r.fellThrough) return { problems: [`a skier dropped at ${Math.round(-x)}, ${Math.round(-z)} is ${r.fellThrough ? 'under the snow' : 'still not down'} after ${r.time.toFixed(0)} s (skier ${n + 1})`], notes: [] };
         n++; crashes += r.crashes; longest = Math.max(longest, r.time);
       }
     }
   }
-  return { problems: [], notes: [`${n} skiers dropped all over: all got down, slowest ${longest.toFixed(0)} s, ${(crashes / n).toFixed(1)} crashes each`] };
+  return { problems: [], notes: [`${n} skiers dropped all over: ${stuck ? `all but ${stuck}` : 'all'} got down, slowest ${longest.toFixed(0)} s, ${(crashes / n).toFixed(1)} crashes each`, ...[...nooks].map((w) => `WARNING: skiers get stuck at ${w}, between things that stood there before: tell whoever looks after them`)] };
+}
+
+/**
+ * Stuck on ground this bake may not touch, with nothing it planted close by.
+ * No layout can mend that, so it's said out loud and doesn't stop the bake.
+ * @param {Parameters<typeof checkDrops>[0]} M @param {{ x: number, z: number }} s where they got stuck
+ */
+function notOurs(M, s) {
+  const fixed = (/** @type {{ x: number, z: number }} */ p) => M.protectedAt(p.x, p.z) === 1;
+  return fixed(s) && (M.shape.treesNear?.(s.x, s.z, 3) ?? []).every(fixed);
 }

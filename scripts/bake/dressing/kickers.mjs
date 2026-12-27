@@ -5,6 +5,32 @@ import { drive } from './robot.mjs';
 
 /** @typedef {{ x: number, z: number, dx: number, dz: number, run: number, land: number }} Kicker the lip, which way, and metres of run-in and of flight and landing to keep clear */
 
+const deg = 180 / Math.PI;
+
+/**
+ * Skis a robot straight over a kicker. Good = it gets down in one piece, with
+ * the air and the landing asked for (the slowest skier may just roll over it).
+ * @param {(x: number, z: number) => number} h the ground @param {{ shape: import('../../../src/world/slope.js').WorldShape }} world
+ * @param {Pick<Kicker, 'x' | 'z' | 'dx' | 'dz'>} s @param {number} speed m/s at the start of the run-in
+ * @param {import('./settings.mjs').DressingSettings['kickers']} o
+ */
+export function fly(h, world, s, speed, o) {
+  const heading = Math.atan2(s.dx, -s.dz);
+  let ended = -1, up = false, upAt = 0, air = 0, here = false;
+  const r = drive(world, { x: s.x - s.dx * o.runIn, z: s.z - s.dz * o.runIn, heading, speed }, (k, time) => {
+    const along = (k.x - s.x) * s.dx + (k.z - s.z) * s.dz;
+    if (k.airborne && !up) { up = true; upAt = time; here = Math.abs(along) < 9; } // only air from this lip counts
+    if (!k.airborne && up) { up = false; if (here && time - upAt > air) { air = time - upAt; ended = along; } }
+    return along > 75 ? null : heading;
+  }, { cap: 30, limit: 14, giveUp: 1, react: 0.05 });
+  let good = r.done && !r.crashes.length && air <= o.mostAir && (air >= o.leastAir || speed <= o.speeds[0]);
+  if (good && air >= o.leastAir) {
+    const slope = Math.atan((h(s.x + s.dx * (ended - 1), s.z + s.dz * (ended - 1)) - h(s.x + s.dx * (ended + 9), s.z + s.dz * (ended + 9))) / 10) * deg;
+    good = slope >= o.landing[0] && slope <= o.landing[1];
+  }
+  return { good, air, ended };
+}
+
 /**
  * @param {import('./survey.mjs').Mountain} M @param {{ shape: import('../../../src/world/slope.js').WorldShape }} world with only the trees that stay
  * @param {import('./explore.mjs').Track[]} tracks where skiers go
@@ -12,7 +38,7 @@ import { drive } from './robot.mjs';
  * @returns {Kicker[]}
  */
 export function findKickers(M, world, tracks, o) {
-  const h = M.hf.heightAt, n = { x: 0, y: 1, z: 0 }, deg = 180 / Math.PI;
+  const h = M.hf.heightAt, n = { x: 0, y: 1, z: 0 };
   /** @type {(Kicker & { roll: number, score: number })[]} */ const spots = [];
   const seen = new Set();
   for (const t of tracks) {
@@ -34,22 +60,13 @@ export function findKickers(M, world, tracks, o) {
   }
   spots.sort((a, b) => b.roll - a.roll);
   /** @type {typeof spots} */ const good = [];
-  for (const s of spots.slice(0, 700)) {
+  for (const s of spots.slice(0, o.tries)) {
     let land = 0, total = 0;
     for (const speed of o.speeds) {
-      const from = { x: s.x - s.dx * o.runIn, z: s.z - s.dz * o.runIn, heading: Math.atan2(s.dx, -s.dz), speed };
-      let ended = -1, up = false, upAt = 0, sawAir = 0, tookOff = 99;
-      const r = drive(world, from, (k, time) => {
-        const along = (k.x - s.x) * s.dx + (k.z - s.z) * s.dz;
-        if (k.airborne && !up) { up = true; upAt = time; if (Math.abs(along) < 9) tookOff = along; }
-        if (!k.airborne && up) { up = false; if (tookOff < 99 && time - upAt > sawAir) { sawAir = time - upAt; ended = along; } }
-        return along > 75 ? null : from.heading;
-      }, { cap: 30, limit: 14, giveUp: 1, react: 0.05 });
-      if (!r.done || r.crashes.length || sawAir > o.mostAir || (sawAir < o.leastAir && speed > o.speeds[0])) { total = -1; break; }
-      if (sawAir < o.leastAir) continue; // a slow skier may just roll over it
-      const slope = Math.atan((h(s.x + s.dx * (ended - 1), s.z + s.dz * (ended - 1)) - h(s.x + s.dx * (ended + 9), s.z + s.dz * (ended + 9))) / 10) * deg;
-      if (slope < o.landing[0] || slope > o.landing[1]) { total = -1; break; }
-      land = Math.max(land, ended); total += sawAir;
+      const f = fly(M.hf.heightAt, world, s, speed, o);
+      if (!f.good) { total = -1; break; }
+      if (f.air < o.leastAir) continue; // a slow skier may just roll over it
+      land = Math.max(land, f.ended); total += f.air;
     }
     if (total <= 0) continue;
     // Everything it needs clear has to be free ground, or clear already.

@@ -10,7 +10,8 @@
 }
 #graphics-test.open { display: flex; }
 .gt-head { display: flex; align-items: center; gap: 8px; }
-.gt-title { flex: 1; font: italic 700 20px/1.2 Georgia, 'Times New Roman', serif; color: #ffd94a; }
+.gt-tabs { flex: 1; }
+.gt-row[hidden] { display: none; }
 #graphics-test button { font: inherit; color: #fff; border: none; border-radius: 12px; background: rgba(255, 255, 255, 0.16); min-height: 44px; min-width: 44px; padding: 0 14px; touch-action: manipulation; }
 #graphics-test button:active { background: rgba(255, 255, 255, 0.35); }
 .gt-nums { margin: 8px 0; font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre; }

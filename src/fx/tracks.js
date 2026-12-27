@@ -3,7 +3,8 @@
 // scraped smear in a drift, a messy trench after a fall (track-math.js). They
 // stay for the whole run: the strips are kept in blocks, each drawn only when
 // it's in the picture, and only the very oldest block is used again. Purely
-// visual, updated on drawn frames.
+// visual, updated on drawn frames. The pressed-in tracks (carve/) are laid
+// along with them; near the skier those show instead.
 import * as THREE from 'three';
 import { markFor, rough } from './track-math.js';
 
@@ -47,7 +48,9 @@ export function createTracks(scene, groundAt, grooves, tuning) {
   const blocks = Array.from({ length: BLOCKS }, () => makeBlock(scene, indexAttr, grooves.material));
   let block = blocks[0], at_ = 0;
 
-  let time = 0, pieces = 0;
+  let time = 0, pieces = 0, laid = 0;
+  /** The pressed-in tracks, laid along with these (none in the look lab). @type {ReturnType<typeof import('./carve/strips.js').createStrips> | null} */
+  let pressed = null;
   /** Each ski's last edge points: four of x, y, z. */
   const ends = [new Float32Array(12), new Float32Array(12)], fresh = new Float32Array(12);
   let hasEnds = false, lastX = 0, lastZ = 0, lastDirX = 0, lastDirZ = -1, wasWide = false;
@@ -56,6 +59,23 @@ export function createTracks(scene, groundAt, grooves, tuning) {
 
   /** Stop the current track; the next one starts fresh (after a jump, teleport or Rewind). */
   function lift() { hasEnds = false; }
+
+  /** Takes back the newest strips, down to when `to` had been laid: Rewind went back past them. @param {number} to */
+  function takeBack(to) {
+    for (let k = 0; k < BLOCKS && laid > to; k++) {
+      const n = Math.min(block.used, laid - to);
+      block.shorten(block.used - n);
+      laid -= n;
+      if (laid <= to) break;
+      const before = blocks[(at_ + BLOCKS - 1) % BLOCKS];
+      if (!before.used) break;
+      at_ = (at_ + BLOCKS - 1) % BLOCKS;
+      block = before;
+    }
+    laid = Math.min(laid, to);
+    stamp = 0; // a landing that's been taken back leaves no dent
+    lift();
+  }
 
   /**
    * The four edge points of one mark at the skier's position.
@@ -83,6 +103,7 @@ export function createTracks(scene, groundAt, grooves, tuning) {
       block.empty();
     }
     block.add(from, to, s, time, strength);
+    laid++;
   }
 
   /**
@@ -106,9 +127,21 @@ export function createTracks(scene, groundAt, grooves, tuning) {
     grooves.uniforms.uTime.value = time;
     grooves.uniforms.uFade.value = T.fadeTime;
     const on = T.enabled >= 0.5;
+    const back = pressed ? pressed.retrace(s, time, active) : -1;
+    if (back >= 0 && pressed?.on) takeBack(back);
     for (const b of blocks) b.mesh.visible = on && b.used > 0;
     const down = !!tuning && s.crashed && at.y - groundAt(at.x, at.z) < 0.4;
-    if (!active || !on || s.airborne || s.rail >= 0 || (s.crashed && !down)) { lift(); return; }
+    const onSnow = active && on && !s.airborne && s.rail < 0 && (!s.crashed || down);
+    const dent = stamp;
+    if (onSnow) lay(at, s, down); else lift();
+    if (!pressed) return;
+    if (onSnow) pressed.lay(at, s, time, groundAt, dent, down); else pressed.lift();
+    if (active) pressed.note(s, time, laid);
+  }
+
+  /** Lays the strips up to the skier, on the snow. @param {THREE.Vector3} at @param {import('../motion/state.js').SkierState} s @param {boolean} down fallen */
+  function lay(at, s, down) {
+    const T = grooves.settings;
     if (down !== wasDown) { lift(); wasDown = down; }
 
     const moved = Math.hypot(at.x - lastX, at.z - lastZ);
@@ -157,10 +190,15 @@ export function createTracks(scene, groundAt, grooves, tuning) {
     at_ = 0;
     block = blocks[0];
     lift();
+    pressed?.clear();
   }
 
   return {
-    update, lift, clear,
+    update, clear,
+    /** Stop the current track: the skier is about to be somewhere else (a teleport or Rewind). */
+    lift() { lift(); pressed?.lift(); pressed?.seek(); },
+    /** Lays pressed-in tracks (carve/strips.js) along with these. @param {ReturnType<typeof import('./carve/strips.js').createStrips>} strips */
+    press(strips) { pressed = strips; },
     /** Presses the start of the next track wider, where a jump came down. @param {number} width metres */
     stamp(width) { stamp = width; },
     /** The block being written. */
@@ -168,6 +206,8 @@ export function createTracks(scene, groundAt, grooves, tuning) {
     /** All of them. */
     blocks,
     get pieces() { return pieces; },
+    /** The tracks' own clock, seconds. */
+    get time() { return time; },
   };
 }
 
@@ -204,6 +244,12 @@ function makeBlock(scene, indexAttr, material) {
       geo.setDrawRange(0, 0);
       low.setScalar(Infinity); high.setScalar(-Infinity);
       mesh.visible = false;
+    },
+    /** Takes its newest strips away. @param {number} to how many stay */
+    shorten(to) {
+      if (to <= 0) return self.empty();
+      self.used = to;
+      geo.setDrawRange(0, to * 6);
     },
     /** @param {Float32Array} from @param {Float32Array} to @param {typeof THIN[0]} s @param {number} time @param {number} strength */
     add(from, to, s, time, strength) {

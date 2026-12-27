@@ -8,7 +8,7 @@ import { QUALITY_LEVELS } from './quality-steps.js';
 
 export const GRAPHICS_KEY = 'ski-game.graphics.v1';
 
-/** @typedef {'erosion' | 'clipmap' | 'sky' | 'splat' | 'wfc' | 'ibl' | 'rays'} TechniqueId */
+/** @typedef {'erosion' | 'clipmap' | 'sky' | 'splat' | 'wfc' | 'ibl' | 'rays' | 'hills' | 'carve' | 'powder' | 'gma' | 'contact' | 'puffs'} TechniqueId */
 /** @typedef {'morning' | 'midday' | 'golden'} SkyPreset */
 /** @typedef {Record<TechniqueId, boolean> & { skyPreset: SkyPreset, quality: import('./quality-steps.js').QualityLevel }} Graphics */
 
@@ -21,7 +21,16 @@ export const TECHNIQUES = [
   { id: 'wfc', label: 'New trees and rocks', reload: true, ready: true },
   { id: 'ibl', label: 'Light from the sky', reload: false, ready: true },
   { id: 'rays', label: 'Sunbeams', reload: false, ready: true },
+  { id: 'hills', label: 'Softer hills', reload: true, ready: true },
+  { id: 'carve', label: 'Carved tracks', reload: false, ready: true },
+  { id: 'powder', label: 'Powder snow', reload: false, ready: true },
+  { id: 'gma', label: 'GMA colours', reload: false, ready: true },
+  { id: 'contact', label: 'Contact shadows', reload: false, ready: true },
+  { id: 'puffs', label: 'Puffy spray', reload: false, ready: true },
 ];
+
+/** The deep powder upgrade's switches: they have their own tab in the panel. @type {TechniqueId[]} */
+export const POWDER_SWITCHES = ['hills', 'carve', 'powder', 'gma', 'contact', 'puffs'];
 
 /** @type {{ id: SkyPreset, label: string }[]} */
 export const SKY_PRESETS = [

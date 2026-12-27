@@ -9,6 +9,10 @@ import { splatRanges, splatLabels } from './tuning-splat.js';
 import { iblRanges, iblLabels } from './tuning-ibl.js';
 import { raysRanges, raysLabels } from './tuning-rays.js';
 import { qualityRanges, qualityLabels } from './tuning-quality.js';
+import { powderRanges, powderLabels } from './tuning-powder.js';
+import { carveRanges, carveLabels } from './tuning-carve.js';
+import { snowlookRanges, snowlookLabels } from './tuning-snowlook.js';
+import { groundingRanges, groundingLabels } from './tuning-grounding.js';
 
 /**
  * Tuning panel sliders: 'group.key' → [min, max, step, label].
@@ -16,6 +20,7 @@ import { qualityRanges, qualityLabels } from './tuning-quality.js';
  * @type {Record<string, [number, number, number, string]>}
  */
 export const ranges = {
+  ...powderRanges,
   ...feelRanges,
 
   'tricks.grabMinTime': [0, 1, 0.01, 'Grab min time (s)'],
@@ -145,6 +150,9 @@ export const ranges = {
   ...iblRanges,
   ...raysRanges,
   ...qualityRanges,
+  ...carveRanges,
+  ...snowlookRanges,
+  ...groundingRanges,
 
   'render.lowFps': [20, 60, 1, 'Lower detail below (fps)'],
   'render.minPixelRatio': [0.5, 2, 0.05, 'Lowest pixel ratio'],
@@ -176,5 +184,9 @@ export const groupLabels = {
   ...iblLabels,
   ...raysLabels,
   ...qualityLabels,
+  ...powderLabels,
+  ...carveLabels,
+  ...snowlookLabels,
+  ...groundingLabels,
   render: 'Performance',
 };

@@ -4,6 +4,8 @@
 // The "Real sky and haze" switch swaps the sliders' sun, haze and sky for the
 // physical ones (atmosphere/), live, with its own brightness for the picture.
 // "Light from the sky" (ibl/) then takes the soft light from whichever sky shows.
+// "GMA colours" (ibl/gma.js) moves the physical sky's light, haze and picture
+// to Grand Mountain Adventure's, through the stand-ins below; off, they do nothing.
 import * as THREE from 'three';
 import { createLookLight } from './light.js';
 import { createSky } from './sky.js';
@@ -11,6 +13,7 @@ import { createPost } from './post.js';
 import { createFlakes } from './flakes.js';
 import { createAtmosphere, PRESET_GROUPS } from './atmosphere/index.js';
 import { createIbl, iblPreset, IBL_GROUPS } from './ibl/index.js';
+import { createAirTint, GMA_GROUPS, gmaNow, iblWithGma } from './ibl/gma.js';
 import { createRays } from './rays/index.js';
 
 /**
@@ -23,40 +26,53 @@ import { createRays } from './rays/index.js';
 /**
  * The tuning as the picture pipeline should see it: the same live object, but
  * while the physical sky is on, the grade's brightness, contrast and range
- * come from the sky's settings. The saved sliders are never changed.
+ * come from the sky's settings, or from GMA's. "Powder snow" alone only keeps
+ * snow from turning pure white. The saved sliders are never changed.
  * @param {typeof import('../config/tuning.js').tuning} tuning
  * @param {import('../core/graphics.js').Graphics} graphics
  * @returns {typeof import('../config/tuning.js').tuning}
  */
 export function gradeWithSky(tuning, graphics) {
-  const G = tuning.lookGrade, S = tuning.sky;
+  const G = tuning.lookGrade, S = tuning.sky, K = tuning.snowlook, A = tuning.gma;
+  const gma = () => gmaNow(tuning, graphics);
   const preset = () => tuning[PRESET_GROUPS[graphics.skyPreset]];
   const pick = (/** @type {() => number} */ sky, /** @type {() => number} */ plain) => ({ get: () => (graphics.sky ? sky() : plain()) });
   const grade = Object.create(G, {
-    exposure: pick(() => preset().exposure, () => G.exposure),
-    contrast: pick(() => preset().contrast, () => G.contrast),
-    brightest: pick(() => S.brightest, () => G.brightest),
-    darkest: pick(() => S.darkest, () => G.darkest),
+    exposure: pick(() => gma()?.exposure ?? preset().exposure, () => G.exposure),
+    contrast: pick(() => (gma() ? 1 : preset().contrast), () => G.contrast),
+    brightest: pick(() => (gma() ? A.brightest : graphics.powder ? Math.min(S.brightest, K.whitest) : S.brightest), () => G.brightest),
+    darkest: pick(() => (gma() ? A.darkest : S.darkest), () => G.darkest),
   });
   return Object.create(tuning, { lookGrade: { value: grade } });
 }
 
 /**
  * The tuning as the atmosphere should see it: the same live object, but while
- * the light comes from the sky, its settings may move the sun and add ozone.
+ * the light comes from the sky, its settings may move the sun and add ozone,
+ * the Deep powder folder turns and raises the sun and changes the haze, and
+ * GMA's colours dim both the sun and the sky.
  * @param {typeof import('../config/tuning.js').tuning} tuning
  * @param {import('../core/graphics.js').Graphics} graphics
  * @returns {typeof import('../config/tuning.js').tuning}
  */
 export function skyWithIbl(tuning, graphics) {
   /** @type {PropertyDescriptorMap} */ const groups = {};
+  const D = tuning.powder;
   for (const preset of /** @type {const} */ (['morning', 'midday', 'golden'])) {
-    const P = tuning[PRESET_GROUPS[preset]], I = tuning[IBL_GROUPS[preset]];
+    const P = tuning[PRESET_GROUPS[preset]], I = tuning[IBL_GROUPS[preset]], A = tuning[GMA_GROUPS[preset]];
     groups[PRESET_GROUPS[preset]] = { value: Object.create(P, {
-      elevation: { enumerable: true, get: () => P.elevation + (graphics.ibl ? I.higher : 0) },
+      elevation: { enumerable: true, get: () => Math.min(85, Math.max(3, P.elevation + (graphics.ibl ? I.higher : 0) + (graphics.gma ? A.higher : 0) + D.sunHigher)) },
+      azimuth: { enumerable: true, get: () => P.azimuth + D.sunTurn },
+      haze: { enumerable: true, get: () => P.haze * D.haze * (graphics.gma ? A.haze : 1) },
+      dust: { enumerable: true, get: () => (graphics.gma ? A.dust : P.dust) },
+      sunlight: { enumerable: true, get: () => P.sunlight * (graphics.gma ? A.sunlight : 1) },
+      // Compared to the sunlight: dimming the sun mustn't dim the sky twice.
+      skylight: { enumerable: true, get: () => (graphics.gma ? (P.skylight * A.skylight) / Math.max(0.01, A.sunlight) : P.skylight) },
       ozone: { enumerable: true, get: () => Math.max(0, P.ozone + (graphics.ibl ? I.ozone : 0)) },
     }) };
   }
+  groups.sky = { value: Object.create(tuning.sky, { hazeBlue: { enumerable: true, get: () => (graphics.gma ? tuning.gma.hazeOwn : tuning.sky.hazeBlue) } }) };
+  groups.grounding = { value: Object.create(tuning.grounding, { airMelt: { enumerable: true, get: () => (graphics.gma ? tuning.gma.airMelt : tuning.grounding.airMelt) } }) };
   return Object.create(tuning, groups);
 }
 
@@ -68,13 +84,14 @@ export function skyWithIbl(tuning, graphics) {
  * @returns {import('./composite.js').SnowTone}
  */
 export function snowTone(tuning, graphics) {
-  const S = tuning.ibl, P = () => iblPreset(tuning, graphics);
+  const S = tuning.ibl, A = tuning.gma, seen = iblWithGma(tuning, graphics), P = () => iblPreset(seen, graphics);
+  const gma = () => gmaNow(tuning, graphics) !== null;
   return {
     get on() { return graphics.ibl; },
     get exposure() { return P().exposure; },
     get contrast() { return P().snowContrast; },
-    get from() { return S.snowFrom; },
-    get at() { return S.snowAt; },
+    get from() { return gma() ? A.snowFrom : S.snowFrom; },
+    get at() { return gma() ? A.snowAt : S.snowAt; },
     get ease() { return S.ease; },
   };
 }
@@ -96,7 +113,8 @@ export function createWorldLook(o) {
   const before = scene.children.length;
   const sky = createSky(scene, tuning, o.far * 0.9, atmosphere);
   const dome = /** @type {THREE.Mesh | undefined} */ (scene.children[before]) ?? null; // the sky's
-  const ibl = createIbl(scene, tuning, graphics);
+  const ibl = createIbl(scene, iblWithGma(tuning, graphics), graphics);
+  const airTint = createAirTint(atmosphere, tuning, graphics);
   const flakes = createFlakes(scene, tuning);
   /** @type {LookQuality} */ const allowed = { rays: 1, shadow: 1 };
   const rays = createRays({ scene, renderer: o.renderer, tuning, graphics, air: atmosphere, dome });
@@ -134,7 +152,9 @@ export function createWorldLook(o) {
     update(camera, focus, frameTime, pixelRatio) {
       camera.updateMatrixWorld(); // the shadow fit needs this frame's view
       atmosphere.update(graphics.skyPreset, graphics.sky);
+      airTint.clear();
       light.update(camera, focus, graphics.sky ? atmosphere : null, ibl, allowed.shadow);
+      airTint.tint();
       if (graphics.sky) sky.updateAir(camera);
       else sky.update(camera, /** @type {THREE.Fog} */ (scene.fog));
       flakes.update(camera, frameTime, pixelRatio);

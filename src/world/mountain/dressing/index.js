@@ -32,10 +32,11 @@ import { STONES, STONE_TILT } from './shapes.js';
  * @param {import('../masks.js').TreeSet} o.trees the trees as they stand without a dressing
  * @param {(x: number, z: number) => number} o.protectedAt
  * @param {import('./codec.js').SavedDressing | null} [saved]
+ * @param {import('../terrain-data.js').BakedTerrain | null} [terrain] the baked ground it was made for
  * @returns {Dressing | null}
  */
-export function loadDressing({ layout, T, ground, hf, trees, protectedAt }, saved = savedDressing) {
-  if (!saved || saved.key !== dressingKey(layout, T, bakedTerrain)) return null;
+export function loadDressing({ layout, T, ground, hf, trees, protectedAt }, saved = savedDressing, terrain = bakedTerrain) {
+  if (!saved || saved.key !== dressingKey(layout, T, terrain)) return null;
   return dress(decodePlanting(saved, ground.grid), { T, ground, hf, trees, protectedAt });
 }
 
