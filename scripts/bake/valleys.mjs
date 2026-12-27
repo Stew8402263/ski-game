@@ -14,12 +14,13 @@ import { flood, wayDown } from './water.mjs';
  * @param {Float32Array} o.rise how much of the full lift each point gets, 0 to 1
  * @param {Float32Array} o.top the highest each point may be (under the gondola cable, or close to protected ground)
  * @param {Float32Array} o.low the lowest
+ * @param {Float32Array} o.crags where the rock stands up in cliffs, 0 to 1
  * @param {number} o.start the lodge's grid point
  * @param {() => number} o.chance
  * @param {number} o.seed
  * @param {import('./settings.mjs').BakeSettings['valleys']} s
  */
-export function cutValleys(g, h, { fixed, rise, top, low, start, chance, seed }, s) {
+export function cutValleys(g, h, { fixed, rise, top, low, crags, start, chance, seed }, s) {
   const { nx, nz, cell } = g, n = nx * nz;
   const before = Float32Array.from(h), area = new Float32Array(n), power = new Float32Array(n);
   // Some rock is harder than other rock, so ridges and gullies wander,
@@ -28,7 +29,7 @@ export function cutValleys(g, h, { fixed, rise, top, low, start, chance, seed },
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const v = s.hardness * bumps((i * cell) / s.hardnessSize, (j * cell) / s.hardnessSize, seed), k = j * nx + i;
     soft[k] = s.cut * Math.exp(2 * v);
-    stands[k] = s.steepest * Math.exp(-v);
+    stands[k] = (s.steepest + (s.cragSteepest - s.steepest) * crags[k]) * Math.exp(-v);
   }
   for (let step = 0; step < s.steps; step++) {
     const f = flood(g, h, start, 0.02), down = wayDown(g, f.level, f.from, chance);

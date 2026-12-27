@@ -9,7 +9,9 @@ import { groundKey } from '../src/world/mountain/terrain-data.js';
 import { bakedTerrain } from '../src/world/mountain/baked/terrain.js';
 import { pointAlong } from '../src/world/mountain/run-path.js';
 import { bakeSettings } from '../scripts/bake/settings.mjs';
-import { blur, randomFrom, sampleGrid } from '../scripts/bake/grid.mjs';
+import { blur, randomFrom, sampleGrid, steepness } from '../scripts/bake/grid.mjs';
+import { layPillows } from '../scripts/bake/pillow.mjs';
+import { windDrifts } from '../scripts/bake/drifts.mjs';
 import { drainage, fillDips, flood, pointAt } from '../scripts/bake/water.mjs';
 import { rainDroplets } from '../scripts/bake/droplets.mjs';
 import { slump } from '../scripts/bake/thermal.mjs';
@@ -144,6 +146,15 @@ describe('skiing the baked mountain', () => {
     expect(count).toBeGreaterThan(300);
     expect(total / count).toBeGreaterThan(0); // on the whole the banks are higher than before
   });
+  it('is soft: gentler than the craggy mountain, with few very steep slopes', () => {
+    const slope = steepness(g, ground), deg = [];
+    for (let k = 0; k < slope.length; k++) if (fixed[k] === 0) deg.push((Math.atan(slope[k]) * 180) / Math.PI);
+    deg.sort((a, b) => a - b);
+    const middle = deg[deg.length >> 1];
+    expect(middle).toBeGreaterThan(22);
+    expect(middle).toBeLessThan(30); // the craggy mountain: 36
+    expect(deg.filter((d) => d > 40).length / deg.length).toBeLessThan(0.12); // the craggy mountain: 0.33
+  });
   it('stays clear of the gondola cable', () => {
     const c = M.lift.cable;
     for (let i = 1; i < c.length; i++) {
@@ -165,9 +176,14 @@ describe('what the maps show', () => {
     // And the other way round: the streams are in hollows.
     expect(mean(Float32Array.from(ground, (_, k) => hollow(k)), (k) => free(k) && D.flow[k] > 0.4)).toBeGreaterThan(0.5);
   });
-  it('snow is deep in hollows, thin on ridges and steep faces', () => {
-    const deep = mean(D.snow, (k) => free(k) && hollow(k) > 1), thin = mean(D.snow, (k) => free(k) && hollow(k) < -1);
-    expect(deep).toBeGreaterThan(thin * 2);
+  it('snow is deep everywhere but on steep faces, and deepest in hollows', () => {
+    const slope = steepness(g, blur(g, ground, 1.5)), steep = (/** @type {number} */ k) => slope[k] > Math.tan((50 * Math.PI) / 180);
+    const gentle = (/** @type {number} */ k) => slope[k] < Math.tan((34 * Math.PI) / 180);
+    const hollows = mean(D.snow, (k) => free(k) && hollow(k) > 1), ridges = mean(D.snow, (k) => free(k) && hollow(k) < -1);
+    expect(hollows).toBeGreaterThan(ridges * 1.15);
+    const open = mean(D.snow, (k) => free(k) && gentle(k));
+    expect(open).toBeGreaterThan(1.8);
+    expect(mean(D.snow, (k) => free(k) && steep(k))).toBeLessThan(open / 2);
   });
   it('washed-down soil settles low down', () => {
     expect(mean(D.sediment, (k) => free(k) && hollow(k) > 1)).toBeGreaterThan(3 * mean(D.sediment, (k) => free(k) && hollow(k) < -1));
@@ -205,6 +221,34 @@ describe('the bake', () => {
     for (const v of h) total += v;
     expect(steepest).toBeLessThan(4);
     expect(total / 6400).toBeCloseTo(10, 1); // rock moves, it doesn't vanish
+  });
+  it('lays snow that fills hollows more than it wears ridges down', () => {
+    // A valley and a ridge of the same size, side by side.
+    const h = sampleGrid(small, (x) => 8 * Math.exp(-(((x - 20) / 6) ** 2)) - 8 * Math.exp(-(((x - 60) / 6) ** 2))), all = new Float32Array(6400).fill(1);
+    const before = Float32Array.from(h), row = 40 * 80;
+    layPillows(small, h, all, bakeSettings.pillow);
+    const filled = h[row + 60] - before[row + 60], worn = before[row + 20] - h[row + 20];
+    expect(filled).toBeGreaterThan(0.5);
+    expect(worn).toBeGreaterThan(0);
+    expect(filled).toBeGreaterThan(worn * 1.15);
+    const keep = Float32Array.from(before);
+    layPillows(small, keep, new Float32Array(6400), bakeSettings.pillow);
+    expect(keep).toEqual(before);
+  });
+  it('blows drifts that are low, line up with the wind and stay off steep faces and protected ground', () => {
+    const S = bakeSettings.drifts, wide = { cell: 2, nx: 200, nz: 200, xMin: 0, zMin: 0 }, n = 40000, all = new Float32Array(n).fill(1);
+    const d = windDrifts(wide, sampleGrid(wide, (_, z) => z * 0.4), all, 5, S), turn = (S.windFromDeg * Math.PI) / 180;
+    let most = 0, along = 0, across = 0;
+    for (const v of d) most = Math.max(most, v);
+    expect(most).toBeGreaterThan(0.3);
+    expect(most).toBeLessThan(1.4);
+    const at = (/** @type {number} */ i, /** @type {number} */ j) => d[Math.round(j) * 200 + Math.round(i)], wx = Math.sin(turn), wz = -Math.cos(turn);
+    for (let j = 10; j < 190; j++) for (let i = 10; i < 190; i++) { along += Math.abs(at(i + 4 * wx, j + 4 * wz) - at(i, j)); across += Math.abs(at(i + 4 * wz, j - 4 * wx) - at(i, j)); }
+    expect(across).toBeGreaterThan(along * 1.6);
+    // (Away from the border, where the slope can't be told.)
+    const cliff = windDrifts(wide, sampleGrid(wide, (_, z) => z * 1.2), all, 5, S);
+    for (let j = 15; j < 185; j++) for (let i = 15; i < 185; i++) expect(Math.abs(cliff[j * 200 + i])).toBeLessThan(0.02);
+    expect(windDrifts(wide, new Float32Array(n), new Float32Array(n), 5, S).every((v) => v === 0)).toBe(true);
   });
   it('fills dips but leaves protected ones alone', () => {
     const h = sampleGrid(small, (_, z) => z), keep = new Float32Array(6400), a = 40 * 80 + 40, b = 60 * 80 + 40;

@@ -64,11 +64,11 @@ export function tilePuzzle(S, o, seed, lines, kickers) {
     const wood = timber(L, seed, cx, cz, high) * (1 - ease((steep - L.treeSteep) / (L.treeTooSteep - L.treeSteep)));
     // Big patches of forest and of open snow.
     const patch = 1.9 * roughBumps(cx / L.patch, cz / L.patch, seed + 3, 2);
-    const wooded = Math.max(0.04, 0.95 + patch) * wood, deep = Math.min(1.5, snow), thin = Math.max(0, 1 - snow / 0.8);
+    const wooded = Math.max(0.04, L.wooded + patch) * wood, deep = Math.min(1.5, snow), thin = Math.max(0, 1 - snow / 0.8);
     const w = /** @type {Record<string, number>} */ ({
       open: (0.12 + 0.3 * deep + 0.25 * Math.max(0, hollow) + 1.3 * (1 - wood)) * Math.max(0.15, 1 - patch),
       sparse: 0.6 * wood, glade: 1.25 * wooded, dense: 2 * wooded ** 1.7, edge: 0.4 * wood, clearing: 0.3 * wooded,
-      rocks: (0.08 + 0.9 * thin + 0.25 * Math.max(0, -hollow)) * (0.5 + 0.8 * ease((steep - 22) / 14)),
+      rocks: (L.rocky + 0.9 * thin + 0.25 * Math.max(0, -hollow)) * (0.5 + 0.8 * ease((steep - 22) / 14)),
     });
     if (steep > L.cliffSteep) w.cliff = 0.25 + (steep - L.cliffSteep) * 0.45;
     for (const l of lines) {
