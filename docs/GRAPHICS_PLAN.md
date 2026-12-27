@@ -8,7 +8,7 @@ A new session can carry on from this file. Corey's full brief is below in short 
 2. Keep Three.js and WebGL 2 as they are. If a technique truly needs something else, ask Corey first. No new libraries.
 3. One height for everything: `M.hf` / `M.shape.heightAt` (built in `src/world/mountain/mountain-build.js`). The drawn snow must match it under the skis.
 4. Erosion and wave function collapse run ahead of time with a fixed seed, and their results are saved in the repo. Neither runs while playing.
-5. Every technique has its own on/off switch (`src/core/graphics.js`), shown in the hidden Graphics Test panel. With every switch off, the pictures are the same as version 0.16.0.
+5. Every technique has its own on/off switch (`src/core/graphics.js`), shown in the hidden Graphics Test panel. With every switch off, the pictures are the same as version 0.20.0 (0.16.0's look, with the new cameras and skier).
 6. The look: clean, stylized, bright snow, readable from a high camera, inspired by Grand Mountain Adventure but all original. Not photorealistic.
 7. Also everything in `CLAUDE.md`: plain ES modules, no build step, relative paths, JSDoc types (`npm run check`), numbers in `src/config/`, files under about 400 lines.
 
@@ -66,7 +66,7 @@ Run these at the same time where possible:
 - `node scripts/graphics/splat.mjs` (where each snow type lies, live switching; about a minute)
 - `node scripts/graphics/dressing.mjs <folder>` (off-run spots: everything drawn can be hit, nothing floats)
 - `node scripts/graphics/rays.mjs` (sunbeams: nothing when off, no leaks from snow, trees and skier stay clear; about 80 s)
-- `node scripts/graphics/carve.mjs` (pressed-in tracks: shape, jumps, Rewind, fading, cost), `node scripts/graphics/grounding.mjs` (contact shadows, spray, far haze) and `node scripts/graphics/snowlook.mjs` in parts, `--only=colours,glints`, `--only=live,tracks`, `--only=shimmer` (GMA's colours, no pure white, blue shade, shimmer)
+- `node scripts/graphics/carve.mjs` (pressed-in tracks: shape, jumps, Rewind, fading, cost), `node scripts/graphics/grounding.mjs` (contact shadows, spray, far haze) and `node scripts/graphics/snowlook.mjs` in parts, `--only=morning,midday,golden,glints`, `--only=live,tracks`, `--only=shimmer` (GMA's colours, no pure white, blue shade, shimmer)
 - `node scripts/graphics/perf.mjs --only=hitches,memory` (or `levels`, `folds`, `lost`; see its header: no shader made while skiing, texture memory, quality levels, folding, losing the graphics)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
 - `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0,rays:0,hills:0,carve:0,powder:0,gma:0,contact:0,puffs:0,quality:high`) every number must be 0.00.
@@ -137,7 +137,7 @@ The quality line read `cap 60↓  blur ok  ratio ok`: it tried for 120, fell bac
 - Memory, by calculation: about 79 MB on the outer screen and 131 MB on the inner one, map open or not.
 - Exact picture comparisons need `quality:high` in `--graphics=`; on Auto, slow frames lower the quality.
 
-## Deep powder upgrade (version 0.20 on)
+## Deep powder upgrade (version 0.21.0)
 
 Corey's brief: snow that feels deep and soft, in GMA's style; where realism and GMA disagree, GMA wins. No change to physics, controls, tricks, cameras or runs, and the feel test must pass without being recorded again. Corey approved the plan on 2026-12-27, including two things that change what they know: the picture gets darker and more lavender (GMA's colours, `LOOK.md`), and the ground, trees, off-run lines and natural kickers move off the runs.
 
@@ -145,10 +145,35 @@ Six switches: `hills` (restarts), `carve`, `powder`, `gma`, `contact`, `puffs`. 
 
 | Agent | Files | State |
 |---|---|---|
-| A2 terrain | `scripts/bake/**`, `src/world/mountain/baked/terrain.js`, `src/world/mountain/dressing/**`, `tests/erosion.test.js`, `tests/dressing.test.js` | working |
-| B2 carving | `src/fx/tracks.js`, `src/fx/carve/index.js` (and new files beside it), `src/config/tuning-carve.js`, `scripts/graphics/carve.mjs`, `tests/carve.test.js` | working |
-| C2 snow | `src/look/snow.js`, `snow-maps.js`, `splat/**`, `world-look.js`, `composite.js`, `ibl/**`, `src/config/tuning-snowlook.js`, `scripts/graphics/snowlook.mjs`, `tests/snowlook.test.js` | working |
-| D2 grounding and spray | `src/look/contact/**`, `src/look/plume.js`, `src/look/atmosphere/**`, `src/look/sky.js`, `src/config/tuning-grounding.js`, `scripts/graphics/grounding.mjs`, `tests/grounding.test.js` | working |
-| E2 reviewer | changes nothing | after the merges |
+| A2 terrain | `scripts/bake/**`, `src/world/mountain/baked/terrain.js`, `src/world/mountain/dressing/**`, `tests/erosion.test.js`, `tests/dressing.test.js` | merged |
+| B2 carving | `src/fx/tracks.js`, `src/fx/carve/index.js` (and new files beside it), `src/config/tuning-carve.js`, `scripts/graphics/carve.mjs`, `tests/carve.test.js` | merged |
+| C2 snow | `src/look/snow.js`, `snow-maps.js`, `splat/**`, `world-look.js`, `composite.js`, `ibl/**`, `src/config/tuning-snowlook.js`, `scripts/graphics/snowlook.mjs`, `tests/snowlook.test.js` | merged |
+| D2 grounding and spray | `src/look/contact/**`, `src/look/plume.js`, `src/look/atmosphere/**`, `src/look/sky.js`, `src/config/tuning-grounding.js`, `scripts/graphics/grounding.mjs`, `tests/grounding.test.js` | merged |
+| E2 reviewer | changes nothing | see below |
 
 The lead owns everything else, `press.js` included. `node scripts/graphics/turns.mjs <folder>` takes pictures in the middle of turns.
+
+What was built:
+
+- **Softer hills** (A2). The saved ground is gentler off the runs: typical slope 36° down to 29°, ground over 40° from 35% to 8%, and typical snow depth 0.9 m up to 2.2 m. Runs and 10 m beside them are bit-for-bit the same. 5,129 trees and 246 boulders and stumps to hit, ten off-run lines, eight natural kickers (terrain seed 1809, dressing seed 13). The terrain bake takes about 15 s, the dressing about 10 minutes.
+- **Carved tracks** (B2). Each piece of track is pressed into a map round the skier, following the ribbon's own rules (`track-math.js`): thin in a carve, wide in a drift or hard stop, softer in powder, a dent on landing, one rough trench after a fall. Tracks last the run (6,144 pieces, 1.8 to 3.7 km); only chunks near the skier are drawn. One draw call, about 4 MB for the map and 1.2 MB for the pieces.
+- **Powder snow and GMA colours** (C2). Morning's sunny powder is ΔE 1.6 from GMA's, groomed snow 2.6, shade 0.6. Nothing is pure white. 9 texture reads a pixel, 12 or 13 near the skier. Corduroy is 30 cm apart and 1.5 cm high, so it shows from the high cameras. Mounds go smooth with distance (`snowlook.moundsFade`), or their repeats show as hatching on far hills.
+- **Contact shadows, puffy spray, melting distance** (D2). Contact shadows are one draw call of at most 12,000 triangles, laid on the snow. The puffs use the plain spray's own knowledge (`sprayAmount`, `sprayThrow`, `offSnow` in `plume.js`) and hold at most 520 squares, in one draw call with chunks beside it.
+
+Good to know:
+
+- While this was being built, version 0.20.0 replaced the skier's movement and the cameras. Everything was fitted to it and checked again; the feel test passes against 0.20.0's own recording, which nobody here touched.
+- The dressing depends on the movement now: `tests/dressing.test.js` flies every natural kicker. If a later movement change breaks one, run `node scripts/bake/dressing.mjs`.
+- `tests/erosion.test.js` asks for deep snow now, where it used to ask for thin snow on crags. The bake accepts slightly smaller and closer kickers than before, and only warns about a place where skiers get stuck on ground it may not change.
+- One such place, also in 0.20.0: behind the lodge at across −32, down 911, a skier can be wedged between a tree and the lodge until they face away and push. Moving that tree is a change to the mountain, so it waits for Corey.
+- For pictures that must not change by themselves, use `holdStill` in `scripts/look/browser.mjs`: the camera eases on, the skier shifts their arms and tracks fade slowly while the game waits.
+- `clipmap.mjs` prints a gap of up to 48 m between the drawn and the real ground: that's past the map's edge, where nobody can ski.
+- Golden light shafts are a little softer (0.2), because the new cameras see trees through more of them.
+- With GMA colours on, the sky's own brightness and contrast sliders do nothing.
+
+| Place | Draw calls | Triangles |
+|---|---|---|
+| Fixed spots, all three layouts | up to 56 | up to 216,000 |
+| Skiing powder, open slopes and runs | up to 56 | up to 215,000 |
+
+Nothing in this upgrade has been measured on the phone yet.

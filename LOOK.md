@@ -192,4 +192,8 @@ Picture: `reference/look/09-mountain.jpg` (before and after). The look lives in 
 
 Before, the same places took 30 to 54 draw calls and 88,000 to 136,000 triangles. The fps on the phone still has to be read by Corey. If it's under 60 on the inner screen, try these in order: edge smoothing at 2 (**Look › Colour grade**), a 1024 shadow map (**Look › Shadows**), then a smaller distance for full trees (**Mountain**).
 
+## Deep powder (v0.21.0)
+
+Snow, tracks, spray and distance were brought closer to GMA on the mountain: softer hills, tracks pressed into the snow, lavender powder, puffs of spray, contact shadows, and far mountains melting into the sky. Where realism and GMA differed, GMA won. The colours are held to GMA's by `scripts/graphics/snowlook.mjs` in Morning light (sunny powder ΔE 1.6, shade 0.6); Midday and Golden keep their own light. Six switches turn the parts off, "GMA colours" among them. Details, costs and pictures: "Deep powder upgrade" in `docs/GRAPHICS_PLAN.md`.
+
 Later, separately: the HUD differences in section 11.
