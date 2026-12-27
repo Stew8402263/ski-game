@@ -6,7 +6,7 @@ import path from 'node:path';
 import { LAYOUTS, serveRepo, launch, openPage, waitFor, advance, flags } from '../look/browser.mjs';
 
 /** Where the turns start, [across, down]. @type {Record<string, number[]>} */
-const SPOTS = { powder: [-60, 230], run: [-230, 170], open: [40, 300] };
+const SPOTS = { powder: [-60, 230], run: [-230, 170], open: [-310, 70] };
 /** Which side is held, for how long (ms). @type {[number, number][]} */
 const TURNS = [[0.15, 900], [0.85, 1300]];
 
