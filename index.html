@@ -371,14 +371,16 @@
     </svg>
   </button>
   <div id="run-score"><span class="rs-num"></span><span class="rs-label">this run</span></div>
-  <!-- See-through ski-pole grips marking the left and right touch zones. -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pole-grip" viewBox="0 0 40 70">
-    <path d="M17 9C4 6-2 24 6 35c3 4 7 5 11 4" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
-    <path d="M16 5c4-3 11-3 14 1l1 37c-4 4-12 4-16 0z" fill="#fff"/>
-    <path d="M16 14l14-3M16 22l15-3M16 30l15-3M16 38l15-3" stroke="rgba(40,50,80,0.3)" stroke-width="2.2"/>
-    <rect x="21" y="45" width="4.4" height="24" rx="2.2" fill="#fff"/></symbol></svg>
-  <svg id="pole-left" class="pole-icon" viewBox="0 0 40 70" aria-hidden="true"><use href="#pole-grip"/></svg>
-  <svg id="pole-right" class="pole-icon flip" viewBox="0 0 40 70" aria-hidden="true"><use href="#pole-grip"/></svg>
+  <!-- See-through ski poles marking the left and right touch zones: a ribbed
+       grip with a strap, a thin shaft and a snow basket. The right one is mirrored. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pole-grip" viewBox="0 0 48 110">
+    <path d="M24 11C15 15 5 27 6 38c1 8 9 8 12 1 2-6 5-16 7-24" fill="none" stroke="rgba(30,40,80,0.35)" stroke-width="5" stroke-linecap="round"/>
+    <path d="M24 11C15 15 5 27 6 38c1 8 9 8 12 1 2-6 5-16 7-24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    <path d="M22 9c-1-7 14-8 15-1l-1 30c0 3-2 5-3.5 6l-1.5 50-1.5 14-1.5-14-1.5-50c-2-1-3.5-3-3.5-6z" fill="#fff" stroke="rgba(30,40,80,0.3)" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M22.8 17.5l14-2.5M23 24.5l13.5-2.5M23.2 31.5l13-2.5" stroke="rgba(40,50,80,0.32)" stroke-width="2.2" stroke-linecap="round"/>
+    <ellipse cx="29.5" cy="94" rx="9.5" ry="2.8" fill="#fff" stroke="rgba(30,40,80,0.35)" stroke-width="1.2"/></symbol></svg>
+  <svg id="pole-left" class="pole-icon" viewBox="0 0 48 110" aria-hidden="true"><use href="#pole-grip"/></svg>
+  <svg id="pole-right" class="pole-icon" viewBox="0 0 48 110" aria-hidden="true"><use href="#pole-grip"/></svg>
   <div id="start-screen" class="menu-screen">
     <div class="menu-card menu-main start-main">
       <div class="start-title mountain-name">Juniper Peak</div>

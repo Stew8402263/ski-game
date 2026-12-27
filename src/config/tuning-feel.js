@@ -239,6 +239,8 @@ export const feelTuning = {
   touch: {
     /** Seconds a press takes to reach a full gentle turn. It starts at once; quick taps barely steer. */
     turnBuild: 0.25,
+    /** Share of the turn there on the very first step of a press (0 to 1). */
+    turnStart: 0.1,
     /** Points to drag outward for a sharp turn, and inward for a drift. */
     sharpDrag: 34,
     driftDrag: 34,
@@ -249,13 +251,19 @@ export const feelTuning = {
     brakeFull: 105,
     /** Braking strength the moment it starts (0 to 1). */
     brakeStart: 0.35,
+    /** A pole keeps braking, or keeps turning, until the drag's shape has changed by this much (1 = swaps at once, lower = stickier). */
+    stick: 0.75,
     /** A press shorter than this (seconds) that moves less than this (points) is a tap. */
     tapTime: 0.28,
     tapMove: 18,
+    /** Once you're tapping left, right, left to push, each tap steers this share of a normal press. */
+    pushSteer: 0.25,
     /** Two thumbs landing this close together (seconds) jump. */
     jumpPair: 0.08,
     /** A finger held through take-off or landing does nothing until it has moved this many points more, or lifts. */
     reArmDrag: 24,
+    /** But a turn held over a hop shorter than this (seconds) carries on after it. */
+    hopTime: 0.3,
   },
 
   // --- The camera (src/camera/) ---

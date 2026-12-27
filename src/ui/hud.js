@@ -1,7 +1,7 @@
 // The rest of the in-run HUD (the Rewind, map, camera and tuning buttons have
 // their own files): the pause button, this run's score under Rewind, and the
 // see-through ski-pole icons marking the left and right touch zones, which
-// light up while that side is held.
+// lean and move to show what each thumb is doing (styles: css/menus.css).
 
 /**
  * @param {object} o
@@ -30,14 +30,19 @@ export function createHud(o) {
   pauseBtn.addEventListener('click', () => { if (!held) o.onPause(); held = false; });
 
   let shownScore = -1;
-  let heldL = false, heldR = false;
+  let doingL = '–', doingR = '–';
+  /** Only touches the page when a pole starts doing something else. @param {HTMLElement} icon @param {string} doing */
+  function showPole(icon, doing) {
+    if (doing === '–') delete icon.dataset.do; else icon.dataset.do = doing;
+  }
 
   return {
     /**
-     * Each frame: the run score and which poles are held. Only touches the
+     * Each frame: the run score and what the poles are doing. Only touches the
      * page when something changed.
      * @param {number} run points this run
-     * @param {{ left: string, right: string }} poles held gesture per side ('–' = not held)
+     * @param {{ left: string, right: string, flip?: boolean }} poles what the skier's left and right pole are doing
+     *   ('–' = not held); with `flip` the skier's right pole is on the left of the screen
      */
     update(run, poles) {
       if (run !== shownScore) {
@@ -50,9 +55,9 @@ export function createHud(o) {
           score.classList.add('bump');
         }
       }
-      const l = poles.left !== '–', r = poles.right !== '–';
-      if (l !== heldL) { heldL = l; poleL.classList.toggle('held', l); }
-      if (r !== heldR) { heldR = r; poleR.classList.toggle('held', r); }
+      const l = poles.flip ? poles.right : poles.left, r = poles.flip ? poles.left : poles.right;
+      if (l !== doingL) { doingL = l; showPole(poleL, l); }
+      if (r !== doingR) { doingR = r; showPole(poleR, r); }
     },
     /** Shows or hides the tuning button (pause menu setting). @param {boolean} show */
     setTuningVisible(show) {
