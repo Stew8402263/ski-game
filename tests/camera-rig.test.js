@@ -106,6 +106,21 @@ describe('the camera through turns', () => {
     }
     expect(Math.abs(lookYaw(rig.camera))).toBeLessThan(1 * DEG);
   });
+  it('eases round to face the way the gondola goes, without spinning', () => {
+    const rig = rigFor(hill, 'behind'), s = createSkierState(hill.shape, 0, 0, 0), at = new THREE.Vector3();
+    let last = 0, fastest = 0;
+    for (let f = 0; f < 600; f++) {
+      // Hanging from the cabin: moved along uphill with no speed of its own.
+      s.vx = s.vy = s.vz = s.speed = 0;
+      s.x = f * 0.03; s.z = f * 0.1; s.y = s.z * 0.35 + 8; s.heading = 2.85;
+      rig.update(at.set(s.x, s.y, s.z), s, f ? 1 / 60 : 0);
+      const yaw = lookYaw(rig.camera);
+      if (f > 1) fastest = Math.max(fastest, Math.abs(wrap(yaw - last)) * 60);
+      last = yaw;
+    }
+    expect(Math.abs(wrap(last - 2.85))).toBeLessThan(3 * DEG);
+    expect(fastest).toBeLessThan(150 * DEG);
+  });
   it('takes the same path at 30, 60 and 120 frames per second', () => {
     for (const view of VIEWS) {
       /** @type {Record<number, THREE.Vector3[]>} */

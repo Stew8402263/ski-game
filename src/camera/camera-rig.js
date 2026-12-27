@@ -125,7 +125,7 @@ export function createCameraRig(slope, tuning, prefs) {
     const ahead = LOOK_AHEAD * (cut ? 0 : 1);
     const need = Math.max(
       clearPitch(groundAt, x, shot.y, z, aim.yaw, aim.pitch, base, c.clearance),
-      clearPitch(groundAt, x + s.vx * ahead, shot.y + Math.min(0, s.vy) * ahead, z + s.vz * ahead, aim.yaw, aim.pitch, base, c.clearance));
+      clearPitch(groundAt, x + s.vx * ahead, shot.y + Math.min(0, s.vy || 0) * ahead, z + s.vz * ahead, aim.yaw, aim.pitch, base, c.clearance));
     go(g.raise, Math.min(need, 1.45) - aim.pitch, c.raiseRate, dt);
     shot.yaw = aim.yaw;
     shot.pitch = aim.pitch + g.raise.value;
