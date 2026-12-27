@@ -1,8 +1,9 @@
 // The hidden Graphics Test panel: hold the pause button to open it. Shows how
 // fast the game draws and has an on/off switch for each graphics technique.
 // While the full panel is up the skier waits, so you can compare before and
-// after from one spot. "Ski" shrinks it to a small counter that stays up.
-import { TECHNIQUES, SKY_PRESETS, saveGraphics } from '../core/graphics.js';
+// after from one spot. Two tabs share it: the deep powder upgrade's switches,
+// and the rest. "Ski" shrinks it to a small counter that stays up.
+import { TECHNIQUES, POWDER_SWITCHES, SKY_PRESETS, saveGraphics } from '../core/graphics.js';
 import { QUALITY_LEVELS } from '../core/quality-steps.js';
 
 /** Seconds between updates of the numbers. */
@@ -23,21 +24,29 @@ export function createGraphicsTest(o) {
   const { graphics, stats } = o;
   const el = document.createElement('div');
   el.id = 'graphics-test';
-  const yes = TECHNIQUES.map((t) => `<div class="gt-row"><span>${t.label}${t.reload ? ' <i>restarts</i>' : t.id === 'rays' ? ' <i>needs Real sky</i>' : ''}</span>${t.ready
+  const yes = TECHNIQUES.map((t) => `<div class="gt-row" data-tab="${POWDER_SWITCHES.includes(t.id) ? 'powder' : 'base'}"><span>${t.label}${t.reload ? ' <i>restarts</i>' : t.id === 'rays' ? ' <i>needs Real sky</i>' : ''}</span>${t.ready
     ? `<button class="gt-switch" role="switch" data-tech="${t.id}" aria-label="${t.label}"><b></b></button>` : '<i>not built yet</i>'}</div>`).join('');
   el.innerHTML = `
-    <div class="gt-head"><span class="gt-title">Graphics Test</span><button data-act="ski">Ski</button><button data-act="close" aria-label="Close">✕</button></div>
+    <div class="gt-head"><div class="gt-seg gt-tabs"><button data-show="powder">Powder</button><button data-show="base">Graphics</button></div><button data-act="ski">Ski</button><button data-act="close" aria-label="Close">✕</button></div>
     <div class="gt-nums"></div>
     <div class="gt-body">
-      <div class="gt-row gt-quality"><span>Quality</span><div class="gt-seg">${QUALITY_LEVELS.map((q) => `<button data-quality="${q.id}">${q.label}</button>`).join('')}</div></div>
+      <div class="gt-row gt-quality" data-tab="base"><span>Quality</span><div class="gt-seg">${QUALITY_LEVELS.map((q) => `<button data-quality="${q.id}">${q.label}</button>`).join('')}</div></div>
       <div class="gt-row gt-sky"><span>Time of day</span><div class="gt-seg">${SKY_PRESETS.map((p) => `<button data-sky="${p.id}">${p.label}</button>`).join('')}</div></div>${yes}
     </div>
     <div class="gt-foot"><button data-act="copy">Copy results</button><button data-act="reset">Restart counting</button></div>`;
   document.body.appendChild(el);
   const body = /** @type {HTMLElement} */ (el.querySelector('.gt-body'));
+  /** @param {string} tab 'powder' or 'base' */
+  function show(tab) {
+    for (const r of el.querySelectorAll('[data-tab]')) /** @type {HTMLElement} */ (r).hidden = /** @type {HTMLElement} */ (r).dataset.tab !== tab;
+    for (const b of el.querySelectorAll('[data-show]')) b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.show === tab);
+    body.scrollTop = 0;
+    more();
+  }
   /** Fades the bottom edge while there's more to scroll to. */
   const more = () => body.classList.toggle('more', body.scrollTop + body.clientHeight < body.scrollHeight - 4);
   body.addEventListener('scroll', more, { passive: true });
+  show('powder');
   const nums = /** @type {HTMLElement} */ (el.querySelector('.gt-nums'));
   const pill = document.createElement('button');
   pill.id = 'graphics-pill';
@@ -111,6 +120,7 @@ export function createGraphicsTest(o) {
       refresh();
       if (tech?.reload) o.onRestart(); else o.onChange();
     }
+    if (b.dataset.show) show(b.dataset.show);
     if (b.dataset.act === 'close') set('closed');
     if (b.dataset.act === 'ski') { stats.reset(); set('pill'); }
     if (b.dataset.act === 'copy') copy();

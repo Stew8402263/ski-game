@@ -113,6 +113,9 @@ export function createMountain(scene, tuning, snowSurface, graphics) {
     heightfield: hf,
     lifts: [lift],
     trees,
+    /** Stones and boulders: x, z, y, size, yaw for each; buildings the same. */
+    rocks,
+    lodges,
     jumps: M.jumps,
     runMask,
     forestMask,

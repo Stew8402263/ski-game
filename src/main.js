@@ -391,7 +391,7 @@ function start() {
     __probeQuality: () => ({ fpsCap: upkeep.quality.fpsCap, ...upkeep.quality.settings, blurOn: look.blurOn, pixels: renderer.getPixelRatio() }),
     __probeRenderer: renderer, __probeUpkeep: upkeep,
     __probeScene: scene,
-    __probeFeel: feel,
+    __probeFeel: feel, __probeCarve: carve,
     __probePlay: play,
     __lifts: mountain?.lifts,
   });
