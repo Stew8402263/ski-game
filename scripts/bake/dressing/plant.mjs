@@ -97,6 +97,8 @@ export function plant(S, tiles, T, o, seed, lines, kickers, protectedAt) {
   /** @type {Planting} */ const out = { trees: [], rocks: [], scrub: [], dense: new Uint8Array(g.nx * g.nz) };
   const rocks = crowd();
   const area = (xMax - g.xMin) * (zMax - g.zMin);
+  // Beside the highest runs trees take after the ones already there, but none stands above this (3 m to spare: heights are read every 4 m).
+  const bareAbove = o.land.treeLine + o.land.treeLineFade + o.land.treeLineWander * 2 - 3;
 
   // Two small trees mark each kicker.
   kickers.forEach((K, i) => {
@@ -180,7 +182,7 @@ export function plant(S, tiles, T, o, seed, lines, kickers, protectedAt) {
       }
       size = Math.max(0.45, size);
       if (!free(cx, cz, size * 0.5) || trunks.room(cx, cz, gap, q) < gap - 1.6 || rocks.room(cx, cz, 3) < 2.5 || trunks.room(cx, cz, 1.7) < 1.2) continue;
-      if (S.slopeAt(cx, cz) > o.land.treeTooSteep) continue;
+      if (S.slopeAt(cx, cz) > o.land.treeTooSteep || S.high[S.at(cx, cz)] > bareAbove) continue;
       const high = S.high[m], laden = P.snowy * ease((high - P.snowyFrom) / (o.land.treeLine - P.snowyFrom)) * (1 + 1.2 * roughBumps(cx / 60, cz / 60, seed + 5, 1));
       const kind = chance() < like.snag * (1 + 2 * (1 - wood)) ? SNAG : chance() < laden ? SNOWY : PINE;
       out.trees.push(tree(cx, cz, size, kind));
