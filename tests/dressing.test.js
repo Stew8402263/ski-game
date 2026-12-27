@@ -74,7 +74,7 @@ describe('the saved dressing', () => {
     expect(fits(tiles, saved.tiles.nx, besideBits(dressingSettings.beside))).toBe(true);
     for (const name of TILES) expect(tiles.includes(tileIndex[name]), name).toBe(true);
   });
-  it('is good to ski: ways in and out, wide glades, clear landings, lines that work', () => {
+  it('is good to ski: ways in and out, wide glades, kickers that throw you, lines that work', () => {
     const r = checkDressing({
       S: surveyMountain(plain), planting: decodePlanting(saved, M.ground.grid), tiles, beside: besideBits(dressingSettings.beside),
       grid: { size: saved.tiles.size, nx: saved.tiles.nx, nz: saved.tiles.nz, xMin: M.hf.xMin, zMin: M.hf.zMin },
