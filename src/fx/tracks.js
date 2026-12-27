@@ -139,8 +139,8 @@ export function createTracks(scene, groundAt, grooves, tuning) {
         mark.strength += (eased.strength - mark.strength) * k;
       } else { mark.width = T.width; mark.gap = T.gap; mark.strength = 1; }
       stamp *= Math.exp(-moved / 1.2); // the landing's dent narrows within a few metres
-      wide = mark.width > WALL * 2.4;
-      const ragged = tuning && wide ? 0.12 : 0;
+      wide = !!tuning && mark.width > WALL * 2.4;
+      const ragged = wide ? 0.12 : 0;
       for (let ski = 0; ski < 2; ski++) {
         edges(at.x, at.z, px, pz, (ski ? 0.5 : -0.5) * mark.gap, mark.width * (1 + ragged * rough(pieces, ski)));
         addPiece(ends[ski], wide, strong * mark.strength);

@@ -135,9 +135,9 @@ describe('the drawn skier', () => {
     const step = 1 / 60;
     // A made-up flight: a full backflip while rising and falling, then straight on along the snow.
     const st = skier.state, up = new THREE.Vector3(0, 1, -0.3).normalize(), slopeQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
-    /** @type {THREE.Vector3[]} */
-    const path = [];
+    const off = new THREE.Vector3(), lastOff = new THREE.Vector3(), stand = up.clone().multiplyScalar(tuning.body.middleHeight);
     expect(s).toBeDefined();
+    let upsideDown = 0;
     for (let f = 0; f < 150; f++) {
       const t = Math.min(1, Math.max(0, (f - 30) / 80)), z = -f * 0.2, flying = f > 30 && f < 110;
       const snap = { ...st, x: 0, z, y: z * 0.3 + (flying ? 12 * t * (1 - t) : 0), airborne: flying, vz: -12, vy: -3.6, speed: 12.5, heading: 0, nx: up.x, ny: up.y, nz: up.z, ux: up.x, uy: up.y, uz: up.z };
@@ -145,19 +145,20 @@ describe('the drawn skier', () => {
       Object.assign(snap, { qx: q.x, qy: q.y, qz: q.z, qw: q.w });
       skier.restore(snap);
       skier.render(1, step);
-      path.push(hips());
+      // How far the hips are from riding straight above the feet's path.
+      off.copy(hips()).sub(stand).sub(new THREE.Vector3(0, snap.y, z));
+      if (f > 0) expect(off.distanceTo(lastOff), `frame ${f}`).toBeLessThan(0.04);
+      if (f > 50 && f < 108) expect(off.length(), `frame ${f}`).toBeLessThan(0.08); // turning about the feet it'd be 1.5 m
+      if (new THREE.Vector3(0, 1, 0).applyQuaternion(q).dot(up) < -0.9) upsideDown++;
+      lastOff.copy(off);
     }
-    for (let f = 2; f < path.length; f++) {
-      const bend = path[f].clone().add(path[f - 2]).addScaledVector(path[f - 1], -2).length();
-      // Turning about the feet instead, they'd whip round a circle.
-      expect(bend, `frame ${f}`).toBeLessThan(0.17);
-    }
+    expect(upsideDown).toBeGreaterThan(3);
   });
 
   it('eases a crooked touchdown straight instead of snapping', () => {
     const { skier, figure } = drawnSkier(flat(0)), s = skier.state;
     const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.45);
-    Object.assign(s, { airborne: true, y: 0.02, vy: -2, vz: -8, vx: 0, qx: tilt.x, qy: tilt.y, qz: tilt.z, qw: tilt.w, ux: 0, uy: tilt.w ** 2 - tilt.x ** 2, uz: 2 * tilt.x * tilt.w, wx: 0, wy: 0, wz: 0 });
+    Object.assign(s, { airborne: true, y: 0.3, vy: -2, vz: -8, vx: 0, qx: tilt.x, qy: tilt.y, qz: tilt.z, qw: tilt.w, ux: 0, uy: tilt.w ** 2 - tilt.x ** 2, uz: 2 * tilt.x * tilt.w, wx: 0, wy: 0, wz: 0 });
     const last = new THREE.Quaternion().copy(tilt), now = new THREE.Quaternion();
     let most = 0, landed = false;
     skier.step(1 / 120, noInput()); // (the first step only remembers the pose)
