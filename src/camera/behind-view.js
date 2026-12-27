@@ -1,43 +1,43 @@
 // The view from behind (the default): high up behind the skier, looking
 // steeply down the hill, so they travel up the screen. The rig turns it
 // slowly with the general direction of travel.
-import { orbitOffset, aimTilt } from './framing.js';
+
+/** @typedef {typeof import('../config/tuning.js').tuning['camBehind']} BehindTuning */
+/** @typedef {typeof import('../config/tuning.js').tuning['camFront']} FrontTuning */
 
 /**
- * @typedef {object} PoseInput
- * @property {import('three').Vector3} focus smoothed skier position
- * @property {number} yaw smoothed travel direction, radians
- * @property {number} scale zoom × layout distance scale
- * @property {number} pull extra metres from speed and big air
- * @property {number} slopeDeg how steeply the snow drops away ahead, degrees (smoothed)
- * @property {boolean} tall tall screen (upright) or wide (sideways)
- * @property {(x: number, z: number) => number} groundAt snow height
- */
-
-/**
- * @typedef {object} Pose
- * @property {import('three').Vector3} position where the camera wants to be
- * @property {import('three').Vector3} look the point it aims at
- * @property {number} tilt extra upward tilt after aiming, radians
+ * How a view frames the skier on a screen shape.
+ * @typedef {object} Frame
  * @property {number} fov vertical field of view, degrees
+ * @property {number} sx where the skier is drawn: 0 left .. 1 right
+ * @property {number} sy 0 top .. 1 bottom
+ * @property {number} slant degrees the travel runs off straight up or down the screen (+ = toward the right)
  */
 
 /**
- * @param {PoseInput} p
- * @param {typeof import('../config/tuning.js').tuning['camBehind']} c
- * @param {number} aimHeight metres above the skier's feet
- * @param {Pose} out
+ * The framing for a tall or a wide screen.
+ * @param {BehindTuning | FrontTuning} c @param {boolean} tall @param {Frame} out
  */
-export function behindPose(p, c, aimHeight, out) {
-  const fov = p.tall ? c.fovTall : c.fovWide;
-  // The look-down angle is measured from the snow, like GMA's, so steep and
-  // gentle slopes look the same; never past straight down.
-  const pitch = Math.min(c.maxPitchDeg, c.pitchDeg + p.slopeDeg);
-  const o = orbitOffset(p.yaw, pitch, c.distance * p.scale + p.pull);
-  out.position.set(p.focus.x + o.x, p.focus.y + o.y, p.focus.z + o.z);
-  out.look.copy(p.focus);
-  out.look.y += aimHeight;
-  out.tilt = aimTilt(p.tall ? c.skierTall : c.skierWide, fov);
-  out.fov = fov;
+export function viewFrame(c, tall, out) {
+  out.fov = tall ? c.fovTall : c.fovWide;
+  out.sy = tall ? c.skierTall : c.skierWide;
+  // Diagonal travel starts from the left of the middle, so there's more to see ahead.
+  out.sx = tall ? 0.5 : c.skierAcross;
+  out.slant = tall ? 0 : c.slantDeg;
+  return out;
+}
+
+/**
+ * Where the camera looks for a direction of travel: its yaw and look-down angle, radians.
+ * @param {number} travel general direction, radians
+ * @param {number} slopeDeg how steeply the snow drops away ahead
+ * @param {number} slantDeg
+ * @param {BehindTuning} c
+ * @param {{ yaw: number, pitch: number }} out
+ */
+export function behindAim(travel, slopeDeg, slantDeg, c, out) {
+  out.yaw = travel - (slantDeg * Math.PI) / 180;
+  // Steeper hills get a steeper look, so the snow ahead isn't seen edge-on.
+  out.pitch = (Math.min(c.maxPitchDeg, Math.max(c.minPitchDeg, c.pitchDeg + slopeDeg * c.slopeShare)) * Math.PI) / 180;
   return out;
 }

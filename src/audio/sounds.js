@@ -1,10 +1,12 @@
 // Sounds, all made in code from filtered noise and simple tones (no sound
-// files): wind that rises with speed, the hiss of carving skis, the scrape of
-// a skid or brake, a thump on landing and a tumble on a crash. Nothing plays
+// files) and kept quiet and natural: wind that rises with speed, the hiss of
+// skis on firm snow, their hush in powder, the scrape of a slide or a hard
+// stop, the hum of a rail, a soft thump on landing, the tick of a pole and a
+// tumble on a crash. Nothing plays
 // until the first tap has started the audio (see unlock.js). If the game stops
 // drawing (paused, map open, app hidden) the loops fade out by themselves.
 import { getAudioContext } from './unlock.js';
-import { speedLevel, clamp01, landingLoudness } from '../fx/feel-math.js';
+import { speedLevel, snowSounds, landingLoudness } from '../fx/feel-math.js';
 
 /** Seconds the loops take to follow a change in speed. */
 const SMOOTH = 0.08;
@@ -16,6 +18,7 @@ export function createSounds(tuning) {
   /** @type {ReturnType<typeof build> | null} */
   let g = null;
   let lastUpdate = 0;
+  const snow = { hiss: 0, hush: 0, scrape: 0 };
 
   /** @param {AudioContext} ctx */
   function build(ctx) {
@@ -57,7 +60,7 @@ export function createSounds(tuning) {
     const lfoDepth = gain(0);
     lfo.connect(lfoDepth).connect(gust.gain);
     lfo.start();
-    // Carving: a bright hiss. Skidding: a rougher, lower scrape.
+    // Firm snow: a bright hiss. Powder: a low, soft hush. Sliding: a rougher scrape.
     const skiSrc = loop(0.73);
     const carveFilter = filter('bandpass', 3000, 0.7);
     const carveGain = gain(0);
@@ -66,7 +69,18 @@ export function createSounds(tuning) {
     const skidGain = gain(0);
     skiSrc.connect(skidFilter).connect(skidGain).connect(master);
 
-    return { ctx, master, noise, windFilter, windGain, lfoDepth, carveFilter, carveGain, skidFilter, skidGain, filter, gain };
+    const hushFilter = filter('lowpass', 500, 0.4);
+    const hushGain = gain(0);
+    skiSrc.connect(hushFilter).connect(hushGain).connect(master);
+    // A rail or box: a thin, hollow hum with a little grit.
+    const railFilter = filter('bandpass', 1500, 7);
+    const railLow = filter('bandpass', 420, 4);
+    const railGain = gain(0);
+    skiSrc.connect(railFilter).connect(railGain);
+    skiSrc.connect(railLow).connect(railGain);
+    railGain.connect(master);
+
+    return { hushFilter, hushGain, railFilter, railGain, ctx, master, noise, windFilter, windGain, lfoDepth, carveFilter, carveGain, skidFilter, skidGain, filter, gain };
   }
 
   /** Builds the sound graph once audio has been unlocked by a tap. */
@@ -104,12 +118,16 @@ export function createSounds(tuning) {
     glide(a.windFilter.frequency, 250 + 1100 * wind);
     glide(a.lfoDepth.gain, wind * t.windGusts * 0.8, 0.3);
     const onSnow = skiing && !s.airborne && s.rail < 0 && s.fallTimer <= 0;
-    const carve = onSnow ? speedLevel(s.speed, 0.5, t.carveFull, 0.8) * (1 - 0.6 * s.skid) : 0;
-    glide(a.carveGain.gain, carve * t.carve);
-    glide(a.carveFilter.frequency, 1800 + 2600 * carve);
-    const scrape = onSnow ? clamp01(Math.max(s.skid * s.sideSpeed / 6, s.brake * s.speed / 6)) : 0;
-    glide(a.skidGain.gain, scrape * t.skid * 1.6);
-    glide(a.skidFilter.frequency, 600 + 700 * scrape);
+    if (onSnow) snowSounds(s, t, snow); else snow.hiss = snow.hush = snow.scrape = 0;
+    glide(a.carveGain.gain, snow.hiss * t.carve);
+    glide(a.carveFilter.frequency, 1700 + 2300 * snow.hiss);
+    glide(a.hushGain.gain, snow.hush * t.powder);
+    glide(a.hushFilter.frequency, 260 + 420 * snow.hush);
+    glide(a.skidGain.gain, snow.scrape * t.skid);
+    glide(a.skidFilter.frequency, 600 + 700 * snow.scrape - 250 * s.powder);
+    const rail = skiing && s.rail >= 0 ? speedLevel(s.speed, 0.5, 16, 0.7) : 0;
+    glide(a.railGain.gain, rail * t.rail);
+    glide(a.railFilter.frequency, 1100 + 900 * rail);
   }
 
   /**
@@ -149,14 +167,31 @@ export function createSounds(tuning) {
     osc.stop(at + length + 0.05);
   }
 
-  /** @param {number} airTime seconds in the air */
-  function landing(airTime) {
-    const t = tuning.sound;
-    if (!ready() || t.enabled < 0.5 || !g) return;
-    const v = landingLoudness(airTime) * t.landing;
-    const now = g.ctx.currentTime;
-    noiseHit(now, 0.18, 900, 0.9 * v); // the crunch of snow
-    drop(now, 110, 45, 0.22, 0.9 * v); // the thud
+  /** True when a one-off sound may play. */
+  const mayPlay = () => ready() !== null && tuning.sound.enabled >= 0.5;
+
+  /** Skis coming down. @param {number} impact speed into the slope, m/s @param {number} [powder] 0..1 softer and duller */
+  function landing(impact, powder = 0) {
+    if (!mayPlay() || !g || impact < 0.8) return;
+    const v = landingLoudness(impact) * tuning.sound.landing, now = g.ctx.currentTime, soft = 1 - 0.4 * powder;
+    noiseHit(now, 0.16 + 0.12 * powder, 900 - 500 * powder, 0.7 * v); // the crunch of snow
+    drop(now, 100, 45, 0.2, 0.8 * v * soft); // the thud
+  }
+
+  /** Skis touching down on a rail or box. */
+  function tap() {
+    if (!mayPlay() || !g) return;
+    const v = tuning.sound.landing, now = g.ctx.currentTime;
+    drop(now, 520, 300, 0.09, 0.16 * v);
+    noiseHit(now, 0.05, 2600, 0.25 * v);
+  }
+
+  /** A pole tip going into the snow. */
+  function push() {
+    if (!mayPlay() || !g) return;
+    const v = tuning.sound.push, now = g.ctx.currentTime;
+    noiseHit(now, 0.05, 3200, 0.35 * v); // the tick
+    noiseHit(now + 0.05, 0.16, 1100, 0.3 * v); // and the shove
   }
 
   /** @param {number} strength 0..1 */
@@ -181,5 +216,5 @@ export function createSounds(tuning) {
     if (document.hidden && g) g.master.gain.setValueAtTime(0, g.ctx.currentTime);
   });
 
-  return { update, landing, crash };
+  return { update, landing, crash, tap, push };
 }
