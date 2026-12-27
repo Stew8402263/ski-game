@@ -1,6 +1,6 @@
 // Pictures of the skier in the middle of turns: tracks, spray and snow up
 // close, always the same moment (checks only). Only the last frames are drawn.
-//   node scripts/graphics/turns.mjs <outdir> [--spots=powder,run] [--views=mountain,chase] [--layouts=inner-sideways] [--dsf=1] [--graphics=carve:0,skyPreset:golden] [--tuning={"powder.carveDepth":30}]
+//   node scripts/graphics/turns.mjs <outdir> [--spots=powder,run] [--views=behind,front] [--layouts=inner-sideways] [--dsf=1] [--graphics=carve:0,skyPreset:golden] [--tuning={"powder.carveDepth":30}]
 import fs from 'node:fs';
 import path from 'node:path';
 import { LAYOUTS, serveRepo, launch, openPage, waitFor, advance, flags } from '../look/browser.mjs';
@@ -18,7 +18,7 @@ for (const pair of (opts.graphics || '').split(',').filter(Boolean)) {
   graphics[k] = v === '0' ? false : v === '1' ? true : v;
 }
 const layouts = /** @type {(keyof typeof LAYOUTS)[]} */ (opts.layouts === 'all' ? Object.keys(LAYOUTS) : (opts.layouts || 'inner-sideways').split(','));
-const jobs = layouts.flatMap((layout) => (opts.spots || 'powder,run').split(',').flatMap((spot) => (opts.views || 'mountain,chase').split(',').map((view) => ({ layout, spot, view }))));
+const jobs = layouts.flatMap((layout) => (opts.spots || 'powder,run').split(',').flatMap((spot) => (opts.views || 'behind,front').split(',').map((view) => ({ layout, spot, view }))));
 const server = await serveRepo(), browser = await launch();
 let failed = false;
 

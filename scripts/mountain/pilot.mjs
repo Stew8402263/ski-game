@@ -18,7 +18,7 @@ export function createPilot(line) {
     get done() { return at >= line.length - 2; },
     /**
      * Which thumb to hold: -1 left, 1 right, 0 none.
-     * @param {{ x: number, z: number, speed: number, heading: number, airborne: boolean, switch: boolean }} s
+     * @param {{ x: number, z: number, speed: number, heading: number, turnRate: number, airborne: boolean, switch: boolean }} s
      */
     steer(s) {
       let best = Infinity, near = at;
@@ -32,7 +32,8 @@ export function createPilot(line) {
       while (j + 1 < line.length && Math.hypot(line[j].x - s.x, line[j].z - s.z) < ahead) j++;
       if (s.airborne) { side = 0; return 0; }
       const want = Math.atan2(line[j].x - s.x, -(line[j].z - s.z));
-      const err = wrap(want - s.heading - (s.switch ? Math.PI : 0));
+      // Allow for the turn carrying on a moment after letting go, as a person does.
+      const err = wrap(want - s.heading - (s.switch ? Math.PI : 0) - 0.2 * s.turnRate);
       // Press when clearly off line, let go once nearly back on it.
       if (side && (Math.sign(err) !== side || Math.abs(err) < 0.02)) side = 0;
       if (!side && Math.abs(err) > 0.07) side = Math.sign(err);

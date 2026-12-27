@@ -201,7 +201,7 @@ export function createPuffs(scene, tuning, heightAt, amountOf) {
       const dx = flown(data[d + VX], 0, P.drag, t), dz = flown(data[d + VZ], 0, P.drag, t), across = data[d + SIZE] * swollen(t, P), gx = data[d + GX], gz = data[d + GZ];
       // Settles on the snow, a little sunk into it.
       const snow = data[d + GROUND] + dx * gx + dz * gz;
-      const y = Math.max(snow + across * 0.2, data[d + Y] + flown(data[d + VY], tuning.physics.gravity * P.weight, P.drag, t));
+      const y = Math.max(snow + across * 0.2, data[d + Y] + flown(data[d + VY], tuning.sim.gravity * P.weight, P.drag, t));
       if (pass === PUFF) {
         pos.setXYZW(c, data[d + X] + dx, y, data[d + Z] + dz, across);
         dir.setXYZ(c, snow, gx, gz);
@@ -273,7 +273,7 @@ export function createPuffs(scene, tuning, heightAt, amountOf) {
       u.uTop.value = Math.max(1.05, P.whitest);
       readLights();
       place(dt);
-      chunks.update(dt, tuning.physics.gravity, P.color, P.bright);
+      chunks.update(dt, tuning.sim.gravity, P.color, P.bright);
     },
   };
   mesh.userData.puffs = { data, live, F, burst: puffs.burst }; // for scripts/graphics/grounding.mjs

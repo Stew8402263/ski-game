@@ -17,7 +17,7 @@ import { kickerList, kickerHeight } from './kickers.js';
  * @property {{ start: number, end: number }} bumpy where the mogul section is, as distances down the run
  * @property {number[]} rollers distances down the run of each roller
  * @property {import('./kickers.js').Kicker[]} kickers the jumps on the run
- * @property {import('../skier/air.js').Tree[]} [trees] trees, for spin taps (filled in by slope.js)
+ * @property {import('../motion/state.js').Tree[]} [trees] trees, for spin taps (filled in by slope.js)
  * @property {import('./park.js').RailFeature[]} [rails] park rails and boxes (filled in by slope.js)
  */
 

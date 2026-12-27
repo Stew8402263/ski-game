@@ -101,7 +101,7 @@ export function createStrips(tuning) {
 
     /**
      * Before each frame's track: if Rewind took the skier back, the track past there goes.
-     * @param {import('../../skier/physics.js').SkierState} s @param {number} time @param {boolean} active false during Rewind's playback or a lift ride
+     * @param {import('../../motion/state.js').SkierState} s @param {number} time @param {boolean} active false during Rewind's playback or a lift ride
      * @returns {number} how many pieces of the old ribbon had been laid by then, or -1
      */
     retrace(s, time, active) {
@@ -129,7 +129,7 @@ export function createStrips(tuning) {
 
     /**
      * Lays track up to the skier, on the snow.
-     * @param {{ x: number, z: number }} at the skier, as drawn @param {import('../../skier/physics.js').SkierState} s
+     * @param {{ x: number, z: number }} at the skier, as drawn @param {import('../../motion/state.js').SkierState} s
      * @param {number} time seconds @param {(x: number, z: number) => number} groundAt
      */
     lay(at, s, time, groundAt) {
@@ -168,7 +168,7 @@ export function createStrips(tuning) {
 
     /**
      * After each frame of ordinary skiing: remembers it for Rewind.
-     * @param {import('../../skier/physics.js').SkierState} s @param {number} time @param {number} ribbon pieces of the old ribbon laid so far
+     * @param {import('../../motion/state.js').SkierState} s @param {number} time @param {number} ribbon pieces of the old ribbon laid so far
      */
     note(s, time, ribbon) {
       wasAir = s.airborne;

@@ -56,13 +56,13 @@ async function hitches() {
   await frames(page, 'gondola arrives', 20);
   await page.evaluate(() => document.getElementById('cam-btn')?.click());
   await frames(page, 'camera switch', 5);
-  const chase = await run({ line: routeLine(Object.keys(ROUTES)[1]), what: 'Chase view', limit: opts.long ? 60 : 30, from: true });
+  const chase = await run({ line: routeLine(Object.keys(ROUTES)[1]), what: 'Front view', limit: opts.long ? 60 : 30, from: true });
   // Dropped onto its head: a real crash, the tumble, and getting up again.
   const crash = await page.evaluate(() => {
     const w = /** @type {any} */ (window);
     w.__probePlay.goTo(60, -230);
     const s = w.__probe();
-    Object.assign(s, { y: s.y + 8, vx: 0, vy: 0, vz: -14, airborne: true, airTime: 0.3, qx: 1, qy: 0, qz: 0, qw: 0 });
+    Object.assign(s, { y: s.y + 8, vx: 0, vy: 0, vz: -14, airborne: true, tricked: true, airTime: 0.3, qx: 1, qy: 0, qz: 0, qw: 0 });
     let down = 0;
     for (let i = 0; i < 300; i++) { w.__frame('crash'); if (w.__probe().fallTimer > 0) down++; }
     return down;
@@ -219,7 +219,7 @@ async function levels() {
     const { page, close } = await open(name, { dsf: opts.out ? 1 : 2, graphics: { quality } });
     await page.evaluate(start);
     const out = [];
-    for (const [spot, x, z, view] of /** @type {const} */ ([['trees', 60, -230, 'mountain'], ['cliff', -150, -205, 'chase'], ['wide', 0, -460, 'chase']])) {
+    for (const [spot, x, z, view] of /** @type {const} */ ([['trees', 60, -230, 'behind'], ['cliff', -150, -205, 'front'], ['wide', 0, -460, 'front']])) {
       await page.evaluate((px, pz, v, wide) => {
         const w = /** @type {any} */ (window), b = /** @type {HTMLElement} */ (document.getElementById('cam-btn'));
         if (b.dataset.view !== v) b.click();

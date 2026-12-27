@@ -82,9 +82,11 @@ export function createTuningPanel(opts) {
   }
   gui.add(actions, 'close').name('✕ Close panel');
 
-  function copyValues() {
+  /** @param {() => void} [copied] called when it worked */
+  function copyValues(copied) {
     const text = JSON.stringify({ version, changed: valuesForCopy(changedValues(tuning, defaults, ranges), ranges) }, null, 2);
     const done = () => {
+      copied?.();
       copyCtl.name('✅ Copied!');
       setTimeout(() => copyCtl.name('📋 Copy values'), 1500);
     };
@@ -117,8 +119,10 @@ export function createTuningPanel(opts) {
   return {
     get open() { return open; },
     setOpen,
-    /** Shows values changed elsewhere (e.g. sensitivity in the pause menu). */
+    /** Shows values changed elsewhere (the big sliders in the pause menu). */
     refresh() { for (const c of gui.controllersRecursive()) c.updateDisplay(); },
+    /** Copies every changed number, ready to paste. */
+    copy: copyValues,
     /** Saves the changed values on the phone. */
     persist,
   };

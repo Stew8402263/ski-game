@@ -1,5 +1,5 @@
 // Saving and loading tuning values. Values are stored by their path, like
-// "turning.turnRate", so renaming or removing a number never breaks old saves.
+// "turn.gentleRate", so renaming or removing a number never breaks old saves.
 
 const STORAGE_KEY = 'ski-game-tuning';
 
@@ -7,7 +7,7 @@ const STORAGE_KEY = 'ski-game-tuning';
 
 /**
  * @param {any} obj
- * @param {string} path like "turning.turnRate"
+ * @param {string} path like "turn.gentleRate"
  * @returns {unknown}
  */
 export function getPath(obj, path) {

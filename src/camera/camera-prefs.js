@@ -1,8 +1,8 @@
-// Remembers the camera view (Mountain or Chase) and zoom (far or near) on the phone.
+// Remembers the camera view (behind or in front) and zoom (far or near) on the phone.
 
 const STORAGE_KEY = 'ski-game-camera';
 
-/** @typedef {'mountain' | 'chase'} CameraView */
+/** @typedef {'behind' | 'front'} CameraView */
 /** @typedef {'far' | 'near'} CameraZoom */
 /** @typedef {{ view: CameraView, zoom: CameraZoom }} CameraPrefs */
 
@@ -13,16 +13,16 @@ function defaultStorage() {
 
 /**
  * Loads the saved choices. Anything missing or broken falls back to
- * Mountain view, far zoom.
+ * the view from behind, far zoom (so do the old Mountain and Chase views).
  * @param {Pick<Storage, 'getItem'> | null} [storage]
  * @returns {CameraPrefs}
  */
 export function loadCameraPrefs(storage = defaultStorage()) {
   /** @type {CameraPrefs} */
-  const prefs = { view: 'mountain', zoom: 'far' };
+  const prefs = { view: 'behind', zoom: 'far' };
   try {
     const saved = JSON.parse(storage?.getItem(STORAGE_KEY) || 'null');
-    if (saved?.view === 'chase') prefs.view = 'chase';
+    if (saved?.view === 'front') prefs.view = 'front';
     if (saved?.zoom === 'near') prefs.zoom = 'near';
   } catch { /* broken save: keep the defaults */ }
   return prefs;

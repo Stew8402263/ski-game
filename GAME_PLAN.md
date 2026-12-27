@@ -65,15 +65,18 @@ The left half of the screen is your left ski pole and the right half is your rig
 | Action | Touch (from GMA’s help screens) |
 | --- | --- |
 | Get speed | Tap left, right, left, right quickly. Finding the rhythm gives quick acceleration |
-| Turn | Press and hold one side. Don’t swipe |
+| Turn | Press and hold one side. Don’t swipe. It builds smoothly while you hold |
 | Sharp turn | Drag one side outward |
-| Brake | Pull down on either side |
-| Jump | Tap both sides at the same time. Jumping right at the lip goes farther |
+| Drift turn | Pull one side inward: the skis swing sideways, spray and slow you down |
+| Brake | Pull down on either side. A short pull trims speed; holding it stops you |
+| Jump | Tap both sides at the same time. Jumping just before the lip goes farthest |
 | Switch back to forwards | While skiing backwards, pull either side down |
 | Rewind | Rewind button: jumps back a few seconds, as often as you like |
 | Zoom | Tap the skier to toggle the camera distance |
 | Switch camera view | Camera button in a top corner (our addition) |
 | Pause | Pause button |
+
+Left and right are the skier’s own. “Flip left and right” in the pause menu swaps them. A thumb held through a takeoff or a landing does nothing until you move it on purpose or lift it.
 
 These controls come from GMA’s in-game help screens, which go in reference/gma/. If anything here differs from those screenshots, the screenshots win.
 
@@ -84,13 +87,13 @@ In the air you drag the pole zones to start a trick and hold it as long as you l
 | Trick | Gesture in the air |
 | --- | --- |
 | Flip (back or front) | Drag both sides up or down. Move them inward or outward during the flip for style |
-| Spin | Drag one or both sides to the side. Using both spins faster |
+| Spin | Press and hold one side. Dragging it outward starts and spins faster; both sides the same way is fastest |
 | Roll | One side up, the other down |
 | Rodeo and Misty | One side outward, the other up or down |
 | Cork spin | While spinning with both sides, move one up or down |
 | Off-axis flip | While flipping, drag one or both sides to the side |
 | Shifty | Drag either side down |
-| Long jump | Drag both sides outward to fly farther, or inward to land sooner |
+| Grabs | Both sides outward (also flies a little farther) or both inward (also lands a little sooner) |
 | Align landing | Press and hold both sides without dragging; the skier slowly lines up with the landing |
 | Press (advanced) | Just before landing, hold both sides up or down. Lets you chain tricks for big multipliers |
 | Spin tap (advanced) | Clip a tree in the landing with only your ski tip while holding both sides down, for an extra quick spin |
@@ -99,35 +102,36 @@ In the air you drag the pole zones to start a trick and hold it as long as you l
 - **Combos:** different tricks chained on one jump add ×0.5 to the multiplier for each extra trick.
 - **Repeats:** doing the same trick on back-to-back jumps scores half.
 - **Names:** a popup names the trick, such as “Switch 540 + Backflip”.
-- **Landing:** skis must land close to flat and lined up with your direction of travel, forwards or backwards. Grades are Perfect, Good, Sketchy and Crash. A Perfect landing gives a small speed boost.
-- **Crashes:** landing sideways, upside down or way off-angle is an “edge cut” or “bad landing”. The skier tumbles. Tap Rewind to jump back a few seconds, or wait to respawn on the run.
+- **Landing:** judged on how the skis line up with the snow (within about 30 degrees, forwards or backwards) and how hard you hit *into* the slope. Steep landings are smooth, flat ones are harsh. Grades are Perfect, Good, Sketchy and Crash. Sketchy wobbles and slows you.
+- **Crashes:** only from landing sideways or upside down, an extreme impact, or a hard hit on a tree or rock. The skier tumbles down the slope and the skis can come off. One tap on the big Rewind button goes back to just before it, or wait and the skier gets up.
 
 ### Switch skiing
 
 The skier can ride backwards, and it should feel as natural as riding forwards.
 
 - You go switch by landing backwards after a 180, 540 or 900. To ski forwards again, pull either side down.
-- Steering always follows the screen, never the way the skier faces. Riding switch never makes the controls feel reversed.
+- Riding switch never reverses the controls: left still goes left.
 - The skier model faces backwards and looks over its shoulder.
 - Takeoffs and landings can be switch. Those tricks get “Switch” in the name and a score bonus (×1.25 to start, tunable).
 
 ### How the skiing feels
 
-The physics are “arcade-real”: simple enough to tune by feel, real enough that slopes and speed make sense.
+Calm, smooth and weighty, never twitchy. The slope gives the speed; there is no forward button. When realism and GMA’s feel disagree, GMA’s feel wins.
 
-- Steeper slopes are faster. Air drag sets a top speed.
-- At speed, turns are smooth carved arcs that keep your speed. Sharp turns and braking skid, scrub speed and throw snow spray.
-- Turning gets a little slower at high speed, so you can’t snap sideways at full speed.
-- Going uphill slows you down. On flat ground you push with your poles (alternating taps).
-- Turning hard into a steep slope or landing badly catches an edge and crashes you.
+- The skis steer the skier’s momentum; nothing ever turns the skier’s path in an instant. The slope is averaged along the skis, so small bumps don’t jitter.
+- **Three turns:** a gentle turn is a clean arc that keeps almost all your speed. A sharp turn is tighter, skids a little and costs some. A drift slides sideways with heavy spray and slows you a lot.
+- Turning across the hill slows you naturally. Going faster makes turns wider.
+- Groomed snow is fast and grippy; powder is softer, slower and floatier.
+- Pushing with the poles helps from a standstill and on flats, and does nothing at high speed.
+- Light contact with trees and rocks slows or turns you aside. Only hard hits crash. Turning hard never makes you fall.
 
 ### Cameras
 
 Two camera views, switched with a button, plus GMA’s zoom: tap the skier to toggle the camera distance. The game remembers your choices.
 
-- **Mountain view (default, GMA-style):** a high bird’s-eye angle that follows smoothly, turns gently with your direction of travel, and pulls back a bit at high speed.
-- **Chase view:** low and behind the skier, looking where you’re going. When you ride switch it stays behind your direction of travel.
-- **Both:** no jitter, smooth through jumps and crashes, and framed to suit each screen shape on the iPhone Duo.
+- **Behind (default, GMA-style):** high up behind the skier, looking steeply down the hill, so the mountain looks like a miniature.
+- **In front:** high up and downhill, looking back up the mountain, so the skier travels down the screen. The skier’s left is on the right of the screen here.
+- **Both:** turn slowly with your general direction and ignore single turns, ease out a little with speed and big jumps, keep the landing in view, never shake, and are framed to suit each screen shape on the iPhone Duo.
 
 ### The mountain: Juniper Peak
 
@@ -158,7 +162,7 @@ The game first used a recreation of Snowbird. **That was removed on purpose in D
 
 - **While skiing:** GMA’s layout, with Rewind top left, the map top right, and see-through ski-pole icons marking the left and right touch zones. Trick and score popups (like “30p +5m Rail”), the landing grade, and our camera and pause buttons.
 - **Piste map:** like GMA’s, a 3D tabletop model of the mountain cut out as a block. Areas you’ve explored show as snow and the rest stays dark rock-brown, with the gondola line, run names, hidden spots you’ve found, and your records (highest drop, longest jump) pinned where they happened.
-- **Pause menu:** resume, camera view, control sensitivity, tuning panel on or off, and restart at the top.
+- **Pause menu:** resume, camera view, tuning panel on or off, restart at the top, and “Controls & feel”: ten big sliders for the movement and camera, Flip left and right, Reset and Copy settings.
 - **Saved on your phone:** settings, discovered spots and best scores.
 
 ### Not in this version
@@ -271,12 +275,13 @@ ski-game/
     main.js             starts the game
     core/               game loop, screen manager, saving
     input/              touches become pole actions
-    skier/              skier physics, states, switch
+    motion/             how the skier moves: one shared state, then snow, air, rails, crashes, rewind
+    skier/              draws the skier: lean, absorb, tumble
     tricks/             trick detection, names, scoring, landings
     world/              the mountain (mountain/layout.js says where everything is), park, gondola
-    camera/             mountain view and chase view
+    camera/             the views from behind and in front
     ui/                 HUD, menus, trail map, debug overlay, error box
-    config/tuning.js    every feel number in one place
+    config/tuning.js    every feel number in one place (movement in tuning-feel.js)
   scripts/mountain/     robot skiers that check every route (not part of the game)
   tests/                physics, trick and mountain tests (not part of the game)
 ```
@@ -341,6 +346,8 @@ I'm a beginner. I don't read code, I have no computer, and I work only from an i
 ```
 
 ## Milestone prompts
+
+These are the prompts as first used. Version 0.20.0 replaced some of what they ask for: edge catches, the chase camera and camera shake are gone, and must not come back.
 
 Paste each prompt into a new session in the Code tab, with `ski-game` picked and the permission mode set to **Plan**. If the plan looks wrong, say what to change before you approve it. Publish, tick the checklist on your phone, and make sure the final round is published before the next milestone.
 

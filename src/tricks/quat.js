@@ -132,9 +132,3 @@ export function slerp(a, b, k) {
   const sb = Math.sin(k * th) / Math.sin(th);
   return { x: a.x * sa + bx * sb, y: a.y * sa + by * sb, z: a.z * sa + bz * sb, w: a.w * sa + bw * sb };
 }
-
-/** Angle between two orientations, radians. @param {Quat} a @param {Quat} b */
-export function angleBetween(a, b) {
-  const d = Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w);
-  return 2 * Math.acos(Math.min(1, d));
-}

@@ -1,5 +1,5 @@
 // The camera button (top right, next to the tuning button): switches between
-// Mountain view and Chase view. Its icon shows the view you're in.
+// the views from behind and in front. Its icon shows the view you're in.
 
 /**
  * @param {object} opts
@@ -11,7 +11,7 @@ export function createCameraButton(opts) {
   function refresh() {
     const view = opts.getView();
     btn.dataset.view = view;
-    btn.setAttribute('aria-label', view === 'mountain' ? 'Camera: Mountain view' : 'Camera: Chase view');
+    btn.setAttribute('aria-label', view === 'behind' ? 'Camera: behind you' : 'Camera: in front of you');
   }
   btn.addEventListener('pointerdown', (e) => e.stopPropagation());
   btn.addEventListener('click', () => {

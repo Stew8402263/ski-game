@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createExplored, recordJump, loadSecrets, saveSecrets } from '../src/world/mountain/explore.js';
-import { treeHit, crashIntoTree, treesAround } from '../src/skier/obstacles.js';
-import { createSkierState } from '../src/skier/physics.js';
+import { touching, hitObstacles, treesAround } from '../src/motion/snow/obstacles.js';
+import { createSkierState } from '../src/motion/state.js';
 import { planeTerrain } from '../src/world/terrain-shape.js';
 import { tuningDefaults } from '../src/config/tuning.js';
 
@@ -82,22 +82,27 @@ describe('trees', () => {
   it('hits a trunk at ground level, not when flying over the top', () => {
     const terrain = planeTerrain(0);
     const s = createSkierState(terrain, 0.2, -10);
-    expect(treeHit(s, [tree])).toBe(tree);
+    expect(touching(s, [tree], t().bump)).not.toBe(null);
     s.y = 5;
-    expect(treeHit(s, [tree])).toBe(null);
+    expect(touching(s, [tree], t().bump)).toBe(null);
     const far = createSkierState(terrain, 3, -10);
-    expect(treeHit(far, [tree])).toBe(null);
+    expect(touching(far, [tree], t().bump)).toBe(null);
   });
-  it('a crash stops you beside the tree, lying in the snow', () => {
-    const terrain = planeTerrain(0);
+  it('a light touch only nudges you round; a hard hit crashes', () => {
+    const terrain = { ...planeTerrain(0), trees: [tree] };
     const tun = t();
-    const s = createSkierState(terrain, 0.2, -10);
-    s.vx = 0; s.vz = -12;
-    crashIntoTree(s, tree, terrain, tun);
-    expect(Math.hypot(s.x - tree.x, s.z - tree.z)).toBeGreaterThan(tree.trunk);
-    expect(Math.abs(s.vz)).toBeLessThanOrEqual(12 * tun.trees.keepSpeed + 1e-9);
-    expect(s.fallTimer).toBeGreaterThan(0);
-    expect(s.landed?.grade).toBe('Crash');
+    const soft = createSkierState(terrain, 0.2, -9.6);
+    soft.vz = -tun.bump.softSpeed * 0.6;
+    expect(hitObstacles(soft, terrain, tun)).toBe(false);
+    expect(soft.fallTimer).toBe(0);
+    expect(soft.bump).toBeGreaterThan(0);
+    const hard = createSkierState(terrain, 0.1, -9.6);
+    hard.vz = -(tun.bump.crashSpeed + 6);
+    expect(hitObstacles(hard, terrain, tun)).toBe(true);
+    expect(Math.hypot(hard.x - tree.x, hard.z - tree.z)).toBeGreaterThan(tree.trunk);
+    expect(hard.fallTimer).toBeGreaterThan(0);
+    expect(hard.crash?.cause).toBe('tree');
+    expect(hard.landed?.grade).toBe('Crash');
   });
   it('reads trees from either kind of world', () => {
     const list = [tree];

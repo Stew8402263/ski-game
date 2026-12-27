@@ -40,7 +40,7 @@ export const stillMove = () => ({ carve: 0, smear: 0, push: 0, impact: 0 });
 
 /**
  * Reads the skier's state.
- * @param {Pick<import('../../skier/physics.js').SkierState, 'turnRate' | 'sideSpeed' | 'brake' | 'fallTimer' | 'heading' | 'vx' | 'vz'>} s
+ * @param {Pick<import('../../motion/state.js').SkierState, 'turnRate' | 'sideSpeed' | 'brake' | 'fallTimer' | 'heading' | 'vx' | 'vz'>} s
  * @param {number} drop how much lower the snow is on the skier's right than on their left, per metre
  * @param {CarveTuning} C @param {Move} out
  */

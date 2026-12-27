@@ -46,7 +46,7 @@ function ski(/** @type {number} */ frame, /** @type {number} */ until) {
     const n = w.__probe(), ground = w.__probeGround(n.x, n.z), at = `${Math.round(-n.x)},${Math.round(-n.z)}`;
     r.top = Math.max(r.top, n.speed);
     r.crashed = n.fallTimer > 0;
-    if (r.crashed && !crashedBefore) r.log.push(`crash (${n.hitTree || n.crashed ? 'landing or tree' : 'edge'}) at ${at} after ${r.time.toFixed(0)} s`);
+    if (r.crashed && !crashedBefore) r.log.push(`crash at ${at} after ${r.time.toFixed(0)} s`);
     if (n.y < ground - 0.3) r.log.push(`UNDER THE SNOW at ${at}`);
     if (n.airborne && !wasAir) r.air = { x: n.x, y: n.y, z: n.z };
     if (!n.airborne && wasAir) {

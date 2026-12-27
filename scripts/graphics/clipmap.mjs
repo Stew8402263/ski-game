@@ -81,7 +81,7 @@ async function inGame(name) {
   await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#start-screen .menu-btn.primary')).click());
   let worst = 0, seen = 0, where = '', most = 0;
   // Across and down: the summit, the cliff, a jump, the park, the lower runs.
-  for (const view of ['chase', 'mountain']) for (const [across, down] of [[0, 10], [150, 205], [102, 646], [-90, 545]]) {
+  for (const view of ['front', 'behind']) for (const [across, down] of [[0, 10], [150, 205], [102, 646], [-90, 545]]) {
     await page.evaluate((v, x, z) => {
       const w = /** @type {any} */ (window), btn = /** @type {HTMLElement} */ (document.getElementById('cam-btn'));
       w.__skipDraw = true;

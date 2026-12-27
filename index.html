@@ -88,8 +88,8 @@
       display: flex; align-items: center; justify-content: center; touch-action: manipulation;
     }
     #cam-btn svg { width: 30px; height: 30px; }
-    #cam-btn .cam-mountain, #cam-btn .cam-chase { display: none; }
-    #cam-btn[data-view="mountain"] .cam-mountain, #cam-btn[data-view="chase"] .cam-chase { display: inline; }
+    #cam-btn .cam-behind, #cam-btn .cam-front { display: none; }
+    #cam-btn[data-view="behind"] .cam-behind, #cam-btn[data-view="front"] .cam-front { display: inline; }
     #rewind-btn {
       position: fixed; z-index: 20; width: 48px; height: 48px; padding: 0;
       top: calc(env(safe-area-inset-top) + 10px); left: calc(env(safe-area-inset-left) + 10px);
@@ -98,6 +98,19 @@
     }
     #rewind-btn svg { width: 36px; height: 36px; }
     #rewind-btn:active { background: rgba(255, 240, 180, 0.45); }
+    /* One-tap Rewind after a crash: low in the middle, between the thumbs and off the crease. */
+    #crash-rewind {
+      position: fixed; z-index: 21; display: none; align-items: center; gap: 8px;
+      left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%);
+      min-width: 148px; height: 56px; padding: 0 22px 0 16px; justify-content: center;
+      border: none; border-radius: 28px; background: #ffd94a; color: #26304a; touch-action: none;
+      font: italic 700 22px/1 Georgia, 'Times New Roman', serif; box-shadow: 0 3px 12px rgba(20, 30, 60, 0.35);
+    }
+    #crash-rewind svg { width: 30px; height: 30px; }
+    #crash-rewind.show { display: flex; animation: cr-in 0.22s ease-out; }
+    #crash-rewind:active { background: #ffe88a; }
+    @keyframes cr-in { 0% { opacity: 0; } 100% { opacity: 1; } }
+    html[data-layout="inner-sideways"] #crash-rewind { left: 27%; }
     /* Landing grade: yellow italic serif with a white label, upper middle (above the
        inner screen's fold). Sideways on the inner screen it sits in the left half. */
     #landing-popup {
@@ -169,7 +182,7 @@
     }
     #map-btn svg { width: 32px; height: 32px; }
     #map-btn.on { background: rgba(255, 255, 255, 0.3); }
-    html.map-open #rewind-btn, html.map-open #cam-btn, html.map-open #tune-btn, html.map-open #map-btn, html.map-open #trick-live { display: none !important; }
+    html.map-open #crash-rewind, html.map-open #rewind-btn, html.map-open #cam-btn, html.map-open #tune-btn, html.map-open #map-btn, html.map-open #trick-live { display: none !important; }
     #map-ui { position: fixed; inset: 0; z-index: 21; display: none; }
     #map-ui .map-surface { position: absolute; inset: 0; touch-action: none; }
     #map-ui .map-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -328,13 +341,16 @@
       <path d="M13 8.5v11L5 14z"/><path d="M23 8.5v11L15 14z"/>
     </svg>
   </button>
+  <button id="crash-rewind" aria-label="Rewind to before the crash">
+    <svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M13 8.5v11L5 14z"/><path d="M23 8.5v11L15 14z"/></svg>Rewind
+  </button>
   <button id="cam-btn" aria-label="Camera view">
     <svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round">
       <rect x="3" y="8" width="16" height="12" rx="3"/>
       <path d="M19 12.5l4-2.5v8l-4-2.5z" fill="#fff"/>
-      <!-- Mountain view: a little peak on the camera. Chase view: a skier arrow. -->
-      <path class="cam-mountain" d="M6 17.5l3.5-5 2.5 3 1.5-1.5 2.5 3.5z" fill="#fff" stroke="none"/>
-      <path class="cam-chase" d="M11 11.5v6M8.5 15l2.5 2.5 2.5-2.5" stroke-linecap="round"/>
+      <!-- From behind: the skier goes up the screen. From in front: down it. -->
+      <path class="cam-behind" d="M11 16.5v-6M8.5 13l2.5-2.5 2.5 2.5" stroke-linecap="round"/>
+      <path class="cam-front" d="M11 11.5v6M8.5 15l2.5 2.5 2.5-2.5" stroke-linecap="round"/>
     </svg>
   </button>
   <button id="tune-btn" aria-label="Tuning panel">
@@ -355,14 +371,16 @@
     </svg>
   </button>
   <div id="run-score"><span class="rs-num"></span><span class="rs-label">this run</span></div>
-  <!-- See-through ski-pole grips marking the left and right touch zones. -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pole-grip" viewBox="0 0 40 70">
-    <path d="M17 9C4 6-2 24 6 35c3 4 7 5 11 4" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
-    <path d="M16 5c4-3 11-3 14 1l1 37c-4 4-12 4-16 0z" fill="#fff"/>
-    <path d="M16 14l14-3M16 22l15-3M16 30l15-3M16 38l15-3" stroke="rgba(40,50,80,0.3)" stroke-width="2.2"/>
-    <rect x="21" y="45" width="4.4" height="24" rx="2.2" fill="#fff"/></symbol></svg>
-  <svg id="pole-left" class="pole-icon" viewBox="0 0 40 70" aria-hidden="true"><use href="#pole-grip"/></svg>
-  <svg id="pole-right" class="pole-icon flip" viewBox="0 0 40 70" aria-hidden="true"><use href="#pole-grip"/></svg>
+  <!-- See-through ski poles marking the left and right touch zones: a ribbed
+       grip with a strap, a thin shaft and a snow basket. The right one is mirrored. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pole-grip" viewBox="0 0 48 110">
+    <path d="M24 11C15 15 5 27 6 38c1 8 9 8 12 1 2-6 5-16 7-24" fill="none" stroke="rgba(30,40,80,0.35)" stroke-width="5" stroke-linecap="round"/>
+    <path d="M24 11C15 15 5 27 6 38c1 8 9 8 12 1 2-6 5-16 7-24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    <path d="M22 9c-1-7 14-8 15-1l-1 30c0 3-2 5-3.5 6l-1.5 50-1.5 14-1.5-14-1.5-50c-2-1-3.5-3-3.5-6z" fill="#fff" stroke="rgba(30,40,80,0.3)" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M22.8 17.5l14-2.5M23 24.5l13.5-2.5M23.2 31.5l13-2.5" stroke="rgba(40,50,80,0.32)" stroke-width="2.2" stroke-linecap="round"/>
+    <ellipse cx="29.5" cy="94" rx="9.5" ry="2.8" fill="#fff" stroke="rgba(30,40,80,0.35)" stroke-width="1.2"/></symbol></svg>
+  <svg id="pole-left" class="pole-icon" viewBox="0 0 48 110" aria-hidden="true"><use href="#pole-grip"/></svg>
+  <svg id="pole-right" class="pole-icon" viewBox="0 0 48 110" aria-hidden="true"><use href="#pole-grip"/></svg>
   <div id="start-screen" class="menu-screen">
     <div class="menu-card menu-main start-main">
       <div class="start-title mountain-name">Juniper Peak</div>
@@ -378,15 +396,25 @@
       <div class="menu-title">Paused</div>
       <button class="menu-btn primary" data-act="resume">Resume</button>
       <div class="menu-row"><span class="menu-label">Camera</span>
-        <div class="seg"><button data-cam="mountain">Mountain</button><button data-cam="chase">Chase</button></div></div>
-      <div class="menu-row"><span class="menu-label">Sensitivity</span>
-        <div class="stepper"><button data-sens="-1" aria-label="Less sensitive">−</button><span class="sens-val"></span><button data-sens="1" aria-label="More sensitive">+</button></div></div>
+        <div class="seg"><button data-cam="behind">Behind</button><button data-cam="front">In front</button></div></div>
       <div class="menu-row"><span class="menu-label">Tuning panel</span>
         <div class="seg"><button data-tune="on">On</button><button data-tune="off">Off</button></div></div>
+      <button class="menu-btn" data-act="feel">Controls &amp; feel</button>
       <button class="menu-btn" data-act="restart">Restart at the top</button>
       <div class="menu-foot"><button class="menu-link" data-act="credits">Credits</button><button class="menu-link" data-act="looklab">Look lab</button><span class="menu-version"></span></div>
     </div>
     <div class="menu-card menu-bests"><div class="menu-subtitle">Your bests</div><div class="bests-list"></div></div>
+    <!-- Controls & feel: the ten big sliders, five each side of the crease. -->
+    <div class="menu-card menu-main menu-feel">
+      <div class="menu-row feel-head"><span class="menu-subtitle">Controls &amp; feel</span><button class="menu-link on" data-act="feel-done">Done</button></div>
+      <div class="knob-list"></div>
+    </div>
+    <div class="menu-card menu-bests menu-feel">
+      <div class="knob-list"></div>
+      <div class="menu-row"><span class="menu-label">Flip left and right</span>
+        <div class="seg"><button data-flip="off">Off</button><button data-flip="on">On</button></div></div>
+      <div class="feel-foot"><button class="menu-link" data-act="feel-reset">Reset</button><button class="menu-link" data-act="feel-copy">Copy settings</button></div>
+    </div>
   </div>
   <div id="map-ui">
     <div class="map-surface"></div>

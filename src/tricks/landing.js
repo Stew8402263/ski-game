@@ -1,16 +1,17 @@
 // Landing grades: how well the skis meet the snow. Pure maths, unit tested.
 //
-// Two things are checked when the skier touches down:
+// Three things are checked when the skier touches down:
 //   tilt – how far the skis' "up" is from the snow's "up" (nose or tail
 //          first, or on one edge). Upside down is always a crash.
 //   yaw  – how far the skis point from the direction of travel along the
 //          snow. Riding backwards counts as lined up (that's switch).
-// The worse of the two picks the grade.
+//   impact – speed straight into the slope: steep landings are smooth, flat ones harsh.
+// The worst of them picks the grade.
 
 /** @typedef {'Perfect' | 'Good' | 'Sketchy' | 'Crash'} Grade */
 /** @typedef {{ x: number, y: number, z: number }} Vec */
 /** @typedef {{ tiltDeg: number, yawDeg: number, upsideDown: boolean }} LandingErrors */
-/** @typedef {typeof import('../config/tuning.js').tuning.landing} LandingTuning */
+/** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
 const DEG = 180 / Math.PI;
 
@@ -53,19 +54,24 @@ export function landingErrors(skiForward, skiUp, normal, velocity, minSpeed = 0.
   return { tiltDeg, yawDeg, upsideDown: upDot < 0 };
 }
 
+/** True when a landing hits the slope too hard to stay up. The forgiveness slider moves this only part of the way, so plain skiing off a drop never crashes you. @param {number} impact m/s @param {Pick<Tuning, 'land' | 'knobs'>} t */
+export const tooHard = (impact, t) => impact / Math.sqrt(t.knobs.landingForgiveness) > t.land.crashImpact;
+
 /**
  * The grade for a landing, or null for a hop too short to count.
  * @param {LandingErrors} e
  * @param {number} airTime seconds in the air
- * @param {LandingTuning} t
+ * @param {number} impact speed straight into the slope, m/s
+ * @param {Pick<Tuning, 'land' | 'knobs'>} t
  * @returns {Grade | null}
  */
-export function gradeLanding(e, airTime, t) {
+export function gradeLanding(e, airTime, impact, t) {
+  const L = t.land, ease = t.knobs.landingForgiveness;
   if (e.upsideDown) return 'Crash';
-  if (airTime < t.minAirTime) return null;
-  const worst = Math.max(e.tiltDeg, e.yawDeg);
-  if (worst <= t.perfectDeg) return 'Perfect';
-  if (worst <= t.goodDeg) return 'Good';
-  if (worst <= t.sketchyDeg) return 'Sketchy';
-  return 'Crash';
+  if (airTime < L.minAirTime) return null;
+  const worst = Math.max(e.tiltDeg, e.yawDeg) / ease;
+  const hit = impact / ease;
+  if (worst > L.sketchyDeg || tooHard(impact, t)) return 'Crash';
+  if (worst > L.goodDeg || hit > L.hardImpact) return 'Sketchy';
+  return worst <= L.perfectDeg && hit <= L.softImpact ? 'Perfect' : 'Good';
 }

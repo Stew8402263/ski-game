@@ -71,6 +71,8 @@ export function setupMountainPlay(o) {
   let dirty = false;
   /** @type {{ x: number, y: number, z: number } | null} */
   let takeoff = null;
+  /** Rewind dropped you back in mid-air: that flight can't be measured. */
+  let cutIn = false;
 
   const model = createMapModel(world);
   const map = createPisteMap({
@@ -160,12 +162,15 @@ export function setupMountainPlay(o) {
         dirty = false;
         saveTimer = 0;
       }
-      if (s.airborne && !takeoff) takeoff = { x: s.x, y: s.y, z: s.z };
+      if (!s.airborne) cutIn = false;
+      if (s.airborne && !takeoff && !cutIn) takeoff = { x: s.x, y: s.y, z: s.z };
       if (!s.airborne && takeoff) {
         if (s.landed && s.landed.grade !== 'Crash' && recordJump(records, takeoff, s)) saveRecords(records);
         takeoff = null;
       }
     },
+    /** Rewind has started: the jump being measured no longer counts. */
+    forgetJump() { takeoff = null; cutIn = true; },
     /** Cancels a ride (Rewind, back to top). */
     cancelRide() {
       if (!riding.lift) return;

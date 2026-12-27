@@ -23,7 +23,7 @@ const server = await serveRepo(), browser = await launch();
 const want = (/** @type {boolean} */ ok, /** @type {string} */ what) => { console.log(ok ? 'ok     ' : 'PROBLEM', what); if (!ok) problems.push(what); };
 /** @typedef {import('puppeteer-core').Page} Page */
 
-/** Opens the game with the Graphics Test panel up, so the skier waits and the picture holds still. @param {string} sky @param {number[]} at across, down @param {'chase' | 'mountain'} view */
+/** Opens the game with the Graphics Test panel up, so the skier waits and the picture holds still. @param {string} sky @param {number[]} at across, down @param {'front' | 'behind'} view */
 async function open(sky, at, view) {
   const own = await browser.createBrowserContext();
   const { page, errors } = await openPage(/** @type {any} */ (own), `${server.url}index.html?probe`, {
@@ -127,7 +127,7 @@ async function look(page, from, azimuth, up) {
 
 /** Golden hour among trees, the sun on the screen. */
 async function checkGolden() {
-  const { page, errors } = await open('golden', [-60, 230], 'chase');
+  const { page, errors } = await open('golden', [-60, 230], 'front');
   const at = await page.evaluate(() => { const s = /** @type {any} */ (window).__probe(), a = 0.87; return [s.x - Math.sin(a) * 10, s.y + 5, s.z + Math.cos(a) * 10]; });
   await look(page, at, 50, -8);
   await frame(page);
@@ -146,7 +146,7 @@ async function checkGolden() {
   want(half > 0.3 * added && half < 0.8 * added, `at half strength it changes by ${half.toFixed(1)}`);
   await share(page, 1);
   const c = contrast(off, on);
-  want(c.n > 5 && c.worst >= LEAST_RATIO && c.lost < MOST_LOST, `Chase view, trees against snow: ${say(c)}`);
+  want(c.n > 5 && c.worst >= LEAST_RATIO && c.lost < MOST_LOST, `Front view, trees against snow: ${say(c)}`);
   // The skier, in the middle of the picture: a box round their shape.
   const s = await page.evaluate((size) => {
     const w = /** @type {any} */ (window), p = w.__probe(), v = w.__probeCam().position.clone().set(p.x, p.y + 0.8, p.z).project(w.__probeCam());
@@ -203,7 +203,7 @@ async function checkGolden() {
 
 /** The same view towards each sky's own sun, which the game's cameras never quite have. */
 async function checkOthers() {
-  const { page, errors } = await open('midday', [-60, 230], 'chase');
+  const { page, errors } = await open('midday', [-60, 230], 'front');
   const at = await page.evaluate(() => { const s = /** @type {any} */ (window).__probe(); return [s.x - 8, s.y + 5, s.z + 6]; });
   /** @type {Record<string, number>} */ const added = {};
   for (const [sky, az, up] of /** @type {[string, number, number][]} */ ([['midday', 70, 35], ['morning', 82, 22], ['golden', 52, 5]])) {
@@ -221,7 +221,7 @@ async function checkOthers() {
 
 /** Mountain view: only the shafts between the trees. */
 async function checkShafts() {
-  const { page, errors } = await open('golden', [-60, 230], 'mountain');
+  const { page, errors } = await open('golden', [-60, 230], 'behind');
   /** @type {ReturnType<typeof contrast>[]} */ const seen = [];
   let most = 0, calls = 0;
   const { shafts } = await state(page);

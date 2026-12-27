@@ -1,9 +1,12 @@
 // Trick scores, landing grades and crashes as they pop up on screen.
 
+/** What a crash that isn't a bad landing says. */
+const CAUSES = { tree: 'Hit a tree', rail: 'Off the rail', impact: 'Too hard' };
+
 /**
  * @param {typeof import('../config/tuning.js').tuning} tuning
  * @param {ReturnType<typeof import('../ui/landing-popup.js').createLandingPopup>} popup
- * @param {{ state: import('../skier/physics.js').SkierState }} skier
+ * @param {{ state: import('../motion/state.js').SkierState }} skier
  */
 export function createRunEvents(tuning, popup, skier) {
   let lastGrade = '–';
@@ -16,7 +19,7 @@ export function createRunEvents(tuning, popup, skier) {
      * @param {string[]} beaten best scores just beaten
      */
     show(ev, beaten) {
-      const s = skier.state, time = tuning.landing.popupTime;
+      const s = skier.state, time = tuning.land.popupTime;
       if (ev && ev.grade !== 'Crash' && ev.points > 0) {
         lastGrade = ev.grade;
         const mult = ev.multiplier > 1.001 ? `  ×${+ev.multiplier.toFixed(2)}` : '';
@@ -25,11 +28,8 @@ export function createRunEvents(tuning, popup, skier) {
         popup.show(`${ev.points}p`, ev.name, tuning.tricks.popupTime, `${ev.grade}${mult}${chain}${best}`, ev.grade);
       } else if (s.landed) {
         lastGrade = s.landed.grade;
-        const label = s.landed.grade === 'Crash' ? (ev && ev.name ? `${ev.name} · bad landing` : 'Bad landing') : `${s.landed.airTime.toFixed(1)} s air`;
+        const label = s.landed.grade === 'Crash' ? (s.crash && s.crash.cause !== 'landing' ? CAUSES[s.crash.cause] : ev && ev.name ? `${ev.name} · bad landing` : 'Bad landing') : `${s.landed.airTime.toFixed(1)} s air`;
         popup.show(s.landed.grade, label, time);
-      } else if (s.edgeCaught) {
-        lastGrade = 'Crash (edge)';
-        popup.show('Crash', 'Edge cut', time);
       }
     },
   };

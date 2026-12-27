@@ -9,7 +9,7 @@ import { decodePlanting, dressingKey } from './codec.js';
 import { savedDressing } from './saved.js';
 import { STONES, STONE_TILT } from './shapes.js';
 
-/** @typedef {import('../../../skier/air.js').Tree} Tree */
+/** @typedef {import('../../../motion/state.js').Tree} Tree */
 
 /**
  * What the saved dressing gives. Collisions and drawing read the same lists.

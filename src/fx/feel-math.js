@@ -1,6 +1,6 @@
 // Pure maths for the game feel extras: how loud a sound is at a speed, how
-// many puffs a landing throws, how hard the camera shakes and how the shake
-// dies away. Kept free of three.js and the browser so it can be unit tested.
+// many puffs a landing throws, how hard a landing hit, and spotting a pole
+// push. Kept free of three.js and the browser so it can be unit tested.
 
 /** @param {number} v */
 export const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -19,58 +19,56 @@ export function speedLevel(speed, from, full, curve = 1) {
 }
 
 /**
- * How many puffs a landing throws up.
- * @param {number} airTime seconds in the air
- * @param {boolean} crash
- * @param {{ minCount: number, countPerSecond: number, maxCount: number, crashCount: number, minAirTime: number }} p
+ * How hard the skis came down: speed straight into the slope, m/s.
+ * @param {{ x: number, y: number, z: number }} was velocity just before
+ * @param {{ nx: number, ny: number, nz: number }} s the slope landed on
  */
-export function puffCount(airTime, crash, p) {
+export function impactOf(was, s) {
+  return Math.max(0, -(was.x * s.nx + was.y * s.ny + was.z * s.nz));
+}
+
+/**
+ * How many puffs a landing throws up: by how hard it hits, not by time in the
+ * air, so a long flight onto a steep landing stays quiet.
+ * @param {number} impact speed into the slope, m/s
+ * @param {boolean} crash
+ * @param {{ minCount: number, countPerImpact: number, maxCount: number, crashCount: number, minImpact: number }} p
+ */
+export function puffCount(impact, crash, p) {
   if (crash) return Math.round(p.crashCount);
-  if (airTime < p.minAirTime) return 0;
-  return Math.round(Math.min(p.maxCount, p.minCount + p.countPerSecond * airTime));
+  if (impact < p.minImpact) return 0;
+  return Math.round(Math.min(p.maxCount, p.minCount + p.countPerImpact * (impact - p.minImpact)));
 }
 
 /**
- * How hard (metres) the camera shakes for a landing.
- * @param {number} airTime
- * @param {boolean} crash
- * @param {{ minAirTime: number, perSecond: number, max: number, crash: number }} sh
+ * How strongly a landing sounds (0 to 1 or a little more).
+ * @param {number} impact speed into the slope, m/s
  */
-export function shakeStrength(airTime, crash, sh) {
-  if (crash) return sh.crash;
-  return Math.min(sh.max, Math.max(0, (airTime - sh.minAirTime) * sh.perSecond));
+export function landingLoudness(impact) {
+  return Math.min(1.2, 0.12 + 0.09 * Math.max(0, impact));
 }
 
 /**
- * Shake left after `dt` seconds of dying away.
- * @param {number} amp @param {number} decay per second @param {number} dt
+ * True when the last step sped the skier up along the skis faster than any
+ * slope could: a pole push.
+ * @param {number} before speed, m/s @param {number} after @param {number} dt seconds @param {number} gravity
  */
-export function decayShake(amp, decay, dt) {
-  const next = amp * Math.exp(-decay * dt);
-  return next < 1e-4 ? 0 : next;
+export function isPush(before, after, dt, gravity) {
+  return (after - before) / dt > gravity * 1.15;
 }
 
 /**
- * A wobbly offset for a shake of size `amp` at time `t`. Mixes sines at
- * unrelated rates so it never looks like a regular bounce. Each axis stays
- * within ±amp.
- * @param {number} t seconds
- * @param {number} amp metres
- * @param {number} freq shakes per second
- * @param {{ x: number, y: number, z: number }} out
+ * How loud each ski sound is, 0..1: a bright hiss on firm snow, a soft hush in
+ * powder, a rough scrape when sliding or braking.
+ * @param {{ speed: number, skid: number, sideSpeed: number, brake: number, powder: number }} s
+ * @param {{ carveFull: number }} t
+ * @param {{ hiss: number, hush: number, scrape: number }} out
  */
-export function shakeOffset(t, amp, freq, out) {
-  const w = t * freq * Math.PI * 2;
-  out.x = amp * (0.6 * Math.sin(w * 1.13 + 1.7) + 0.4 * Math.sin(w * 2.31));
-  out.y = amp * (0.7 * Math.sin(w) + 0.3 * Math.sin(w * 1.87 + 0.6));
-  out.z = amp * (0.5 * Math.sin(w * 0.91 + 3.1) + 0.5 * Math.sin(w * 1.61 + 2.2));
+export function snowSounds(s, t, out) {
+  const pace = speedLevel(s.speed, 0.5, t.carveFull, 0.8);
+  const slide = clamp01(Math.max((s.skid * s.sideSpeed) / 7, (s.brake * s.speed) / 8));
+  out.hiss = pace * (1 - s.powder) * (1 - 0.5 * slide);
+  out.hush = pace * s.powder;
+  out.scrape = slide * (1 - 0.45 * s.powder);
   return out;
-}
-
-/**
- * How strongly a landing sounds (0 to 1 or a little more), from airtime.
- * @param {number} airTime
- */
-export function landingLoudness(airTime) {
-  return Math.min(1.2, 0.25 + 0.45 * airTime);
 }

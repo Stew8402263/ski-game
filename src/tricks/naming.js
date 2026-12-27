@@ -8,7 +8,7 @@
 
 /**
  * @typedef {object} Segment
- * @property {import('./air-gestures.js').AirClass | 'spintap' | 'rail'} cls
+ * @property {import('./air-gestures.js').AirClass | 'spintap' | 'rail' | 'grab'} cls
  * @property {number} yaw degrees turned around the skier's up axis (signed)
  * @property {number} pitch degrees around their right axis (+ = backwards)
  * @property {number} roll degrees around their back axis
@@ -16,7 +16,7 @@
  * @property {number} layout seconds of it spent in layout style
  * @property {number} [dist] rail slides: metres slid
  * @property {number} [feature] rail slides: which rail or box
- * @property {string} [label] rail slides: "Rail", "Long box"…
+ * @property {string} [label] rail slides: "Rail", "Long box"…; grabs: 'open' or 'tucked'
  * @property {'rail' | 'box'} [railKind]
  */
 
@@ -47,6 +47,9 @@ export function countTurns(deg, tol) {
   return Math.floor((Math.abs(deg) + tol) / 360);
 }
 
+/** Our own names for the two grabs: poles apart, and poles together. @type {Record<string, string>} */
+export const GRABS = { open: 'Wingspan', tucked: 'Cannonball' };
+
 /** @param {number} n */
 function times(n) {
   return n === 1 ? '' : n === 2 ? 'Double ' : n === 3 ? 'Triple ' : n === 4 ? 'Quad ' : `${n}× `;
@@ -74,6 +77,7 @@ export function nameSegment(seg, t) {
       const name = `${Math.round(dist)}m ${seg.label || 'Rail'}${spin >= 180 ? ` ${spin}` : ''}`;
       return { ...mk(name, seg.railKind || 'rail'), dist };
     }
+    case 'grab': return seg.time >= t.grabMinTime ? mk(GRABS[seg.label || 'open'], 'grab') : null;
     case 'shifty': return seg.time >= t.shiftyMinTime ? mk('Shifty', 'shifty') : null;
     case 'flip':
       if (flips >= 1) return mk(`${layout ? 'Layout ' : ''}${times(flips)}${flipWord}`, 'flip');
@@ -89,8 +93,10 @@ export function nameSegment(seg, t) {
       return spin >= 180 ? mk(`Cork ${spin}`, 'cork') : null;
     case 'rodeo':
     case 'misty': {
+      // The flip and the spin are one tilted turn, so it's counted whole: once round is a 360.
       const word = seg.cls === 'rodeo' ? 'Rodeo' : 'Misty';
-      if (spin >= 180) return mk(`${word} ${spin}`, seg.cls);
+      const round = countSpin(Math.hypot(seg.yaw, seg.pitch), t.spinTolerance);
+      if (spin >= 180 || (round >= 360 && Math.abs(seg.yaw) > 90)) return { ...mk(`${word} ${round}`, seg.cls), spin: round };
       return flips >= 1 ? mk(`${times(flips)}${flipWord}`, 'flip') : null;
     }
     default: return null;
@@ -103,7 +109,7 @@ export function nameSegment(seg, t) {
  * @param {Segment} a @param {Segment} b
  */
 export function sameTrick(a, b) {
-  if (a.cls !== b.cls || a.cls === 'spintap' || a.cls === 'shifty' || a.cls === 'rail') return false;
+  if (a.cls !== b.cls || a.cls === 'spintap' || a.cls === 'shifty' || a.cls === 'rail' || a.cls === 'grab') return false;
   const sign = (/** @type {Segment} */ s) => Math.sign(s.yaw) * 4 + Math.sign(s.pitch) * 2 + Math.sign(s.roll);
   return sign(a) === sign(b);
 }

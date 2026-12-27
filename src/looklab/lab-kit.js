@@ -28,8 +28,8 @@ import { createLookProps } from './props-new.js';
 
 /**
  * @typedef {object} Kit
- * @property {{ mesh: import('three').Object3D, restore: (s: import('../skier/physics.js').SkierState) => void, render: (alpha: number, frameTime: number) => void }} skier
- * @property {(s: import('../skier/physics.js').SkierState, frameTime: number, pixelRatio: number, heightPx: number) => void} update
+ * @property {{ mesh: import('three').Object3D, restore: (s: import('../motion/state.js').SkierState) => void, render: (alpha: number, frameTime: number) => void }} skier
+ * @property {(s: import('../motion/state.js').SkierState, frameTime: number, pixelRatio: number, heightPx: number) => void} update
  *   after the skier is posed and the camera aimed: spray, tracks, light, snowfall
  * @property {() => void} render draws the frame
  * @property {(width: number, height: number, pixelRatio: number) => void} resize

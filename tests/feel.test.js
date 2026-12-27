@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { speedLevel, puffCount, shakeStrength, decayShake, shakeOffset, landingLoudness } from '../src/fx/feel-math.js';
+import { speedLevel, puffCount, landingLoudness, impactOf, isPush, snowSounds } from '../src/fx/feel-math.js';
 import { countUpValue } from '../src/ui/landing-popup.js';
 import { tuningDefaults, ranges } from '../src/config/tuning.js';
 
@@ -24,7 +24,7 @@ describe('sound level against speed', () => {
     expect(speedLevel(5, 10, 10)).toBe(0);
     expect(speedLevel(10, 10, 10)).toBe(1);
   });
-  it('landing loudness grows with airtime but is capped', () => {
+  it('landing loudness grows with the impact but is capped', () => {
     expect(landingLoudness(2)).toBeGreaterThan(landingLoudness(0.5));
     expect(landingLoudness(100)).toBe(1.2);
   });
@@ -32,44 +32,41 @@ describe('sound level against speed', () => {
 
 describe('landing puffs', () => {
   const p = tuningDefaults.puffs;
-  it('none for a tiny hop, more for more air, capped', () => {
-    expect(puffCount(0.05, false, p)).toBe(0);
-    expect(puffCount(1, false, p)).toBeGreaterThan(puffCount(0.3, false, p));
-    expect(puffCount(50, false, p)).toBe(p.maxCount);
+  it('none for a soft touch, more for a harder one, capped', () => {
+    expect(puffCount(0.5, false, p)).toBe(0);
+    expect(puffCount(8, false, p)).toBeGreaterThan(puffCount(3, false, p));
+    expect(puffCount(500, false, p)).toBe(p.maxCount);
   });
-  it('a crash throws the crash amount whatever the air', () => {
+  it('a crash throws the crash amount however it hit', () => {
     expect(puffCount(0, true, p)).toBe(p.crashCount);
+  });
+  it('the impact is the speed into the slope, so matching the slope is soft', () => {
+    const n = { nx: 0, ny: Math.cos(0.5), nz: -Math.sin(0.5) }; // steep, down toward -z
+    expect(impactOf({ x: 0, y: -8, z: 0 }, { nx: 0, ny: 1, nz: 0 })).toBeCloseTo(8);
+    expect(impactOf({ x: 0, y: -8, z: -8 / Math.tan(0.5) }, n)).toBeCloseTo(0);
+    expect(impactOf({ x: 0, y: 5, z: 0 }, n)).toBe(0);
   });
 });
 
-describe('camera shake', () => {
-  const sh = tuningDefaults.shake;
-  it('no shake for small landings, more for big ones, capped', () => {
-    expect(shakeStrength(0.3, false, sh)).toBe(0);
-    expect(shakeStrength(2, false, sh)).toBeGreaterThan(shakeStrength(1.2, false, sh));
-    expect(shakeStrength(100, false, sh)).toBe(sh.max);
-    expect(shakeStrength(0, true, sh)).toBe(sh.crash);
+describe('snow sounds', () => {
+  const quiet = { speed: 15, skid: 0, sideSpeed: 0, brake: 0, powder: 0 }, t = tuningDefaults.sound;
+  const hear = (/** @type {any} */ s) => snowSounds({ ...quiet, ...s }, t, { hiss: 0, hush: 0, scrape: 0 });
+  it('hiss on firm snow, hush in powder, scrape when sliding or braking', () => {
+    expect(hear({}).hiss).toBeGreaterThan(0.3);
+    expect(hear({}).hush + hear({}).scrape).toBe(0);
+    expect(hear({ powder: 1 }).hush).toBeGreaterThan(0.3);
+    expect(hear({ powder: 1 }).hiss).toBe(0);
+    expect(hear({ skid: 1, sideSpeed: 8 }).scrape).toBe(1);
+    expect(hear({ brake: 1 }).scrape).toBe(1);
   });
-  it('dies away and ends at zero', () => {
-    let a = 0.3;
-    const after = decayShake(a, sh.decay, 0.1);
-    expect(after).toBeLessThan(a);
-    expect(after).toBeCloseTo(0.3 * Math.exp(-sh.decay * 0.1));
-    for (let i = 0; i < 600; i++) a = decayShake(a, sh.decay, 1 / 60);
-    expect(a).toBe(0);
+  it('silent when standing', () => {
+    const s = hear({ speed: 0, brake: 1, powder: 0.5 });
+    expect(s.hiss + s.hush + s.scrape).toBe(0);
   });
-  it('the decay does not depend on the frame rate', () => {
-    let a60 = 0.3, a120 = 0.3;
-    for (let i = 0; i < 30; i++) a60 = decayShake(a60, sh.decay, 1 / 60);
-    for (let i = 0; i < 60; i++) a120 = decayShake(a120, sh.decay, 1 / 120);
-    expect(a60).toBeCloseTo(a120, 6);
-  });
-  it('the wobble stays within the shake size', () => {
-    const out = { x: 0, y: 0, z: 0 };
-    for (let t = 0; t < 2; t += 0.01) {
-      shakeOffset(t, 0.2, sh.frequency, out);
-      for (const v of [out.x, out.y, out.z]) expect(Math.abs(v)).toBeLessThanOrEqual(0.2 + 1e-9);
-    }
+  it('hears a pole push, not a steep slope', () => {
+    const dt = 1 / 120, g = tuningDefaults.sim.gravity;
+    expect(isPush(5, 5 + g * dt, dt, g)).toBe(false);
+    expect(isPush(5, 5.3, dt, g)).toBe(true);
   });
 });
 
@@ -85,7 +82,7 @@ describe('trick popups', () => {
 
 describe('effect switches', () => {
   it('every effect has an on/off switch in the panel, on by default', () => {
-    for (const path of ['lookSpray.enabled', 'tracks.enabled', 'puffs.enabled', 'shake.enabled', 'sound.enabled', 'popups.animate']) {
+    for (const path of ['lookSpray.enabled', 'tracks.enabled', 'puffs.enabled', 'sound.enabled', 'popups.animate']) {
       expect(ranges[path], path).toEqual([0, 1, 1, expect.any(String)]);
       const [g, k] = path.split('.');
       expect(/** @type {any} */ (tuningDefaults)[g][k]).toBe(1);

@@ -64,11 +64,3 @@ export function kickerHeight(k, x, s) {
   }
   return h * side;
 }
-
-/**
- * Lip angle above the slope, degrees (the ramp's steepness at the lip).
- * @param {Kicker} k
- */
-export function lipAngleDeg(k) {
-  return (Math.atan((2 * k.height) / k.length) * 180) / Math.PI;
-}

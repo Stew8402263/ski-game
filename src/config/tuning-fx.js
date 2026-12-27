@@ -1,4 +1,4 @@
-// Game feel extras: ski tracks, landing puffs, camera shake,
+// Effects: ski tracks, landing puffs,
 // sounds and the trick popups. Spread into the main tuning object in
 // tuning.js. Switches are numbers: 1 = on, 0 = off.
 
@@ -6,14 +6,25 @@ export const fxTuning = {
   tracks: {
     /** Ski tracks in the snow on (1) or off (0). */
     enabled: 1,
-    /** Extra width of the smear at a full skid, metres. */
-    skidWidth: 0.55,
-    /** How dark a carved groove is (0 to 1). */
+    /** Each ski's line in a clean carve, and the space between their middles, metres. */
+    carveWidth: 0.2,
+    skiGap: 0.38,
+    /** Extra width of the smear with the skis right across, metres (about a ski's length). */
+    skidWidth: 1.25,
+    /** The smear starts with the skis turned this far across the way they're going, and is full from here (degrees). */
+    smearFromDeg: 9,
+    smearFullDeg: 40,
+    /** In deep powder: this much wider (×), and this much softer (0 to 1). */
+    powderWiden: 1.1,
+    powderSoft: 0.2,
+    /** The dent where a hard landing comes down: extra width, metres. And the trench a fall leaves. */
+    landWidth: 0.55,
+    crashWidth: 0.85,
+    /** How clearly tracks show (0 to 1), and a smear compared to a groove. */
     darkness: 0.42,
-    /** How dark a skid smear is compared to a groove (0 to 1). */
-    skidDarkness: 0.55,
-    /** Seconds before a track fades away. */
-    fadeTime: 30,
+    skidDarkness: 0.65,
+    /** Seconds before a track fades away. The oldest go anyway after a few kilometres. */
+    fadeTime: 900,
     /** A new piece of track every this many metres (smaller = smoother curves). */
     segmentLength: 0.3,
     /** Tracks float this far above the snow so they never flicker, metres. */
@@ -22,63 +33,48 @@ export const fxTuning = {
   puffs: {
     /** Landing puffs on (1) or off (0). */
     enabled: 1,
-    /** Puffs thrown up by a landing after a short hop. */
-    minCount: 8,
-    /** Extra puffs for each second of air. */
-    countPerSecond: 30,
+    /** Puffs thrown up by the lightest landing that makes any. */
+    minCount: 6,
+    /** Extra puffs for each m/s straight into the slope. */
+    countPerImpact: 7,
     /** Most puffs in one landing. */
     maxCount: 90,
-    /** Puffs thrown up by a crash or edge catch. */
+    /** Puffs thrown up by a crash. */
     crashCount: 80,
     /** How fast puffs spread out, metres per second. */
     speed: 3.2,
     /** Puff size compared to the spray's puffs (Look › Skier, spray & snowfall). */
     size: 1,
-    /** Landings after less air than this (seconds) make no puff. */
-    minAirTime: 0.15,
-  },
-  shake: {
-    /** Camera shake on big landings on (1) or off (0). */
-    enabled: 1,
-    /** Landings after less air than this (seconds) don't shake. */
-    minAirTime: 0.7,
-    /** Shake in metres for each second of air above that. */
-    perSecond: 0.12,
-    /** Most shake from a landing, metres. */
-    max: 0.35,
-    /** Shake from a crash, metres. */
-    crash: 0.4,
-    /** How fast the shake dies away (higher = shorter). */
-    decay: 7,
-    /** Shakes per second. */
-    frequency: 14,
-    /** Extra camera roll per metre of shake, degrees. */
-    rollDeg: 4,
+    /** Landings softer than this (m/s straight into the slope) make no puff. */
+    minImpact: 1.5,
   },
   sound: {
     /** Sound on (1) or off (0). */
     enabled: 1,
     /** Overall volume (0 to 1). */
-    volume: 0.8,
+    volume: 0.7,
     /** Wind loudness at top speed. */
-    wind: 0.5,
+    wind: 0.4,
     /** Wind starts at this speed and is loudest at the next, m/s. */
-    windFrom: 2,
+    windFrom: 3,
     windFull: 30,
     /** Wind curve: above 1 the wind stays quiet until you're going fast. */
     windCurve: 1.6,
     /** How much the wind rises and falls in gusts (0 to 1). */
     windGusts: 0.35,
-    /** Ski hiss loudness when carving at speed. */
-    carve: 0.35,
-    /** Ski hiss is loudest at this speed, m/s. */
+    /** Ski hiss on firm snow at speed, and the hush in powder. */
+    carve: 0.22,
+    powder: 0.5,
+    /** Both are loudest at this speed, m/s. */
     carveFull: 22,
-    /** Skid and braking scrape loudness. */
-    skid: 0.55,
-    /** Landing thump loudness. */
-    landing: 0.8,
-    /** Crash loudness. */
-    crash: 0.8,
+    /** Sliding and braking scrape loudness. */
+    skid: 0.6,
+    /** Rail and box loudness. */
+    rail: 0.5,
+    /** Landing thump, pole tick and crash loudness. */
+    landing: 0.7,
+    push: 0.35,
+    crash: 0.7,
   },
   popups: {
     /** Lively trick popups on (1) or a plain fade (0). */
@@ -98,30 +94,29 @@ export const fxTuning = {
 /** @type {Record<string, [number, number, number, string]>} */
 export const fxRanges = {
   'tracks.enabled': [0, 1, 1, 'Tracks on (1) / off (0)'],
+  'tracks.carveWidth': [0.05, 0.6, 0.01, 'Carved line width (m)'],
+  'tracks.skiGap': [0.1, 0.8, 0.01, 'Between the two lines (m)'],
   'tracks.skidWidth': [0, 2, 0.05, 'Skid smear width (m)'],
-  'tracks.darkness': [0, 1, 0.01, 'Groove darkness'],
-  'tracks.skidDarkness': [0, 1, 0.01, 'Skid smear darkness'],
-  'tracks.fadeTime': [1, 120, 1, 'Tracks fade after (s)'],
+  'tracks.smearFromDeg': [0, 45, 1, 'Smear starts at (°)'],
+  'tracks.smearFullDeg': [5, 90, 1, 'Smear full at (°)'],
+  'tracks.powderWiden': [0, 3, 0.05, 'Wider in powder (×)'],
+  'tracks.powderSoft': [0, 1, 0.01, 'Softer in powder'],
+  'tracks.landWidth': [0, 2, 0.05, 'Landing dent width (m)'],
+  'tracks.crashWidth': [0.2, 2, 0.05, 'Fall trench width (m)'],
+  'tracks.darkness': [0, 1, 0.01, 'Track strength'],
+  'tracks.skidDarkness': [0, 1, 0.01, 'Skid smear strength (×)'],
+  'tracks.fadeTime': [5, 3600, 5, 'Tracks fade after (s)'],
   'tracks.segmentLength': [0.1, 2, 0.05, 'Track piece length (m)'],
   'tracks.lift': [0, 0.3, 0.005, 'Height above snow (m)'],
 
   'puffs.enabled': [0, 1, 1, 'Landing puffs on (1) / off (0)'],
-  'puffs.minCount': [0, 60, 1, 'Puffs on a small hop'],
-  'puffs.countPerSecond': [0, 150, 1, 'Extra puffs per second of air'],
+  'puffs.minCount': [0, 60, 1, 'Puffs on a light landing'],
+  'puffs.countPerImpact': [0, 40, 0.5, 'Extra puffs per m/s of impact'],
   'puffs.maxCount': [0, 250, 1, 'Most puffs per landing'],
   'puffs.crashCount': [0, 250, 1, 'Puffs on a crash'],
   'puffs.speed': [0, 10, 0.1, 'Puff spread speed'],
   'puffs.size': [0.3, 4, 0.05, 'Puff size'],
-  'puffs.minAirTime': [0, 1.5, 0.01, 'Puffs after air of (s)'],
-
-  'shake.enabled': [0, 1, 1, 'Camera shake on (1) / off (0)'],
-  'shake.minAirTime': [0, 3, 0.05, 'Shake after air of (s)'],
-  'shake.perSecond': [0, 1, 0.01, 'Shake per second of air (m)'],
-  'shake.max': [0, 1.5, 0.01, 'Most landing shake (m)'],
-  'shake.crash': [0, 1.5, 0.01, 'Crash shake (m)'],
-  'shake.decay': [1, 30, 0.5, 'Shake dies away speed'],
-  'shake.frequency': [2, 40, 0.5, 'Shakes per second'],
-  'shake.rollDeg': [0, 20, 0.5, 'Roll per metre of shake (°)'],
+  'puffs.minImpact': [0, 10, 0.1, 'Puffs from an impact of (m/s)'],
 
   'sound.enabled': [0, 1, 1, 'Sound on (1) / off (0)'],
   'sound.volume': [0, 1, 0.01, 'Volume'],
@@ -131,8 +126,11 @@ export const fxRanges = {
   'sound.windCurve': [0.3, 4, 0.05, 'Wind curve'],
   'sound.windGusts': [0, 1, 0.01, 'Wind gusts'],
   'sound.carve': [0, 1.5, 0.01, 'Ski hiss loudness'],
+  'sound.powder': [0, 1.5, 0.01, 'Powder hush loudness'],
   'sound.carveFull': [3, 50, 0.5, 'Ski hiss loudest at (m/s)'],
   'sound.skid': [0, 1.5, 0.01, 'Skid scrape loudness'],
+  'sound.rail': [0, 1.5, 0.01, 'Rail loudness'],
+  'sound.push': [0, 1.5, 0.01, 'Pole tick loudness'],
   'sound.landing': [0, 1.5, 0.01, 'Landing thump loudness'],
   'sound.crash': [0, 1.5, 0.01, 'Crash loudness'],
 
@@ -147,7 +145,6 @@ export const fxRanges = {
 export const fxLabels = {
   tracks: 'Ski tracks',
   puffs: 'Landing puffs',
-  shake: 'Camera shake',
   sound: 'Sound',
   popups: 'Trick popups',
 };

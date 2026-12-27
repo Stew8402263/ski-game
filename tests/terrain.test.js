@@ -76,22 +76,23 @@ describe('tuning store', () => {
   it('applies saved values, clamped, and ignores junk', () => {
     const t = JSON.parse(JSON.stringify(tuningDefaults));
     const applied = mergeSaved(t, {
-      'turning.turnRate': 2.5,
-      'carving.skidFriction': 99,
+      'turn.gentleRate': 2.5,
+      'turn.driftScrub': 99,
       'nope.missing': 3,
-      'speed.drag': 'fast',
+      'carving.carveGrip': 3, // a slider from before version 0.20.0
+      'glide.drag': 'fast',
     }, ranges);
     expect(applied).toBe(2);
-    expect(t.turning.turnRate).toBe(2.5);
-    expect(t.carving.skidFriction).toBe(ranges['carving.skidFriction'][1]);
-    expect(t.speed.drag).toBe(tuningDefaults.speed.drag);
+    expect(t.turn.gentleRate).toBe(2.5);
+    expect(t.turn.driftScrub).toBe(ranges['turn.driftScrub'][1]);
+    expect(t.glide.drag).toBe(tuningDefaults.glide.drag);
   });
 
   it('lists only changed values', () => {
     const t = JSON.parse(JSON.stringify(tuningDefaults));
     expect(changedValues(t, tuningDefaults, ranges)).toEqual({});
-    t.pushing.impulse = 2;
-    expect(changedValues(t, tuningDefaults, ranges)).toEqual({ 'pushing.impulse': 2 });
+    t.push.impulse = 2;
+    expect(changedValues(t, tuningDefaults, ranges)).toEqual({ 'push.impulse': 2 });
   });
 
   it('every slider points at a real number in tuning', () => {
