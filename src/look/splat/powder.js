@@ -17,7 +17,7 @@ let soft = null;
 export function createPowder(tuning, graphics, makeTexture, size) {
   const K = tuning.snowlook, D = tuning.powder;
   const uniforms = {
-    uPowder: { value: new THREE.Vector4() }, uPowderShape: { value: new THREE.Vector4() }, uPowderCord: { value: new THREE.Vector3() }, uPowderGlint: { value: new THREE.Vector2() },
+    uPowder: { value: new THREE.Vector4() }, uPowderShape: { value: new THREE.Vector4() }, uPowderCord: { value: new THREE.Vector4() }, uPowderGlint: { value: new THREE.Vector2() },
     uCarve: { value: new THREE.Vector4() }, uCarveShare: { value: new THREE.Vector3() }, uCarveTone: { value: new THREE.Vector4() },
   };
   /** @type {THREE.DataTexture | null} */ let tex = null;
@@ -44,7 +44,7 @@ export function createPowder(tuning, graphics, makeTexture, size) {
         // The mounds' slope at full scale: the types' own pillows are left alone, but tell how steep the pattern is.
         const pillow = types ? types.uniforms.uPillows.value / Math.max(1e-6, tuning.splat.pillows) : 0;
         u.uPowderShape.value.set(pillow * K.mounds * D.depth, (2 * Math.PI * K.corduroy) / 100 / 2 / cord, K.groomedCrust, K.grain);
-        u.uPowderCord.value.set(1 / cord, 1 / Math.max(1, tuning.splat.passWidth), K.passRidge / 100 / 0.18);
+        u.uPowderCord.value.set(1 / cord, 1 / Math.max(1, tuning.splat.passWidth), K.passRidge / 100 / 0.18, Math.max(0.005, K.moundsFade));
         u.uPowderGlint.value.set(K.glints * D.sparkle, K.glintShare);
       }
       if (types && on) {
