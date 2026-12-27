@@ -72,6 +72,7 @@ export function skyWithIbl(tuning, graphics) {
     }) };
   }
   groups.sky = { value: Object.create(tuning.sky, { hazeBlue: { enumerable: true, get: () => (graphics.gma ? tuning.gma.hazeOwn : tuning.sky.hazeBlue) } }) };
+  groups.grounding = { value: Object.create(tuning.grounding, { airMelt: { enumerable: true, get: () => (graphics.gma ? tuning.gma.airMelt : tuning.grounding.airMelt) } }) };
   return Object.create(tuning, groups);
 }
 

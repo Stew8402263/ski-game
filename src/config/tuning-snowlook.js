@@ -74,6 +74,8 @@ export const snowlookTuning = {
     snowAt: 0.3,
     /** How far the haze leans from the horizon's colour to its own, `hazeColor` in each time of day (0 to 1). */
     hazeOwn: 0.75,
+    /** How far the most distant mountains melt into the sky behind them (0 to 1). */
+    airMelt: 0.6,
   },
   /** @type {GmaPreset} */
   gmaMorning: { sunlight: 0.53, sunTint: 0xffe8e6, skylight: 1.11, skyTint: 0xd5f9ff, lean: 0.35, airTint: 0xffd6b0, airLight: 1.65, haze: 1, hazeColor: 0x7b88b1, dust: 2.4, higher: -4, exposure: 0.8, snowContrast: 0 },
@@ -115,6 +117,7 @@ export const snowlookRanges = {
   'gma.snowFrom': [0.02, 0.9, 0.01, 'Snow contrast starts at brightness'],
   'gma.snowAt': [0.05, 1, 0.01, 'Snow contrast pivots at brightness'],
   'gma.hazeOwn': [0, 1, 0.01, 'Haze: own colour'],
+  'gma.airMelt': [0, 1, 0.01, 'Far mountains melt into the sky'],
 };
 for (const group of ['gmaMorning', 'gmaMidday', 'gmaGolden']) {
   Object.assign(snowlookRanges, {
