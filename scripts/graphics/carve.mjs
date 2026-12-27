@@ -94,14 +94,15 @@ async function hold(page, sides, during) {
 const goTo = (/** @type {Page} */ page, /** @type {number} */ across, /** @type {number} */ down) => page.evaluate((x, z) => /** @type {any} */ (window).__probePlay.goTo(x, z), -across, -down);
 const picture = async (/** @type {Page} */ page, /** @type {Map64} */ m, /** @type {string} */ name, /** @type {number} */ metres = 24) => { if (out) await carvePicture(page, m, `${out}/${name}.png`, metres); };
 
-/** Grooves, berms, turns. */
-async function checkSkiing() {
-  const { page, errors } = await open();
+/** @typedef {Awaited<ReturnType<typeof open>>} Opened */
+
+/** Grooves, berms, turns. @param {Opened} o */
+async function checkSkiing({ page, errors }) {
   await goTo(page, -60, 230);
   let path = await ski(page, 1600);
   let m = await read(page);
   await picture(page, m, 'straight', 16);
-  want(m.w === 1 && m.cost.draws === 1, `skiing: one draw, ${m.cost.tris} triangles, ${m.s.speed.toFixed(1)} m/s`);
+  want(m.w === 1 && m.cost.draws === 1, `skiing: one draw, ${m.cost.tris} triangles, ${m.s.speed.toFixed(1)} m/s, powder ${m.s.powder.toFixed(2)}`);
 
   // Straight on: the two skis, and the snow beside and between them.
   const gap = 0.2, seen = path.slice(20, -8);
@@ -109,7 +110,7 @@ async function checkSkiing() {
   const mean = (/** @type {number} */ side, /** @type {number} */ c) => seen.reduce((a, p) => a + across(p, side)[c], 0) / seen.length;
   const least = (/** @type {number} */ side, /** @type {number} */ c) => Math.min(...seen.map((p) => across(p, side)[c]));
   want(least(-gap, 0) > 0.4 && least(gap, 0) > 0.4, `a groove under each ski all the way: at least ${least(-gap, 0).toFixed(2)} and ${least(gap, 0).toFixed(2)}`);
-  want(mean(0, 0) < 0.35 * mean(gap, 0) && mean(0, 1) > 0.1, `a ridge between them: groove ${mean(0, 0).toFixed(2)}, pushed up ${mean(0, 1).toFixed(2)}`);
+  want(mean(0, 0) < (0.35 + 0.35 * m.s.powder) * mean(gap, 0) && mean(0, 1) > 0.1, `a ridge between them: groove ${mean(0, 0).toFixed(2)}, pushed up ${mean(0, 1).toFixed(2)}`);
   want(mean(-0.45, 1) > 0.25 && mean(0.45, 1) > 0.25 && mean(0.45, 0) < 0.02, `berms outside them: ${mean(-0.45, 1).toFixed(2)} and ${mean(0.45, 1).toFixed(2)}`);
   want(mean(-0.85, 0) + mean(-0.85, 1) + mean(0.85, 0) + mean(0.85, 1) < 0.01, 'untouched snow further out');
 
@@ -118,11 +119,12 @@ async function checkSkiing() {
     const bend = await hold(page, [side], () => ski(page, 1000));
     m = await read(page);
     await picture(page, m, `turn-${name}`);
-    const hard = bend.slice(20, -8), out2 = name === 'left' ? 1 : -1; // the outside of the turn: + is the skier's right
+    // From when the skis have tipped over: just after the turn before, they're still on the other edges.
+    const hard = bend.slice(36, -8), out2 = name === 'left' ? 1 : -1; // the outside of the turn: + is the skier's right
     const avg = (/** @type {number} */ d, /** @type {number} */ c) => hard.reduce((a, p) => a + across(p, d * out2)[c], 0) / hard.length;
     want(avg(gap, 0) > 0.75, `turn to the ${name} at ${m.s.speed.toFixed(1)} m/s: outside groove ${avg(gap, 0).toFixed(2)}, inside ${avg(-gap, 0).toFixed(2)}`);
     // The highest of the berm on each side: where it is depends on how wide the groove got.
-    const berm = (/** @type {number} */ d) => hard.reduce((a, p) => a + Math.max(...[0.38, 0.42, 0.46, 0.5, 0.54, 0.58].map((k) => across(p, k * d)[1])), 0) / hard.length;
+    const berm = (/** @type {number} */ d) => hard.reduce((a, p) => a + Math.max(...[0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8].map((k) => across(p, k * d)[1])), 0) / hard.length;
     want(berm(out2) > 1.5 * berm(-out2), `more snow outside the turn: ${berm(out2).toFixed(2)} against ${berm(-out2).toFixed(2)}`);
   }
   path = await hold(page, [0.15, 0.85], () => ski(page, 700));
@@ -143,12 +145,11 @@ async function checkSkiing() {
   }
   want(di !== 0 && dj !== 0 && n > 5000 && worst < 0.01, `nothing swims: the map moved ${di} × ${dj} points, and ${n} values changed by ${worst.toFixed(4)} at most`);
   want(!errors.length, `no errors ${errors.join('; ').slice(0, 400)}`);
-  await page.browserContext().close();
 }
 
-/** Rewind, teleports, the top, the switch, age. */
-async function checkComings() {
-  const { page, errors } = await open();
+/** Rewind, teleports, the top, the switch, age. @param {Opened} o */
+async function checkComings({ page, errors }) {
+  await page.evaluate(() => /** @type {any} */ (window).__probeFeel.tracks.clear());
   await goTo(page, -60, 120);
   const began = await page.evaluate(() => /** @type {any} */ (window).__probeFeel.tracks.time);
   const first = await ski(page, 2700);
@@ -237,56 +238,50 @@ async function checkComings() {
   }
   want(most === 0 && Math.hypot(top.s.x - first[0].x, top.s.z - first[0].z) > 20, `back at the top: a clean map (only the skis' own mark), most elsewhere ${most.toFixed(2)}`);
   want(!errors.length, `no errors ${errors.join('; ').slice(0, 400)}`);
-  await page.browserContext().close();
 }
 
-/** A jump, on the test slope, twice. */
-async function checkJump() {
-  /** @type {Float32Array[]} */ const maps = [];
-  for (let k = 0; k < 2; k++) {
-    const { page, errors } = await open('&testslope');
-    /** @type {Awaited<ReturnType<typeof ski>>} */ let path = await ski(page, 5000);
-    path = path.concat(await hold(page, [0.2, 0.8], () => ski(page, 200)));
-    for (let i = 0; i < 40 && !path.some((p) => p.airborne); i++) path = path.concat(await ski(page, 200));
-    for (let i = 0; i < 30 && path[path.length - 1].airborne; i++) path = path.concat(await ski(page, 100));
-    path = path.concat(await ski(page, 500));
-    const m = await read(page);
-    maps.push(m.tex);
-    if (k === 0) {
-      await picture(page, m, 'jump', 40);
-      const start = path.findIndex((p) => p.airborne), end = path.findIndex((p, i) => i > start && !p.airborne);
-      const flying = path.slice(start, end).filter((p) => [path[start], path[end]].every((e) => Math.hypot(p.x - e.x, p.z - e.z) > 1.2));
-      const mark = (/** @type {{ x: number, z: number }} */ p) => Math.max(...[-0.4, -0.2, 0, 0.2, 0.4].map((d) => at(m, p.x + d, p.z)[0] + at(m, p.x + d, p.z)[1]));
-      want(flying.length > 4 && Math.max(...flying.map(mark)) === 0, `test slope: nothing under the jump (${flying.length} frames well clear of the snow's edge)`);
-      want(mark(path[end + 6]) > 0.6 && mark(path[start - 12]) > 0.4, `and track before it (${mark(path[start - 12]).toFixed(2)}) and after it (${mark(path[end + 6]).toFixed(2)})`);
-    }
-    want(!errors.length, `test slope: no errors ${errors.join('; ').slice(0, 400)}`);
-    await page.browserContext().close();
+/** A jump on the test slope. @param {Opened} o @param {boolean} look check it too @returns {Promise<Float32Array>} the map afterwards */
+async function jump({ page, errors }, look) {
+  let path = await ski(page, 5000);
+  path = path.concat(await hold(page, [0.2, 0.8], () => ski(page, 200)));
+  for (let i = 0; i < 40 && !path.some((p) => p.airborne); i++) path = path.concat(await ski(page, 200));
+  for (let i = 0; i < 30 && path[path.length - 1].airborne; i++) path = path.concat(await ski(page, 100));
+  path = path.concat(await ski(page, 500));
+  const m = await read(page);
+  if (look) {
+    await picture(page, m, 'jump', 40);
+    const start = path.findIndex((p) => p.airborne), end = path.findIndex((p, i) => i > start && !p.airborne);
+    const flying = path.slice(start, end).filter((p) => [path[start], path[end]].every((e) => Math.hypot(p.x - e.x, p.z - e.z) > 1.2));
+    const mark = (/** @type {{ x: number, z: number }} */ p) => Math.max(...[-0.4, -0.2, 0, 0.2, 0.4].map((d) => at(m, p.x + d, p.z)[0] + at(m, p.x + d, p.z)[1]));
+    want(flying.length > 4 && Math.max(...flying.map(mark)) === 0, `test slope: nothing under the jump (${flying.length} frames well clear of the snow's edge)`);
+    want(mark(path[end + 6]) > 0.6 && mark(path[start - 12]) > 0.4, `and track before it (${mark(path[start - 12]).toFixed(2)}) and after it (${mark(path[end + 6]).toFixed(2)})`);
   }
-  want(maps[0].every((v, i) => v === maps[1][i]), 'the same run gives exactly the same map');
+  want(!errors.length, `test slope: no errors ${errors.join('; ').slice(0, 400)}`);
+  return m.tex;
 }
 
-/** The rarer kinds, laid with made-up moves side by side: a sideways skid, braking, a hard landing, a fall, a crossing. And the cost of a long, fast run. */
-async function checkKinds() {
-  const { page, errors } = await open('&testslope');
+/** The rarer kinds, laid with made-up moves side by side: a sideways skid, braking, a hard landing, a fall, a crossing. And the cost of a long, fast run. @param {Opened} o */
+async function checkKinds({ page, errors }) {
   const m = await page.evaluate(() => {
-    const w = /** @type {any} */ (window), tracks = w.__probeFeel.tracks, idle = { ...w.__probe(), airborne: false, crashed: false, rail: -1, fallTimer: 0, turnRate: 0, sideSpeed: 0, brake: 0 };
+    const w = /** @type {any} */ (window), tracks = w.__probeFeel.tracks, idle = { ...w.__probe(), airborne: false, crashed: false, rail: -1, fallTimer: 0, turnRate: 0, edge: 0, slip: 0, skid: 0, sideSpeed: 0, brake: 0, powder: 0 };
     tracks.clear();
     /** @param {number} x @param {number} z @param {number} way @param {number} frames @param {(i: number) => any} moves */
     const line = (x, z, way, frames, moves) => {
       tracks.lift();
       for (let i = 0; i < frames; i++) {
-        const { slip = 0, ...o } = moves(i), s = { ...idle, vx: Math.sin(way) * 10, vz: -Math.cos(way) * 10, heading: way + slip, sideSpeed: 10 * Math.abs(Math.sin(slip)), ...o };
+        const { across = 0, dent = 0, ...o } = moves(i), s = { ...idle, vx: Math.sin(way) * 10, vz: -Math.cos(way) * 10, heading: way + across, slip: -across, ...o };
+        if (dent) tracks.stamp(dent);
         x += s.vx / 60; z += s.vz / 60;
         s.x = x; s.z = z;
-        tracks.update({ x, y: 0, z }, s, 1 / 60, true);
+        tracks.update({ x, y: w.__probeGround(x, z), z }, s, 1 / 60, true);
       }
     };
     line(-7, 5, 0, 60, () => ({}));
-    line(-3, 5, 0, 60, () => ({ slip: 1.2 }));
+    line(-3, 5, 0, 60, () => ({ across: 1.2 }));
     line(1, 5, 0, 60, () => ({ brake: 1 }));
-    line(4, 5, 0, 60, (i) => ({ airborne: i > 15 && i < 35, airTime: i > 15 ? 1.2 : 0 }));
-    line(7, 5, 0, 60, (i) => ({ fallTimer: 1, crashed: i > 45 }));
+    line(4, 5, 0, 60, (i) => ({ airborne: i > 15 && i < 35, dent: i === 35 ? 0.55 : 0 }));
+    line(7, 5, 0, 60, (i) => ({ fallTimer: i > 10 ? 1 : 0, crashed: i > 10, airborne: i > 45 }));
+    line(10, 5, 0, 60, () => ({ powder: 1 }));
     line(-9, 2, Math.PI / 2, 60, () => ({}));
     w.__probeCarve.update({ x: 0, z: 0 }, true);
   }).then(() => read(page));
@@ -305,6 +300,9 @@ async function checkKinds() {
   want(land.deep > 1.2 * plain.deep && at(m, 4, 1)[0] + at(m, 4.2, 1)[0] === 0, `a hard landing presses deeper: ${land.deep.toFixed(2)}`);
   want(fall.wide > 1.4 * plain.wide && at(m, 7, -3.6)[0] + at(m, 7.3, -3.6)[0] === 0, 'a fall scrapes one wide mark, which stops where the tumbling starts');
   want(at(m, -6.8, 2)[0] > 0.5 && at(m, -7, 1.8)[0] > 0.5, 'where tracks cross, both are still there');
+  const powder = cut(10, 0);
+  want(plain.middle < 0.2 * plain.deep, `groomed snow: ${plain.middle.toFixed(2)} deep between the skis, against ${plain.deep.toFixed(2)} under them`);
+  want(powder.wide > 1.25 * plain.wide && powder.middle > plain.middle && powder.middle < 0.7 * powder.deep, `powder: ${powder.wide.toFixed(2)} m wide, and ${powder.middle.toFixed(2)} deep between the skis: slumped, still two grooves`);
 
   // What a frame costs once the track reaches right across the map.
   const long = await page.evaluate(() => {
@@ -324,14 +322,20 @@ async function checkKinds() {
   for (let i = 0; i < full.tex.length; i += 2) if (full.tex[i] || full.tex[i + 1]) points++;
   want(long.drawn.draws === 1 && long.drawn.tris < 600 && long.again.draws === 0, `a long run costs 1 draw, ${long.drawn.tris} triangles and about ${(points / 1000).toFixed(0)} thousand points; nothing when nothing changed`);
   want(!errors.length, `kinds: no errors ${errors.join('; ').slice(0, 400)}`);
-  await page.browserContext().close();
 }
 
 try {
-  await checkSkiing();
-  await checkKinds();
-  await checkComings();
-  await checkJump();
+  // Loading the page takes the longest, so the checks share three of them.
+  const mountain = await open();
+  await checkSkiing(mountain);
+  await checkComings(mountain);
+  await mountain.page.browserContext().close();
+  const first = await open('&testslope'), map = await jump(first, true);
+  await checkKinds(first);
+  await first.page.browserContext().close();
+  const second = await open('&testslope'), again = await jump(second, false);
+  await second.page.browserContext().close();
+  want(map.every((v, k) => v === again[k]), 'the same run gives exactly the same map');
 } catch (err) { problems.push(String(err)); console.error(err); } finally { await browser.close(); server.close(); }
 console.log(problems.length ? `${problems.length} problems` : `all good (${PRESS_SPAN} m map)`);
 process.exit(problems.length ? 1 : 0);

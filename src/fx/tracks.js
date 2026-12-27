@@ -73,6 +73,7 @@ export function createTracks(scene, groundAt, grooves, tuning) {
       block = before;
     }
     laid = Math.min(laid, to);
+    stamp = 0; // a landing that's been taken back leaves no dent
     lift();
   }
 
@@ -131,9 +132,10 @@ export function createTracks(scene, groundAt, grooves, tuning) {
     for (const b of blocks) b.mesh.visible = on && b.used > 0;
     const down = !!tuning && s.crashed && at.y - groundAt(at.x, at.z) < 0.4;
     const onSnow = active && on && !s.airborne && s.rail < 0 && (!s.crashed || down);
+    const dent = stamp;
     if (onSnow) lay(at, s, down); else lift();
     if (!pressed) return;
-    if (onSnow) pressed.lay(at, s, time, groundAt); else pressed.lift();
+    if (onSnow) pressed.lay(at, s, time, groundAt, dent, down); else pressed.lift();
     if (active) pressed.note(s, time, laid);
   }
 
@@ -245,9 +247,9 @@ function makeBlock(scene, indexAttr, material) {
     },
     /** Takes its newest strips away. @param {number} to how many stay */
     shorten(to) {
+      if (to <= 0) return self.empty();
       self.used = to;
       geo.setDrawRange(0, to * 6);
-      mesh.visible = to > 0;
     },
     /** @param {Float32Array} from @param {Float32Array} to @param {typeof THIN[0]} s @param {number} time @param {number} strength */
     add(from, to, s, time, strength) {
