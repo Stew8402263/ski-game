@@ -65,17 +65,17 @@ export const feelTuning = {
   },
   turn: {
     /** Turn rate of a held (gentle) turn, a sharp turn and a drift, radians per second. */
-    gentleRate: 2,
-    sharpRate: 3.8,
+    gentleRate: 1.8,
+    sharpRate: 4,
     driftRate: 4.4,
     /** Turning slows at speed: the rate is divided by (1 + speed × this). */
     speedWidens: 0.02,
     /** Seconds for a turn to build, to settle after letting go, and for a drift to settle. */
-    buildTime: 0.32,
+    buildTime: 0.28,
     settleTime: 0.2,
     driftSettle: 0.45,
     /** Seconds the skis themselves lag behind, so they swing round instead of snapping. */
-    swingTime: 0.14,
+    swingTime: 0.115,
     /** The furthest the skis point off the direction of travel: gentle turn, sharp turn and drift, degrees. */
     gentleSlip: 20,
     sharpSlip: 38,
@@ -101,7 +101,7 @@ export const feelTuning = {
     scrubFade: 5,
     /** Slip angles where a skid starts to show and is full, degrees, and the sideways speed it needs (m/s). */
     skidFrom: 2,
-    skidFull: 38,
+    skidFull: 33,
     skidSpeed: 1.5,
     /** In powder: grip and turn rate are multiplied by these, and turns build and settle this many times slower. */
     powderGrip: 0.65,
@@ -126,7 +126,7 @@ export const feelTuning = {
     /** Pushing fades to nothing at this speed (m/s). */
     fadeSpeed: 11,
     /** Stopped facing up the hill, each push steps the skis round toward downhill: how hard (radians per second), below a speed (m/s). */
-    stepRound: 4,
+    stepRound: 4.4,
     stepBelow: 6,
     /** The best time between taps, and how far off it still helps, seconds. */
     idealInterval: 0.37,
