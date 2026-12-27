@@ -6,6 +6,7 @@ import { clearEvents } from './state.js';
 import { stepSnow } from './snow/snow.js';
 import { stepAir } from './air/flight.js';
 import { stepRail } from './air/rail.js';
+import { easeLanding } from './air/ease.js';
 import { stepCrash } from './crash.js';
 
 /**
@@ -25,6 +26,9 @@ export function stepSkier(s, input, terrain, t, dt) {
   if (s.fallTimer > 0) stepCrash(s, terrain, t, dt);
   else if (s.rail >= 0) stepRail(s, input, terrain, t, dt);
   else if (s.airborne) stepAir(s, input, terrain, t, dt);
-  else stepSnow(s, input, terrain, t, dt);
+  else {
+    if (s.ease > 0) easeLanding(s, dt);
+    stepSnow(s, input, terrain, t, dt);
+  }
   s.speed = Math.hypot(s.vx, s.vy, s.vz);
 }
