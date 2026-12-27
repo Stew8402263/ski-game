@@ -5,7 +5,7 @@ export const groundingTuning = {
   grounding: {
     /** Contact shadows: what the snow's colour is multiplied by at their darkest (a shade blue, never black), and how much of that (0 to 1). */
     color: 0x5f86b4,
-    strength: 0.9,
+    strength: 0.72,
     /** How far round a tree's trunk it reaches (m, for a big tree), and the share of its strength left in the wide, faint hollow round the trunk. */
     tree: 1.8,
     well: 0.45,
@@ -20,7 +20,7 @@ export const groundingTuning = {
     airTintMix: 0,
     /** Hides the far distance: past the second distance (m) this share of it has melted into the sky, starting at the first (0 = none, the same as before). */
     airMelt: 0,
-    airMeltFrom: 250,
+    airMeltFrom: 300,
     airMeltTo: 1500,
   },
   puffySpray: {
@@ -45,14 +45,16 @@ export const groundingTuning = {
     /** How solid a puff is (0 to 1), its colour, and how much darker the creases between its lumps are. */
     opacity: 0.92,
     color: 0xf5e4ee,
-    creases: 0.35,
+    creases: 0.45,
     /** Light also scatters about inside a cloud of snow: brighter than plain snow by this much (×). */
-    bright: 1.7,
+    bright: 2.1,
     /** But at its lightest only this many times as bright as sunny snow. */
     whitest: 2,
     /** How far the sunlight reaches round a puff to its far side (0 = a hard line, 1 = all round), and how dark the shadow it drops is (0 to 1). */
     wrap: 0.35,
     shadow: 0.35,
+    /** The share of the sunlight that shines right through a puff, so spray seen against the sun glows instead of going dark (0 to 1). */
+    through: 0.2,
     /** Going fast and straight: the white streaks behind the skis start at this speed and are full at this one (m/s); their strength, length and width (m), and the size of the little puffs they end in (× a turn's). */
     fastFrom: 6,
     fastFull: 15,
@@ -102,6 +104,7 @@ export const groundingRanges = {
   'puffySpray.bright': [0.5, 3, 0.05, 'Brightness ×'],
   'puffySpray.whitest': [1.05, 4, 0.05, 'Lightest (× sunny snow)'],
   'puffySpray.wrap': [0, 1, 0.01, 'Sunlight reaches round'],
+  'puffySpray.through': [0, 1, 0.01, 'Sunlight shines through'],
   'puffySpray.shadow': [0, 1, 0.01, 'Shadow on the snow'],
   'puffySpray.fastFrom': [0, 30, 0.5, 'Straight streaks from (m/s)'],
   'puffySpray.fastFull': [1, 40, 0.5, 'Straight streaks full at (m/s)'],

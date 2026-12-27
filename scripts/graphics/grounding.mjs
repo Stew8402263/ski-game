@@ -206,9 +206,11 @@ async function checkSpray() {
  */
 function ridge(p, bare, sky) {
   const steps = [];
+  // With the sky hidden, its place is one flat colour (whatever the grade makes of black): the one in the middle of the top row.
+  const none = (SIZE / 2) * 4;
   for (let x = 2; x < SIZE - 2; x += 3) {
     let y = 0;
-    const open = (/** @type {number} */ q) => { const i = (q * SIZE + x) * 4; return bare[i] + bare[i + 1] + bare[i + 2] < 90 && Math.abs(sky[i] - bare[i]) + Math.abs(sky[i + 2] - bare[i + 2]) > 60; };
+    const open = (/** @type {number} */ q) => { const i = (q * SIZE + x) * 4; return [0, 1, 2].every((k) => Math.abs(bare[i + k] - bare[none + k]) < 4); };
     while (y < SIZE && open(y)) y++;
     if (y < 12 || y > SIZE - 12) continue;
     let most = 0;
@@ -227,7 +229,7 @@ function ridge(p, bare, sky) {
 async function checkHorizon(preset) {
   const { page, errors } = await open({ skyPreset: preset, rays: false, contact: false, puffs: false }, [0, 460], 'chase', { 'powder.haze': 1 });
   await advance(page, 300, 100);
-  const G = (/** @type {Record<string, number>} */ v) => page.evaluate(async (q) => { const path = './src/config/tuning.js', { tuning } = await import(path); Object.assign(tuning.grounding, q); }, v);
+  const G = (/** @type {Record<string, number>} */ v) => page.evaluate(async (q) => { const path = './src/config/tuning.js', { tuning } = await import(path); Object.assign(tuning.grounding, q); if ('airMelt' in (tuning.gma ?? {})) tuning.gma.airMelt = q.airMelt; }, v); // GMA colours may have a setting of their own
   /** Draws all of it, all but the sky, or only the sky. */
   const only = (/** @type {'all' | 'ground' | 'sky'} */ v) => page.evaluate((s) => {
     const w = /** @type {any} */ (window);
@@ -242,15 +244,14 @@ async function checkHorizon(preset) {
   for (const turn of [0, 90, 180, 270]) {
     const a = (turn * Math.PI) / 180;
     await page.evaluate((x, z) => /** @type {any} */ (window).__probeView({ from: [0, 330, -400], at: [x * 100, 330, -400 + z * 100], fov: 60 }), Math.sin(a), -Math.cos(a));
+    await only('ground');
+    const bare = await pixels(page);
+    await only('sky');
+    const sky = await pixels(page);
+    await only('all');
     for (const [name, set] of /** @type {[string, Record<string, number>][]} */ ([['now', { airMelt: 0 }], ['melted', { airMelt: 1, airMeltFrom: 0, airMeltTo: 50 }]])) {
       await G(set);
-      const p = await pixels(page, `horizon-${preset}-${turn}-${name}`);
-      await only('ground');
-      const bare = await pixels(page);
-      await only('sky');
-      const sky = await pixels(page);
-      await only('all');
-      got[name].push(ridge(p, bare, sky));
+      got[name].push(ridge(await pixels(page, `horizon-${preset}-${turn}-${name}`), bare, sky));
     }
   }
   const say = (/** @type {ReturnType<typeof ridge>[]} */ l) => l.map((r) => `${r.half.toFixed(0)} (${r.most.toFixed(0)})`).join(', ');

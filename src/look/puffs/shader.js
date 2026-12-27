@@ -72,7 +72,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   #include <common>
   #include <lights_pars_begin>
-  uniform sampler2D uShape; uniform vec3 uColor; uniform float uCreases, uWrap, uBright;
+  uniform sampler2D uShape; uniform vec3 uColor; uniform float uCreases, uWrap, uThrough, uBright;
   varying vec2 vAt; varying vec2 vUv; varying vec2 vTurn; varying vec4 vInfo;
   uniform vec3 uSnow; uniform float uLevel, uTop;
   void main() {
@@ -97,7 +97,7 @@ const fragmentShader = /* glsl */ `
     vec3 light = ambientLightColor;
     vec3 look = flat_ ? normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) : normalize(n);
     #if NUM_DIR_LIGHTS > 0
-      float facing = vInfo.y > 1.5 ? 0.0 : flat_ ? 0.9 : max(0.0, (dot(look, directionalLights[0].direction) + uWrap) / (1.0 + uWrap));
+      float facing = vInfo.y > 1.5 ? 0.0 : flat_ ? 0.9 : uThrough + (1.0 - uThrough) * max(0.0, (dot(look, directionalLights[0].direction) + uWrap) / (1.0 + uWrap));
       light += directionalLights[0].color * facing * vInfo.z;
     #endif
     #if NUM_HEMI_LIGHTS > 0
@@ -120,7 +120,7 @@ export function puffMaterial() {
     vertexShader, fragmentShader, lights: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
-      uShape: { value: puffAtlas() }, uColor: { value: new THREE.Color() }, uCreases: { value: 0 }, uWrap: { value: 0 }, uBright: { value: 1 }, uSnow: { value: new THREE.Color() }, uLevel: { value: 1 }, uTop: { value: 2 },
+      uShape: { value: puffAtlas() }, uColor: { value: new THREE.Color() }, uCreases: { value: 0 }, uWrap: { value: 0 }, uThrough: { value: 0 }, uBright: { value: 1 }, uSnow: { value: new THREE.Color() }, uLevel: { value: 1 }, uTop: { value: 2 },
       uSkier: { value: new THREE.Vector3() }, uToSun: { value: new THREE.Vector3(0, 1, 0) }, uStreakWidth: { value: 0.1 },
     },
   });

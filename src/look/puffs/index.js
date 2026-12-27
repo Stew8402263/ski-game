@@ -266,13 +266,14 @@ export function createPuffs(scene, tuning, heightAt, amountOf) {
       u.uColor.value.set(P.color);
       u.uCreases.value = P.creases;
       u.uWrap.value = P.wrap;
+      u.uThrough.value = P.through;
       u.uBright.value = P.bright;
       u.uStreakWidth.value = P.streakWidth;
       u.uSnow.value.set(tuning.lookSnow.color);
       u.uTop.value = Math.max(1.05, P.whitest);
       readLights();
       place(dt);
-      chunks.update(dt, tuning.physics.gravity, tuning.lookSnow.color, P.bright);
+      chunks.update(dt, tuning.physics.gravity, P.color, P.bright);
     },
   };
   mesh.userData.puffs = { data, live, F, burst: puffs.burst }; // for scripts/graphics/grounding.mjs
