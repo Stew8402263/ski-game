@@ -67,7 +67,7 @@ export function createContactShadows(o) {
   geo.setAttribute('position', at);
   geo.setAttribute('aShape', shape);
   geo.setIndex(index);
-  geo.setDrawRange(0, 0);
+  geo.setDrawRange(0, 3); // something to draw while shaders are made ready, even with the switch off
   const u = { uColor: { value: new THREE.Color() }, uStrength: { value: 1 }, uWell: { value: 0 }, uFade: { value: new THREE.Vector2(1, 2) } };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     vertexShader, fragmentShader, uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,

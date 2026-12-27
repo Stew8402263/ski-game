@@ -1,5 +1,5 @@
 // Settings for contact shadows (src/look/contact/) and puffy spray (src/look/puffs/), used while their switches are on,
-// and an optional tint for the sky and haze (src/look/atmosphere/) that does nothing until it's turned up.
+// and an optional tint and thicker distance for the sky and haze (src/look/atmosphere/) that do nothing until they're turned up.
 // Spread into the main tuning object in tuning.js.
 export const groundingTuning = {
   grounding: {
@@ -16,8 +16,12 @@ export const groundingTuning = {
     fadeFrom: 45,
     fadeTo: 80,
     /** Sky and haze tint: a colour (its brightness doesn't count), and how far the sky and the haze lean to it (0 = not at all, the same as before). */
-    airTint: 0xb4b9b8,
+    airTint: 0x98a6b0,
     airTintMix: 0,
+    /** Hides the far distance: past the second distance (m) this share of it has melted into the sky, starting at the first (0 = none, the same as before). */
+    airMelt: 0,
+    airMeltFrom: 250,
+    airMeltTo: 1500,
   },
   puffySpray: {
     /** A clump of snow leaves the skis every this many metres in a turn, with up to this many puffs in it. */
@@ -77,6 +81,9 @@ export const groundingRanges = {
   'grounding.fadeTo': [10, 160, 1, 'Gone at (m)'],
   'grounding.airTint': [0, 0xffffff, 0, 'Sky and haze tint'],
   'grounding.airTintMix': [0, 1, 0.01, 'Sky and haze tint strength'],
+  'grounding.airMelt': [0, 1, 0.01, 'Far mountains melt into the sky'],
+  'grounding.airMeltFrom': [0, 3000, 10, 'Melting from (m)'],
+  'grounding.airMeltTo': [100, 6000, 10, 'Melted at (m)'],
   'puffySpray.spacing': [0.2, 3, 0.02, 'A clump every (m)'],
   'puffySpray.perClump': [1, 10, 1, 'Puffs in a clump'],
   'puffySpray.size': [0.2, 3, 0.05, 'Puff size (m)'],
@@ -108,4 +115,4 @@ export const groundingRanges = {
   'puffySpray.burst': [0, 1.5, 0.05, 'Landing puffs ×'],
   'puffySpray.burstLasts': [0.3, 4, 0.1, 'Landing puffs last ×'],
 };
-export const groundingLabels = { grounding: 'Contact shadows', puffySpray: 'Puffy spray' };
+export const groundingLabels = { grounding: 'Contact shadows and air', puffySpray: 'Puffy spray' };

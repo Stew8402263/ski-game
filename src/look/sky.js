@@ -38,7 +38,7 @@ function airMaterial(air) {
         float near = 1.0 - (1.0 - dot(d, uAirSun)) / uSunEdge;
         float toSun = max(dot(d, uAirSun), 0.0);
         float halo = uHalo * (0.6 * pow(toSun, 900.0) + 0.12 * pow(toSun, 90.0));
-        vec3 c = airSkyLight(d) + uSunLight * (smoothstep(0.0, 0.35, near) + halo);
+        vec3 c = airTone(airSkyLight(d)) + uSunLight * (smoothstep(0.0, 0.35, near) + halo);
         gl_FragColor = vec4(airDither(airSoft(c)), 1.0);
         #include <colorspace_fragment>
       }`,
