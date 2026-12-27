@@ -1,17 +1,26 @@
-// Skiing on snow: gravity along the slope, the skis steering the momentum,
-// turns, braking and pushing. FIRST SIMPLE VERSION (Phase 1): enough to ski.
+// Skiing on snow, one step at a time. The slope gives the speed, the skis
+// steer the momentum through their grip, and nothing ever sets the direction
+// of travel directly. The parts: contact.js (the ground), steer.js (turning
+// the skis), grip.js (carve, skid and drift), pace.js (friction, brake and
+// push) and obstacles.js. Pure maths.
 import { leaveSnow, jumpFromSnow } from '../air/flight.js';
-import { DEG, alongSlope, clamp, clamp01, easeStep, setSpeed, wrap } from '../vec.js';
-import { slopeUnder } from './contact.js';
+import { DEG, alongSlope, clamp, easeStep, wrap } from '../vec.js';
+import { layOnSnow, slopeUnder, takesOff, travelOn } from './contact.js';
+import { edgeGrip, measureSlip, scrub } from './grip.js';
 import { hitObstacles } from './obstacles.js';
+import { easeBrake, hillShare, polePush, slowing } from './pace.js';
+import { easeControls, facing, swingSkis, turnKind } from './steer.js';
 
 /** @typedef {import('../state.js').SkierState} SkierState */
 /** @typedef {import('../state.js').Terrain} Terrain */
 /** @typedef {import('../state.js').Tuning} Tuning */
 
 const n = { x: 0, y: 1, z: 0 };
-const g = { x: 0, y: 1, z: 0 };
 const f = { x: 0, y: 0, z: -1 };
+/** Way of travel, and to the right of the way you face. */
+const go = { x: 0, y: 0, z: -1 };
+const r = { x: 1, y: 0, z: 0 };
+const v = { along: 0, side: 0 };
 
 /**
  * One step on the snow.
@@ -22,86 +31,76 @@ const f = { x: 0, y: 0, z: -1 };
  * @param {number} dt
  */
 export function stepSnow(s, input, terrain, t, dt) {
-  const G = t.sim.gravity;
+  // The ground here, evened out under the skis.
   slopeUnder(terrain, s.x, s.z, s.heading, t.glide.skiLength, n);
   s.nx = n.x; s.ny = n.y; s.nz = n.z;
   s.ux = n.x; s.uy = n.y; s.uz = n.z;
-  s.powder = terrain.powderAt ? terrain.powderAt(s.x, s.z) : 0;
+  const deep = terrain.powderAt ? terrain.powderAt(s.x, s.z) : 0;
+  s.powder += (deep - s.powder) * easeStep(t.glide.powderEase, dt);
 
-  // Off the snow when it falls away faster than gravity can follow.
-  terrain.normalAt(s.x, s.z, g);
-  const away = s.vx * g.x + s.vy * g.y + s.vz * g.z;
-  if (away > G * g.y * dt * t.glide.stickiness) { leaveSnow(s); return; }
-  if (s.jumpWanted > 0) { jumpFromSnow(s, terrain, t); return; }
+  // Leaving the snow, still going exactly the way the snow sent you.
+  const jumping = s.jumpWanted > 0;
+  if (jumping || takesOff(s, terrain, t, dt)) {
+    tipToTravel(s);
+    if (jumping) jumpFromSnow(s, terrain, t); else leaveSnow(s);
+    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+    s.vy -= t.sim.gravity * dt;
+    return;
+  }
 
-  // Keep the velocity flat on the snow without losing speed to it.
+  easeBrake(s, input.brake, t, dt);
+  easeControls(s, input, t, dt);
+
+  // Split the velocity: along the skis (the way you face) and to your right.
   let speed = Math.hypot(s.vx, s.vy, s.vz);
-  s.vx -= away * g.x; s.vy -= away * g.y; s.vz -= away * g.z;
-  setSpeed(s, speed);
+  alongSlope(facing(s), n, f);
+  r.x = f.y * n.z - f.z * n.y; r.y = f.z * n.x - f.x * n.z; r.z = f.x * n.y - f.y * n.x;
+  travelOn(s, n, f, go);
+  v.along = speed * (go.x * f.x + go.y * f.y + go.z * f.z);
+  v.side = speed * (go.x * r.x + go.y * r.y + go.z * r.z);
+  const was = Math.atan2(v.side, v.along);
 
-  // Pulling down in switch turns you forwards; after that it brakes.
-  let brake = s.press > 0 ? 0 : input.brake;
-  if (brake <= 0) s.switchLock = false;
-  if (s.switch && brake > 0 && !s.switchLock) {
-    s.switch = false; s.switchLock = true; s.switchBack = 0;
-    s.heading = wrap(s.heading + Math.PI);
-  }
-  if (s.switchLock) brake = 0;
-  s.brake += (brake - s.brake) * easeStep(t.brake.biteTime, dt);
-  if (brake <= 0 && s.brake < 0.01) s.brake = 0;
+  // Gravity pulls down the slope, the edges turn that into speed the way the skis point.
+  const G = t.sim.gravity * hillShare(s);
+  v.along -= G * f.y * dt;
+  v.side -= G * r.y * dt;
+  // The skis never slide back down the hill tails first: out of speed facing up it, you stand.
+  if (v.along < 0) v.along = Math.min(0, v.along + (t.glide.backHold + G * Math.max(0, f.y)) * dt);
+  const push = edgeGrip(s, t, dt, v);
+  measureSlip(s, t, v);
+  const bend = speed > t.glide.minSpeed ? wrap(Math.atan2(v.side, v.along) - was) / dt : 0;
 
-  // Turn the skis.
-  const T = t.turn;
-  const ease = (/** @type {number} */ now, /** @type {number} */ want) =>
-    now + (want - now) * easeStep((Math.abs(want) > Math.abs(now) ? T.buildTime : T.settleTime) * t.knobs.turnSmoothness, dt);
-  s.turnIn = ease(s.turnIn, input.turn);
-  s.sharpIn = ease(s.sharpIn, input.sharp);
-  s.driftIn = ease(s.driftIn, input.drift);
-  const sharp = Math.abs(s.sharpIn), drift = Math.abs(s.driftIn);
-  s.turnRate = ((s.turnIn * T.gentleRate + s.sharpIn * (T.sharpRate - T.gentleRate) + s.driftIn * (T.driftRate - T.gentleRate)) /
-    (1 + speed * T.speedWidens)) * t.knobs.turnSharpness;
-  s.heading = wrap(s.heading + s.turnRate * dt);
-  alongSlope(s.heading, n, f);
+  // Friction, air, scraping and the brake; then a pole push.
+  speed = Math.hypot(v.along, v.side);
+  const slower = Math.max(0, speed - (slowing(s, t, speed, n.y) + scrub(s, t, speed)) * dt);
+  if (speed > 0) { v.along *= slower / speed; v.side *= slower / speed; }
+  v.along += polePush(s, input.push, t, slower, n);
+  speed = Math.hypot(v.along, v.side);
 
-  s.vx += G * n.y * n.x * dt;
-  s.vy += G * (n.y * n.y - 1) * dt;
-  s.vz += G * n.y * n.z * dt;
+  swingSkis(s, t, dt, bend, speed, n);
+  s.turn = turnKind(s);
+  const lean = Math.atan(push / (t.sim.gravity * n.y)) * (s.switch ? -1 : 1), most = t.turn.mostEdge * DEG;
+  s.edge += (clamp(lean, -most, most) - s.edge) * easeStep(t.turn.edgeTime, dt);
 
-  // The skis' grip bends the path toward where they point.
-  speed = Math.hypot(s.vx, s.vy, s.vz);
-  s.slip = 0; s.skid = 0; s.sideSpeed = 0;
-  if (speed > t.glide.minSpeed) {
-    const along = s.vx * f.x + s.vy * f.y + s.vz * f.z;
-    const sx = s.vx - along * f.x, sy = s.vy - along * f.y, sz = s.vz - along * f.z;
-    const side = Math.hypot(sx, sy, sz);
-    const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ c) => (a + (b - a) * sharp) * (1 - drift) + c * drift;
-    const grip = mix(T.carveGrip, T.sharpGrip, T.driftGrip) * t.knobs.grip * (1 + (T.powderGrip - 1) * s.powder);
-    const keep = Math.exp(-grip * dt);
-    s.vx = along * f.x + sx * keep; s.vy = along * f.y + sy * keep; s.vz = along * f.z + sz * keep;
-    const after = Math.hypot(s.vx, s.vy, s.vz);
-    setSpeed(s, after + (speed - after) * mix(T.carveKeep, T.sharpKeep, T.driftKeep));
-    s.slip = Math.atan2(side, Math.abs(along));
-    s.skid = clamp01((s.slip - T.skidFrom * DEG) / ((T.skidFull - T.skidFrom) * DEG)) ;
-    s.sideSpeed = side;
-    speed = Math.hypot(s.vx, s.vy, s.vz);
-  }
-
-  const friction = (t.glide.friction + (t.glide.powderFriction - t.glide.friction) * s.powder) * G * n.y;
-  const top = Math.max(0.1, t.knobs.topSpeed);
-  const slow = friction + (t.glide.drag / (top * top)) * speed * speed + t.brake.decel * s.brake +
-    T.sharpScrub * sharp * s.skid + T.driftScrub * drift * s.skid * t.knobs.driftSlowdown;
-  setSpeed(s, Math.max(0, speed - slow * dt));
-  if (brake > 0 && s.brake > 0.5 && speed < t.brake.holdSpeed) { s.vx = 0; s.vy = 0; s.vz = 0; }
-
-  if (input.push > 0) {
-    const add = input.push * t.push.impulse * clamp01(1 - speed / t.push.fadeSpeed) * (s.switch ? -1 : 1);
-    s.vx += f.x * add; s.vy += f.y * add; s.vz += f.z * add;
-  }
-  s.edge = clamp(s.turnRate * speed * 0.06, -1, 1);
-  s.turn = s.brake > 0.1 ? 'brake' : drift > 0.3 ? 'drift' : sharp > 0.3 ? 'sharp' : Math.abs(s.turnIn) > 0.1 ? 'carve' : 'glide';
-
-  s.x += s.vx * dt;
-  s.z += s.vz * dt;
-  s.y = terrain.heightAt(s.x, s.z);
+  move(s, terrain, v.along * f.x + v.side * r.x, v.along * f.z + v.side * r.z, speed, dt);
   hitObstacles(s, terrain, t);
+}
+
+/**
+ * Moves along the snow and lays the velocity on the true surface there, keeping the speed.
+ * @param {SkierState} s @param {Terrain} terrain @param {number} vx @param {number} vz flat velocity @param {number} speed @param {number} dt
+ */
+function move(s, terrain, vx, vz, speed, dt) {
+  s.x += vx * dt; s.z += vz * dt;
+  s.y = terrain.heightAt(s.x, s.z);
+  layOnSnow(s, terrain, vx, vz, speed);
+}
+
+/** Tips the skier level with the way they're really going, so the skis leave a ramp at its own angle. @param {SkierState} s */
+function tipToTravel(s) {
+  const speed = Math.hypot(s.vx, s.vy, s.vz);
+  if (speed < 1) return;
+  const x = s.vx / speed, y = s.vy / speed, z = s.vz / speed, d = s.nx * x + s.ny * y + s.nz * z;
+  const ux = s.nx - d * x, uy = s.ny - d * y, uz = s.nz - d * z, l = Math.hypot(ux, uy, uz) || 1;
+  s.ux = ux / l; s.uy = uy / l; s.uz = uz / l;
 }
