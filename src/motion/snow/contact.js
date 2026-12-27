@@ -13,8 +13,8 @@
 const HALF_WIDTH = 0.5;
 /** How far back the true surface is measured, metres. Behind only, so a lip's drop can't flatten its ramp. */
 const JUST_BEHIND = 0.15;
-/** Spots checked on the way when deciding whether the skier takes off. */
-const LOOKS = 4;
+/** Moments ahead checked (close together at first) when deciding whether the skier takes off. */
+const LOOKS = 5;
 /** Lengths of ground behind compared, up to the ski length. */
 const RUN_UPS = 3;
 
@@ -87,6 +87,10 @@ export function takesOff(s, terrain, t, dt) {
     const back = (t.glide.skiLength * i) / RUN_UPS;
     rise = Math.min(rise, ((s.y - terrain.heightAt(s.x - (s.vx / flat) * back, s.z - (s.vz / flat) * back)) / back) * flat);
   }
-  for (let i = 1; i <= LOOKS; i++) if (gap(rise, (t.glide.legTime * i) / LOOKS) > t.glide.legReach) return true;
+  for (let i = 1; i <= LOOKS; i++) {
+    const clear = gap(rise, t.glide.legTime * (i / LOOKS) ** 2);
+    if (clear < 0) return false; // you'd only touch down again: the crest is still ahead
+    if (clear > t.glide.legReach) return true;
+  }
   return false;
 }

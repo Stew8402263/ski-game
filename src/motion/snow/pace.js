@@ -7,7 +7,7 @@ import { facing, smooth } from './steer.js';
 /** @typedef {import('../state.js').Tuning} Tuning */
 
 /** Brake strength from which it holds the skier against the whole slope. */
-const HOLDS_HILL = 0.3;
+const HOLDS_HILL = 0.2;
 
 /**
  * Eases the brake on and off. Pulling down in switch turns you forwards

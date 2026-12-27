@@ -136,6 +136,7 @@ describe('gravity and gliding', () => {
   it('with no input it runs true: the way the skis point, no turning, no sliding, no skid', () => {
     const s = skier(run, { speed: 12, heading: 0.9 }), from = s.heading;
     let slid = 0;
+    ski(s, run, 0.3);
     ski(s, run, 5, {}, () => { slid = Math.max(slid, s.skid); });
     expect(s.heading).toBeCloseTo(from, 6);
     expect(Math.abs(s.slip) / DEG).toBeLessThan(0.5);

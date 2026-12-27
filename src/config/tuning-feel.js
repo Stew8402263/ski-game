@@ -48,7 +48,7 @@ export const feelTuning = {
     friction: 0.045,
     powderFriction: 0.075,
     /** Air drag. Higher = lower top speed. Powder adds this many times more. */
-    drag: 0.0048,
+    drag: 0.0053,
     powderDrag: 1.35,
     /** Seconds for the snow to change from groomed to powder under you. */
     powderEase: 0.35,
@@ -94,7 +94,7 @@ export const feelTuning = {
     driftKeep: 0.85,
     /** Extra slowing from sliding sideways in a sharp turn and in a drift, metres per second squared, fading out below a speed (m/s). */
     sharpScrub: 1,
-    driftScrub: 7.5,
+    driftScrub: 9,
     scrubFade: 5,
     /** Slip angles where a skid starts to show and is full, degrees, and the sideways speed it needs (m/s). */
     skidFrom: 2,

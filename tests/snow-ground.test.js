@@ -55,7 +55,7 @@ describe('bumps', () => {
     const roller = hill((_x, s) => 1.5 * Math.exp(-(((s - 25) / 6) ** 2)));
     const flights = (/** @type {number} */ speed) => { let n = 0; ski(skier(roller, { speed }), roller, 40 / speed, {}, (s) => { if (s.takeoff) n++; }); return n; };
     expect(flights(5)).toBe(0);
-    expect(flights(24)).toBe(1);
+    for (const fast of [15, 18, 24, 28]) expect(flights(fast), `${fast} m/s`).toBe(1); // once, not a string of tiny hops
   });
 });
 
