@@ -45,7 +45,7 @@ export function settleSnow(g, rock, fixed, s) {
     const holds = 1 - (1 - s.bareShare) * ease((deg - s.holdDeg) / (s.bareDeg - s.holdDeg));
     // Metres below the surroundings: more than 0 in a hollow, less on a ridge.
     const hollow = Math.max(-1, Math.min(1.4, (near[k] - rock[k]) * 0.9 + (wide[k] - rock[k]) * 0.22));
-    const wild = s.average * holds * Math.max(0.1, 1 + s.hollowGain * hollow + s.windGain * lee[k] * 0.6);
+    const wild = s.average * s.deep * holds * Math.max(0.1, 1 + s.hollowGain * hollow + s.windGain * lee[k] * 0.6);
     const packed = s.average * Math.max(0.35, holds);
     depth[k] = wild + (packed - wild) * fixed[k];
   }
