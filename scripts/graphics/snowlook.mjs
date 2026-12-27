@@ -215,8 +215,8 @@ const press = (page, at, turns) => page.evaluate(async (x0, z0, s) => {
   for (const u of seen) {
     // The game writes these every frame: hold them.
     Object.defineProperty(u.uPress, 'value', { configurable: true, get: () => map, set() {} });
-    const v = new THREE.Vector4(cx, cz, 1 / P.PRESS_SPAN, 1);
-    Object.defineProperty(v, 'w', { get: () => 1, set() {} });
+    const v = new THREE.Vector4();
+    for (const [k, n] of Object.entries({ x: cx, y: cz, z: 1 / P.PRESS_SPAN, w: 1 })) Object.defineProperty(v, k, { get: () => n, set() {} });
     Object.defineProperty(u.uPressMap, 'value', { configurable: true, get: () => v, set() {} });
   }
   return seen.size;
