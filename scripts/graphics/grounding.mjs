@@ -121,7 +121,7 @@ async function checkContact() {
 
 /** Switching live: each switch changes the picture, and off again is exactly the picture before. */
 async function checkSwitches() {
-  const { page, errors } = await open({ contact: false, puffs: false }, [-60, 230], 'behind');
+  const { page, errors } = await open({ contact: false, puffs: false, carve: false }, [-60, 230], 'behind');
   await advance(page, 1500, 1000 / 30);
   // The panel holds the skier still.
   await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.getElementById('pause-btn')); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); });
@@ -131,7 +131,7 @@ async function checkSwitches() {
   const differ = (/** @type {Uint8Array} */ a, /** @type {Uint8Array} */ b) => { let n = 0; for (let i = 0; i < a.length; i++) n += Math.abs(a[i] - b[i]); return n / (a.length * 0.75); };
   const press = (/** @type {string} */ id) => page.evaluate((s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), `[data-tech="${id}"]`);
   const calls = () => page.evaluate(() => /** @type {any} */ (window).__probeDraws().calls);
-  // Held still, camera included: nothing may move but what the switches change. The ski tracks fade with time, so they're hidden.
+  // Held still, camera included: nothing may move but what the switches change. The ski tracks fade with time, so they're hidden (and the pressed-in ones, which fade too, are off).
   await page.evaluate(() => {
     const w = /** @type {any} */ (window), c = w.__probeCam(), to = c.getWorldDirection(c.position.clone()).add(c.position);
     w.__probeView({ from: c.position.toArray(), at: to.toArray(), fov: c.fov });
