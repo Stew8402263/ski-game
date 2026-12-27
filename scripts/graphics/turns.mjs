@@ -1,6 +1,6 @@
 // Pictures of the skier in the middle of turns: tracks, spray and snow up
 // close, always the same moment (checks only). Only the last frames are drawn.
-//   node scripts/graphics/turns.mjs <outdir> [--spots=powder,run] [--views=mountain,chase] [--layouts=inner-sideways] [--dsf=1] [--graphics=carve:0,sky:golden] [--tuning={"powder.carveDepth":30}]
+//   node scripts/graphics/turns.mjs <outdir> [--spots=powder,run] [--views=mountain,chase] [--layouts=inner-sideways] [--dsf=1] [--graphics=carve:0,skyPreset:golden] [--tuning={"powder.carveDepth":30}]
 import fs from 'node:fs';
 import path from 'node:path';
 import { LAYOUTS, serveRepo, launch, openPage, waitFor, advance, flags } from '../look/browser.mjs';

@@ -28,7 +28,7 @@ const want = (/** @type {boolean} */ ok, /** @type {string} */ what) => { consol
 /** Opens the game with the Graphics Test panel up, so the skier waits. @param {Record<string, unknown>} graphics */
 async function open(graphics) {
   const own = await browser.createBrowserContext();
-  const { page, errors } = await openPage(/** @type {any} */ (own), `${server.url}index.html?probe`, { width: 382, height: 678, hideVersion: true, graphics, tuning: quiet });
+  const { page, errors } = await openPage(/** @type {any} */ (own), `${server.url}index.html?probe`, { width: 382, height: 678, hideVersion: true, graphics: { gma: false, ...graphics }, tuning: quiet }); // GMA's lower sun brings the moving gondola's shadow into these views
   await waitFor(page, 'window.__probePlay');
   await page.evaluate('document.querySelector("#start-screen .menu-btn.primary").click()');
   await advance(page, 400, 16); // slower frames would make the game lower its picture quality

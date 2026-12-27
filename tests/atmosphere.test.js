@@ -151,7 +151,7 @@ describe('giving materials the haze', () => {
 
 describe('settings', () => {
   it('the picture\'s brightness follows the switch, and the saved sliders stay as they were', () => {
-    const t = fresh(), g = { ...defaultGraphics(), sky: false }, G = gradeWithSky(t, g).lookGrade;
+    const t = fresh(), g = { ...defaultGraphics(), sky: false, gma: false, powder: false }, G = gradeWithSky(t, g).lookGrade;
     expect(G.exposure).toBe(t.lookGrade.exposure);
     g.sky = true;
     g.skyPreset = 'golden';

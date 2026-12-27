@@ -1,7 +1,7 @@
 // Before/after pictures from fixed camera spots, in all three iPhone Duo
 // layouts (checks only). Everything repeats exactly, so two folders of
 // pictures can be compared spot by spot.
-//   node scripts/graphics/shots.mjs <outdir> [--spots=top,trees] [--layouts=outer-upright] [--dsf=1] [--graphics=erosion:0,sky:golden]
+//   node scripts/graphics/shots.mjs <outdir> [--spots=top,trees] [--layouts=outer-upright] [--dsf=1] [--graphics=erosion:0,skyPreset:golden]
 // `--graphics` sets the Graphics Test switches (src/core/graphics.js).
 import fs from 'node:fs';
 import path from 'node:path';

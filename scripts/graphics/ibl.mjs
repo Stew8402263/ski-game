@@ -23,7 +23,7 @@ const want = (/** @type {boolean} */ ok, /** @type {string} */ what) => { consol
 /** Opens the game past its start screen. @param {Record<string, unknown>} graphics */
 async function open(graphics) {
   const own = await browser.createBrowserContext();
-  const got = await openPage(/** @type {any} */ (own), `${server.url}index.html?probe`, { width: 669, height: 669, hideVersion: true, graphics, tuning: quiet });
+  const got = await openPage(/** @type {any} */ (own), `${server.url}index.html?probe`, { width: 669, height: 669, hideVersion: true, graphics: { gma: false, powder: false, ...graphics }, tuning: quiet }); // the sky's own colours; snowlook.mjs checks GMA's
   await waitFor(got.page, 'window.__probePlay');
   await got.page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#start-screen .menu-btn.primary')).click());
   return got;
