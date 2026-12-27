@@ -56,8 +56,8 @@ export const bakeSettings = {
 
   /** Snow. `average` is the depth the sculpted ground already includes, so runs don't sit in a trench; `deep` times that lies on open ground. */
   snow: {
-    average: 1, deep: 1.6, holdDeg: 34, bareDeg: 56, bareShare: 0.12, hollowGain: 0.45, hollowSmall: 5, hollowWide: 16,
-    windFromDeg: 326, windReach: 48, windGain: 0.35, most: 2.55, smooth: 1.6,
+    average: 1, deep: 2.1, holdDeg: 36, bareDeg: 56, bareShare: 0.12, hollowGain: 0.22, hollowSmall: 5, hollowWide: 16,
+    windFromDeg: 326, windReach: 48, windGain: 0.25, most: 2.55, smooth: 1.6,
   },
 
   /** The saved change: gentle smoothing so nothing jolts the skier, the least slope down to the lodge, and metres over which changes grow from nothing. */
