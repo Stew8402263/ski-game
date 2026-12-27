@@ -66,7 +66,7 @@ const corduroy = (/** @type {boolean} */ splat) => /* glsl */ `
         float near = floor(turned + 0.5), off = turned - near, both = smoothstep(0.36, 0.5, abs(off)) * 0.5;
         float a0 = near * 0.3927, a1 = (near + sign(off)) * 0.3927;
         vec2 over = vec2(-sin(a0), cos(a0)), other = vec2(-sin(a1), cos(a1));
-        float show = uPowderShape.y * (1.0 - smoothstep(0.16, 0.42, snowFine * uPowderCord.x));
+        float show = uPowderShape.y * (1.0 - smoothstep(0.14, 0.36, snowFine * uPowderCord.x));
         vec2 cord = (over * cos(dot(wp, over) * uPowderCord.x * 6.2832) * (1.0 - both)
           + other * cos(dot(wp, other) * uPowderCord.x * 6.2832) * both) * show;
         // Crumbs of the crust break up the lines a little.
@@ -129,7 +129,7 @@ export const powderShine = (splat) => /* glsl */ `
     float against = max(dot(-toEye, toSun), 0.0), edge = 1.0 - clamp(dot(normal, toEye), 0.0, 1.0);
     outgoingLight += snowSun * diffuseColor.rgb * (uPowder.w * against * against * edge * edge * edge * (1.0 - snowRock));
     // Glints: a few tiny stars, near you and towards the sun.
-    float glints = uPowderGlint.x * clamp(1.5 - snowFine * 12.0, 0.0, 1.0) * smoothstep(0.86, 0.985, dot(flatN, normalize(toSun + toEye)))
+    float glints = uPowderGlint.x * clamp(1.7 - snowFine * 22.0, 0.0, 1.0) * smoothstep(0.86, 0.985, dot(flatN, normalize(toSun + toEye)))
       * snowSmooth * (1.0 - snowRock)${splat ? ' * (1.0 - 0.7 * splatForest)' : ''};
     if (glints > 0.0) {
       vec2 p = vSnowPos.xz * 1.7, cell = floor(p);

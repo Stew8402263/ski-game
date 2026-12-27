@@ -70,6 +70,19 @@ async function open(graphics, tuning = {}, size = [500, 500]) {
     await put(was);
     return got;
   };
+  let held = false;
+  /** Holds the pause button: the Graphics Test panel opens, and the skier waits. */
+  async function hold() {
+    if (held) return;
+    held = true;
+    const b = await page.evaluate(() => { const r = /** @type {HTMLElement} */ (document.getElementById('pause-btn')).getBoundingClientRect(); return [r.x + 20, r.y + 20]; });
+    await page.addStyleTag({ content: '#pause-btn, #pause-btn * { visibility: visible !important; opacity: 0; }' });
+    await page.mouse.move(b[0], b[1]);
+    await page.mouse.down();
+    await new Promise((r) => setTimeout(r, 800));
+    await page.mouse.up();
+    await advance(page, 80, 16);
+  }
   /** Stands at a spot with the Mountain view, and holds the camera there. @param {number[]} at @param {string} view */
   const stand = async (at, view = 'mountain') => {
     await page.evaluate((x, z, v) => {
@@ -83,6 +96,7 @@ async function open(graphics, tuning = {}, size = [500, 500]) {
       const c = /** @type {any} */ (window).__probeCam(), e = c.matrixWorld.elements;
       /** @type {any} */ (window).__probeView({ from: [e[12], e[13], e[14]], at: [e[12] - e[8] * 9, e[13] - e[9] * 9, e[14] - e[10] * 9], fov: c.fov });
     });
+    await hold();
   };
   /** A camera `up` metres over the snow at a spot, tipped towards a direction on the level. @param {number[]} at @param {number[]} from @param {number} [fov] */
   const look = (at, from, fov = 40) => page.evaluate((a, f, v) => {
@@ -137,9 +151,10 @@ async function glints() {
   await p.stand(spot);
   const count = async (/** @type {number[]} */ from, /** @type {string} */ name) => {
     await p.look(spot, from);
-    const on = await p.pixels(name), off = await p.during('powder.sparkle', 0, () => p.pixels());
+    // Without glints just before and just after: where those two differ, a gondola cabin's shadow went by.
+    const plain = () => p.during('powder.sparkle', 0, () => p.pixels()), before = await plain(), on = await p.pixels(name), after = await plain();
     let n = 0;
-    for (let i = 0; i < on.length; i += 4) if (grey(on, i) - grey(off, i) > 12) n++;
+    for (let i = 0; i < on.length; i += 4) if (Math.abs(grey(before, i) - grey(after, i)) < 4 && grey(on, i) - Math.max(grey(before, i), grey(after, i)) > 12) n++;
     return n;
   };
   const near = await count([-7, 3.5, 0], 'glints-towards'), away = await count([7, 3.5, 0], 'glints-away'), far = await count([-70, 35, 0], 'glints-far');
@@ -257,17 +272,10 @@ async function live() {
     const { page, errors, pixels, stand, close } = await open({ powder: false, gma: false, carve: false, ...more }, {}, [382, 678]);
     const what = Object.keys(more)[0] ? ` (with ${Object.keys(more)[0]} off)` : '';
     await stand(SPOTS.trees);
-    // Hold the pause button: the Graphics Test panel, and the skier waits.
-    const b = await page.evaluate(() => { const r = /** @type {HTMLElement} */ (document.getElementById('pause-btn')).getBoundingClientRect(); return [r.x + 20, r.y + 20]; });
-    await page.addStyleTag({ content: '#pause-btn, #pause-btn * { visibility: visible !important; opacity: 0; }' });
-    await page.mouse.move(b[0], b[1]);
-    await page.mouse.down();
-    await new Promise((r) => setTimeout(r, 800));
-    await page.mouse.up();
-    await advance(page, 80, 16);
     const flip = (/** @type {string} */ id) => page.evaluate((t) => /** @type {HTMLElement} */ (document.querySelector(`[data-tech="${t}"]`)).click(), id);
     const shaders = () => page.evaluate(() => /** @type {any} */ (window).__probeRenderer.info.programs.length);
     const apart = (/** @type {Uint8Array} */ x, /** @type {Uint8Array} */ y) => { let s = 0; for (let i = 0; i < x.length; i++) if (i % 4 < 3) s += Math.abs(x[i] - y[i]); return s / (x.length * 0.75); };
+    await pixels();
     const off = await pixels(), had = await shaders();
     for (const id of ['powder', 'gma']) {
       await flip(id);
@@ -275,7 +283,8 @@ async function live() {
       await flip(id);
       const again = await pixels();
       if (!(id === 'gma' && 'sky' in more)) want(apart(off, on) > 0.5, `${id}${what}: changes the picture (by ${apart(off, on).toFixed(1)} of 255)`);
-      want(apart(off, again) === 0, `${id}${what}: off again gives exactly the old picture (${apart(off, again).toFixed(3)})`);
+      want(apart(off, again) < 0.005, // a cabin moving far off
+         `${id}${what}: off again gives exactly the old picture (${apart(off, again).toFixed(3)})`);
     }
     want(await shaders() === had, `switching${what} made no new shader (${had})`);
     want(!errors.length, `switching${what}: no errors ${errors.join('; ').slice(0, 600)}`);
