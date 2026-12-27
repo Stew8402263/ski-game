@@ -9,9 +9,14 @@
 // and grooming from textures instead of from each corner of the mesh.
 // While "Snow and rock types" is on, the mountain's version is a second program
 // (splat/), with its own rock and corduroy; off, nothing of it is there.
+// "Powder snow", "Carved tracks" and the ice's GMA colour are part of the
+// mountain's shader all the time and only change numbers (splat/powder.js,
+// splat/powder-glsl.js). The look lab's snow has none of it.
 import * as THREE from 'three';
 import { reliefHeights, packSlopes, grooveNormals } from './snow-maps.js';
 import { splatColor, splatPars, splatRelief, splatShine } from './splat/glsl.js';
+import { createPowder } from './splat/powder.js';
+import { carveColor, powderCrest, powderPars, powderShine, powderSlope, softLight } from './splat/powder-glsl.js';
 import { pressGlsl } from '../fx/carve/press.js';
 import { ringFragment, ringFragmentPars, ringNormalVertex, ringPositionVertex, ringVertexPars } from '../world/clipmap/ring-glsl.js';
 
@@ -24,6 +29,19 @@ const GROOVE = 64;
 /** The relief texture's bytes, made once (about 0.1 s) and kept while the game runs. */
 /** @type {ReturnType<typeof packSlopes> | null} */
 let relief = null;
+
+/** The snow's relief as a texture. @param {ReturnType<typeof packSlopes>} from */
+function reliefTexture(from) {
+  const tex = new THREE.DataTexture(from.data, SIZE, SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 // The mountain only: how rocky this spot is, and the rock's colour. The edge
 // between snow and rock is broken up by the relief texture, so it's ragged.
@@ -52,8 +70,8 @@ const cordGlsl = /* glsl */ `
     slope = mix(slope, str * uStreaks * uRockRough, snowRock);`;
 
 // Added to the snow's fragment shader just after three.js sets up the normal.
-/** @param {boolean} terrain the mountain's version @param {boolean} splat with the snow and rock types */
-const reliefGlsl = (terrain, splat) => /* glsl */ `
+/** @param {boolean} terrain the mountain's version @param {boolean} splat with the snow and rock types @param {boolean} deep with the deep powder upgrade */
+const reliefGlsl = (terrain, splat, deep) => /* glsl */ `
   {
     vec2 wp = vSnowPos.xz;
     vec4 a = texture2D(uRelief, wp / uTile);
@@ -67,10 +85,12 @@ const reliefGlsl = (terrain, splat) => /* glsl */ `
     // Three long, gentle waves for broad bumps; together they never repeat in view.
     const vec2 k1 = vec2(0.61, 0.37), k2 = vec2(-0.29, 0.53), k3 = vec2(0.17, -0.71);
     vec2 bump = k1 * cos(dot(wp, k1)) + k2 * cos(dot(wp, k2) + 1.3) + k3 * cos(dot(wp, k3) + 2.1);
-    ${splat ? `${splatRelief}
+    ${splat ? `${splatRelief(deep ? powderSlope(true) : '')}
     vec3 n = normalize(tilted);` : `vec2 slope = rip * uRipple + str * uStreaks + bump * uBumps;
     ${terrain ? cordGlsl : ''}
+    ${deep ? powderSlope(false) : ''}
     vec3 n = normalize(vSnowN / max(vSnowN.y, 0.2) - vec3(slope.x, 0.0, slope.y));`}
+    ${deep ? powderCrest : ''}
     normal = normalize((viewMatrix * vec4(n, 0.0)).xyz);
   }`;
 
@@ -82,20 +102,15 @@ const reliefGlsl = (terrain, splat) => /* glsl */ `
 export function createSnowSurface(tuning, deep = null) {
   const S = tuning.lookSnow;
   relief ||= packSlopes(reliefHeights(SIZE), SIZE);
-  const tex = new THREE.DataTexture(relief.data, SIZE, SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = 4;
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.needsUpdate = true;
+  const plainTex = reliefTexture(relief);
 
   const uniforms = {
-    uRelief: { value: tex }, uTile: { value: 6 }, uRipple: { value: 0 }, uStreaks: { value: 0 }, uBumps: { value: 0 },
+    uRelief: { value: plainTex }, uTile: { value: 6 }, uRipple: { value: 0 }, uStreaks: { value: 0 }, uBumps: { value: 0 },
     uCord: { value: 0 }, uCordSpacing: { value: 1 },
     uRock: { value: new THREE.Color() }, uRockSnow: { value: 0 }, uRockRough: { value: 0 },
   };
+  /** The deep powder upgrade's numbers for the shader; the look lab has none. */
+  const powder = deep && createPowder(tuning, deep.graphics, reliefTexture, SIZE);
   /** The snow and rock types, once there's a mountain, and whether they show. @type {import('./splat/index.js').Splat | null} */
   let types = null;
   let typesOn = false;
@@ -112,9 +127,9 @@ export function createSnowSurface(tuning, deep = null) {
   function snowMaterial(terrain, rings = null) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: terrain && !rings });
     mat.onBeforeCompile = (shader) => {
-      const splat = terrain && typesOn;
+      const splat = terrain && typesOn, soft = terrain && powder;
       // The types' uniforms go in even while they're off: three.js keeps the first list it gets when a material goes back to a program it already has.
-      Object.assign(shader.uniforms, uniforms, rings, terrain ? types?.uniforms : null, terrain ? ibl?.uniforms : null);
+      Object.assign(shader.uniforms, uniforms, rings, terrain ? types?.uniforms : null, terrain ? ibl?.uniforms : null, soft ? powder.uniforms : null, soft ? deep?.press : null);
       if (rings) {
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', `#include <common>\nvarying vec3 vSnowPos;\n${ringVertexPars}`)
@@ -137,12 +152,14 @@ export function createSnowSurface(tuning, deep = null) {
           ${terrain ? `uniform float uCord, uCordSpacing, uRockSnow, uRockRough; uniform vec3 uRock;
           ${rings ? '' : 'varying vec3 vGroom;'} float snowRock = 0.0;` : ''}
           ${splat ? splatPars(!!rings) : ''}
-          ${splat && ibl ? ibl.glsl : ''}`)
-        .replace('#include <color_fragment>', `#include <color_fragment>\n${splat ? splatColor(!!rings) : `${rings ? ringFragment : ''}\n${terrain ? rockGlsl : ''}`}`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl(terrain, splat)}`);
+          ${splat && ibl ? ibl.glsl : ''}
+          ${soft ? powderPars : ''}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${splat ? splatColor(!!rings) : `${rings ? ringFragment : ''}\n${terrain ? rockGlsl : ''}`}\n${soft ? carveColor(splat) : ''}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${reliefGlsl(terrain, splat, !!soft)}`);
+      if (soft) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_lambert_pars_fragment>', softLight).replace('#include <opaque_fragment>', `${powderShine(splat)}\n#include <opaque_fragment>`);
       if (splat) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `${splatShine}\n${ibl ? 'if (snowIce > 0.0) outgoingLight = iblIce(outgoingLight, snowIce, normal, normalize(vViewPosition));' : ''}\n#include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => `${rings ? 'look-snow-rings' : terrain ? 'look-snow-terrain' : 'look-snow'}${terrain && typesOn ? '-types' : ''}${terrain && typesOn && ibl ? '-ice' : ''}`;
+    mat.customProgramCacheKey = () => `${rings ? 'look-snow-rings' : terrain ? 'look-snow-terrain' : 'look-snow'}${terrain && typesOn ? '-types' : ''}${terrain && typesOn && ibl ? '-ice' : ''}${terrain && powder ? '-deep' : ''}`;
     if (terrain) mat.userData.useIbl = (/** @type {import('./ibl/index.js').Ibl} */ got) => { ibl = got; mat.needsUpdate = true; };
     return mat;
   }
@@ -223,7 +240,8 @@ export function createSnowSurface(tuning, deep = null) {
     uniforms.uRock.value.setHex(S.cliffColor);
     uniforms.uRockSnow.value = S.rockSnow;
     uniforms.uRockRough.value = S.rockRough;
-    if (typesOn) types?.update();
+    if (typesOn) types?.update(powder?.on);
+    powder?.update(uniforms, typesOn ? types : null, plainTex);
     ground.color.setHex(S.color);
     for (const m of mountain) m.color.setHex(S.color);
     // Normal scale = real steepness: depth per half-width of the groove.
@@ -268,7 +286,8 @@ export function createSnowSurface(tuning, deep = null) {
     },
     update,
     dispose() {
-      tex.dispose();
+      plainTex.dispose();
+      powder?.dispose();
       grooveTex.dispose();
       ground.dispose();
       for (const m of mountain) m.dispose();
