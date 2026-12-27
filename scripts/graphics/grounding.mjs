@@ -75,7 +75,7 @@ async function checkContact() {
   const { page, errors } = await open({ contact: true }, [-60, 230], 'behind');
   let trees = 0, stones = 0, worst = 0, tris = 0;
   /** @type {string[]} */ const bare = [];
-  for (const [i, at] of [[-60, 230], [150, 205], [-30, 385], [-140, 520], [0, 880], [0, 20]].entries()) {
+  for (const [i, at] of [[-60, 230], [150, 205], [-30, 385], [-326, 365], [0, 880], [0, 20]].entries()) {
     // From behind and in front in turn.
     await page.evaluate((x, z, v) => {
       const btn = /** @type {HTMLElement} */ (document.getElementById('cam-btn'));
