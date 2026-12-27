@@ -1,22 +1,24 @@
-// Airtime: leaving the snow, flying, jumping and touching down again.
-// Pure maths, run inside the fixed 120 Hz step. FIRST SIMPLE VERSION (Phase 1).
-import { lipAhead, lipTiming, lateTiming, popSpeed } from './jump.js';
-import { landingErrors, gradeLanding } from '../../tricks/landing.js';
-import { readAir, isRotating, bothVertical } from '../../tricks/air-gestures.js';
+// Airtime: leaving the snow with the speed and direction you had, jumping,
+// flying, and what the thumbs do up there. Touching down is in touchdown.js,
+// turning the body in spin.js. Pure maths, run inside the fixed 120 Hz step.
+import { lipAhead, lipTiming, lateTiming, popSpeed, pop } from './jump.js';
+import { readAir, bothVertical } from '../../tricks/air-gestures.js';
 import { catchRail } from './rail.js';
+import { landingAhead } from './landing-spot.js';
+import { driveSpin, turnBody } from './spin.js';
+import { orientation, setOrientation } from './pose.js';
+import { touchDown } from './touchdown.js';
 import { treesAround, hitObstacles } from '../snow/obstacles.js';
-import { slopeUnder } from '../snow/contact.js';
-import { startCrash } from '../crash.js';
-import { DEG, setSpeed, wrap } from '../vec.js';
-import { spinBody, slerp, fromForwardUp, fromHeadingUp, upOf, forwardOf } from '../../tricks/quat.js';
+import { DEG, setSpeed } from '../vec.js';
+import { fromHeadingUp } from '../../tricks/quat.js';
+
+export { orientation, setOrientation };
 
 /** @typedef {import('../state.js').SkierState} SkierState */
 /** @typedef {import('../input.js').SkierInput} SkierInput */
 /** @typedef {import('../state.js').Terrain} Terrain */
 /** @typedef {import('../state.js').Tuning} Tuning */
 /** @typedef {import('../state.js').Tree} Tree */
-/** @typedef {{ x: number, y: number, z: number }} Vec */
-/** @typedef {import('../../tricks/quat.js').Quat} Quat */
 
 const n = { x: 0, y: 1, z: 0 };
 
@@ -29,29 +31,29 @@ export function leaveSnow(s) {
 }
 
 /**
- * Starts flying. The skis keep the tilt they had, and a held turn carries on as a small spin.
- * @param {SkierState} s @param {boolean} jumped @param {number} timing 0..1 @param {number} [spin] radians per second, + = right
+ * Starts flying. Speed, direction and the tilt of the skis carry straight
+ * on, and so does the turn you were in: stepAir makes it a small spin.
+ * @param {SkierState} s @param {boolean} jumped @param {number} timing 0..1
  */
-export function takeOff(s, jumped, timing, spin = 0) {
+export function takeOff(s, jumped, timing) {
   s.airborne = true;
   s.airTime = 0;
   s.popUsed = jumped;
-  s.jumpWanted = 0;
+  if (jumped) s.jumpWanted = 0;
   s.takeoffSwitch = s.switch;
   s.spinTapUsed = false;
   s.tapSpin = 0;
   s.shifty = 0;
-  s.grab = '';
-  s.wx = 0; s.wy = -spin; s.wz = 0;
-  s.press = 0;
-  s.turnRate = 0; s.skid = 0; s.sideSpeed = 0; s.slip = 0; s.edge = 0; s.brake = 0;
-  s.turnIn = 0; s.sharpIn = 0; s.driftIn = 0; s.turn = 'glide';
+  s.grab = ''; s.spread = 0; s.airClass = 'none'; s.airStyle = '';
+  s.wx = 0; s.wy = -s.turnRate; s.wz = 0;
+  s.press = 0; s.ease = 0;
+  s.skid = 0; s.sideSpeed = 0; s.slip = 0; s.turn = 'glide';
   s.takeoff = { jumped, timing, speed: Math.hypot(s.vx, s.vy, s.vz) };
   setOrientation(s, fromHeadingUp(s.heading, { x: s.ux, y: s.uy, z: s.uz }));
 }
 
 /**
- * A jump from the snow: pops out along the snow's up direction, harder when timed right at a lip.
+ * A jump from the snow: springs up out of the ramp, harder when timed right at a lip.
  * @param {SkierState} s @param {Terrain} terrain @param {Tuning} t
  */
 export function jumpFromSnow(s, terrain, t) {
@@ -61,21 +63,14 @@ export function jumpFromSnow(s, terrain, t) {
   const dx = moving ? s.vx : Math.sin(s.heading);
   const dz = moving ? s.vz : -Math.cos(s.heading);
   s.lastPopTiming = lipTiming(lipAhead(terrain, s.x, s.z, dx, dz, speed * j.lipWindow, j.lipBreakDeg), speed, j.lipWindow);
-  pop(s, { x: s.nx, y: s.ny, z: s.nz }, popSpeed(s.lastPopTiming, t));
-  takeOff(s, true, s.lastPopTiming, s.turnRate * j.spinBoost);
-}
-
-/** @param {SkierState} s @param {Vec} dir @param {number} amount */
-function pop(s, dir, amount) {
-  s.vx += dir.x * amount;
-  s.vy += dir.y * amount;
-  s.vz += dir.z * amount;
+  pop(s, popSpeed(s.lastPopTiming, t));
+  takeOff(s, true, s.lastPopTiming);
 }
 
 /**
- * One step in the air: tricks from the thumbs (flips, spins, rolls and their
- * mixes), gravity (lighter or heavier for long jump), air drag, landing help
- * after letting go, align landing, spin tap, and touching down.
+ * One step in the air: a late jump, tricks from the thumbs, gravity (lighter
+ * with the poles apart, heavier together), help with the landing, rails, tree
+ * tops, trunks and the snow.
  * @param {SkierState} s
  * @param {SkierInput} input
  * @param {Terrain} terrain
@@ -83,77 +78,52 @@ function pop(s, dir, amount) {
  * @param {number} dt
  */
 export function stepAir(s, input, terrain, t, dt) {
-  const k = t.rotate;
-  // A jump just after riding off a lip still pops.
-  if (s.jumpWanted > 0 && !s.popUsed && s.airTime < t.jump.lateWindow) {
-    s.lastPopTiming = lateTiming(s.airTime, t.jump.lateWindow);
-    pop(s, { x: s.nx, y: s.ny, z: s.nz }, popSpeed(s.lastPopTiming, t));
+  const k = t.rotate, j = t.jump;
+  if (s.airTime === 0) s.wy *= j.spinBoost; // a held turn into the take-off starts a small spin
+  // A jump just after riding off a lip still counts.
+  if (s.jumpWanted > 0 && !s.popUsed && s.airTime < j.lateWindow) {
+    s.lastPopTiming = lateTiming(s.airTime, j.lateWindow);
+    pop(s, popSpeed(s.lastPopTiming, t));
     s.popUsed = true;
     s.jumpWanted = 0;
+    s.takeoff = { jumped: true, timing: s.lastPopTiming, speed: Math.hypot(s.vx, s.vy, s.vz) };
   }
   s.airTime += dt;
+  // The turn and brake you had on the snow fade out, so a hop over a bump doesn't break off a turn.
+  const fade = Math.exp(-dt / Math.max(1e-6, j.turnFade));
+  s.turnRate *= fade; s.edge *= fade; s.brake *= fade;
+  s.turnIn *= fade; s.sharpIn *= fade; s.driftIn *= fade;
 
-  // What the thumbs ask for, and how fast that turns the skier.
+  // What the thumbs ask for. Poles apart float you a little farther, together bring you down a little sooner.
   const intent = readAir(input, k);
+  s.spread += (intent.spread - s.spread) * (1 - Math.exp(-k.spreadRate * dt));
+  if (Math.abs(s.spread) < 1e-3 && !intent.spread) s.spread = 0;
+  const g = t.sim.gravity * (s.spread > 0 ? 1 - j.spreadFloat * s.spread : 1 - j.pullSink * s.spread);
+  const left = landingAhead(s, terrain, g, t.glide.skiLength, n);
+  // Both up or both down just before touching down is a press, not the start of a flip.
+  if (intent.cls === 'flip' && left < k.pressLead && Math.hypot(s.wx, s.wy, s.wz) < k.helpBelow * DEG) {
+    intent.cls = 'none'; intent.pitch = 0; intent.style = '';
+  }
   s.airClass = intent.cls;
   s.airStyle = intent.style;
-  s.spread = intent.spread;
   s.grab = intent.cls === 'stretch' ? 'open' : intent.cls === 'shorten' ? 'tucked' : '';
   s.shifty = intent.cls === 'shifty' ? s.shifty + dt : 0;
-  const flip = k.flipRate * DEG * t.knobs.spinSpeed * (intent.style === 'tuck' ? 1 + k.tuckBoost : intent.style === 'layout' ? 1 - k.layoutSlow : 1);
-  const spin = DEG * t.knobs.spinSpeed * (intent.cls === 'offaxis' ? k.offAxisSpin : 1) * spinRate(intent.yaw, k);
-  if (s.tapSpin > 0) {
-    // Spin tap: a quick extra half turn, whatever the thumbs do.
-    s.tapSpin = Math.max(0, s.tapSpin - dt);
-    s.wy = -Math.sign(s.wy || 1) * Math.abs(k.tapRate * DEG);
-  } else if (isRotating(intent.cls)) {
-    const f = 1 - Math.exp(-k.buildRate * dt);
-    // Own axes: x = right (+ = backflip), y = up (+ = spin left), z = back (+ = roll left).
-    s.wx += (intent.pitch * flip - s.wx) * f;
-    s.wy += (-Math.sign(intent.yaw) * spin - s.wy) * f;
-    s.wz += (-intent.roll * k.rollRate * DEG * t.knobs.spinSpeed - s.wz) * f;
-  } else {
-    const damp = Math.exp(-(intent.cls === 'align' ? k.alignStop : k.releaseRate) * dt);
-    s.wx *= damp; s.wy *= damp; s.wz *= damp;
-  }
-  let q = spinBody(orientation(s), { x: s.wx, y: s.wy, z: s.wz }, dt);
+  driveSpin(s, intent, n, t, dt);
+  setOrientation(s, turnBody(orientation(s), s, intent, n, t, dt));
 
-  // Gravity (arms out floats you farther, arms in lands you sooner) and air drag.
-  const spread = intent.spread;
-  const gScale = spread > 0 ? 1 - t.jump.spreadFloat * spread : 1 + t.jump.pullSink * -spread;
-  s.vy -= t.sim.gravity * gScale * dt;
+  s.vy -= g * dt;
   const speed = Math.hypot(s.vx, s.vy, s.vz);
-  if (speed > 1e-9) {
-    const kd = Math.max(0, speed - t.glide.drag * speed * speed * dt) / speed;
-    s.vx *= kd; s.vy *= kd; s.vz *= kd;
-  }
-
-  // Landing help: once you let go, the skis ease level with the snow below
-  // (only if they're nearly there). Align landing also lines them up with
-  // the way you're flying.
-  terrain.normalAt(s.x, s.z, n);
-  if (s.tapSpin <= 0) {
-    if (intent.cls === 'align') {
-      q = slerp(q, landingPose(q, s, n), 1 - Math.exp(-k.alignRate * dt));
-    } else if (!isRotating(intent.cls)) {
-      const up = upOf(q);
-      const err = Math.acos(Math.max(-1, Math.min(1, up.x * n.x + up.y * n.y + up.z * n.z)));
-      if (err <= k.assistDeg * DEG) q = slerp(q, fromForwardUp(forwardOf(q), n), 1 - Math.exp(-k.levelRate * dt));
-    }
-  }
-  setOrientation(s, q);
-
+  setSpeed(s, Math.max(0, speed - j.airDrag * speed * speed * dt));
   s.x += s.vx * dt;
   s.y += s.vy * dt;
   s.z += s.vz * dt;
+
   if (terrain.rails && catchRail(s, s.y - s.vy * dt, terrain, t)) return;
-  const nearby = terrain.trees || terrain.treesNear ? treesAround(terrain, s.x, s.z, 4) : null;
-  if (nearby && nearby.length) {
-    if (!s.spinTapUsed && bothVertical(input, k) === -1 && s.vy < 0) checkSpinTap(s, nearby, k);
-    if (!s.spinTap && hitObstacles(s, terrain, t)) return;
-  }
+  if (!s.spinTapUsed && s.vy < 0 && bothVertical(input, k) === -1) checkSpinTap(s, treesAround(terrain, s.x, s.z, 4), k);
+  if (!s.spinTap && hitObstacles(s, terrain, t)) return;
+  // Touching down: the skis, or the head if you're the wrong way up.
   const ground = terrain.heightAt(s.x, s.z);
-  if (s.y <= ground) touchDown(s, terrain, ground, t, input);
+  if (s.y + Math.min(0, s.uy) * t.fall.headHeight <= ground) touchDown(s, terrain, ground, t, input);
 }
 
 /**
@@ -170,83 +140,4 @@ function checkSpinTap(s, trees, k) {
     s.tapSpin = k.tapRate > 0 ? 180 / k.tapRate : 0;
     return;
   }
-}
-
-/**
- * The skis level with the snow and pointing along the flight path (forwards
- * or backwards, whichever is closer).
- * @param {Quat} q @param {SkierState} s @param {Vec} normal
- */
-function landingPose(q, s, normal) {
-  const f = forwardOf(q);
-  let tx = s.vx, ty = s.vy, tz = s.vz;
-  if (Math.hypot(tx, tz) < 0.5) return fromForwardUp(f, normal);
-  if (tx * f.x + ty * f.y + tz * f.z < 0) { tx = -tx; ty = -ty; tz = -tz; }
-  return fromForwardUp({ x: tx, y: ty, z: tz }, normal);
-}
-
-/** The skier's orientation from the state. @param {SkierState} s @returns {Quat} */
-export function orientation(s) {
-  return { x: s.qx, y: s.qy, z: s.qz, w: s.qw };
-}
-
-/**
- * Stores an orientation and keeps the up vector and heading in step with it.
- * @param {SkierState} s @param {Quat} q
- */
-export function setOrientation(s, q) {
-  s.qx = q.x; s.qy = q.y; s.qz = q.z; s.qw = q.w;
-  const up = upOf(q);
-  s.ux = up.x; s.uy = up.y; s.uz = up.z;
-  const f = forwardOf(q);
-  if (Math.hypot(f.x, f.z) > 0.2) s.heading = Math.atan2(f.x, -f.z);
-}
-
-/**
- * Back on the snow: grade the landing, keep the speed along the snow, ride
- * switch if you landed backwards, start a press if both thumbs are held up or
- * down, and boost, wobble or crash.
- * @param {SkierState} s @param {Terrain} terrain @param {number} ground @param {Tuning} t @param {SkierInput} input
- */
-function touchDown(s, terrain, ground, t, input) {
-  const L = t.land;
-  s.y = ground;
-  slopeUnder(terrain, s.x, s.z, s.heading, t.glide.skiLength, n);
-  const q = orientation(s);
-  const fwd = forwardOf(q);
-  const errors = landingErrors(fwd, upOf(q), n, { x: s.vx, y: s.vy, z: s.vz }, t.glide.minSpeed);
-  const vn = s.vx * n.x + s.vy * n.y + s.vz * n.z;
-  const impact = Math.max(0, -vn);
-  const grade = gradeLanding(errors, s.airTime, impact, t);
-  s.lastErrors = errors;
-  // Keep the speed along the snow; the part going into it is lost.
-  if (vn < 0) { s.vx -= vn * n.x; s.vy -= vn * n.y; s.vz -= vn * n.z; }
-  if (grade === 'Crash') { startCrash(s, 'landing', impact, terrain, t); return; }
-
-  s.airborne = false;
-  s.nx = n.x; s.ny = n.y; s.nz = n.z;
-  s.ux = n.x; s.uy = n.y; s.uz = n.z;
-  s.wx = 0; s.wy = 0; s.wz = 0;
-  s.shifty = 0; s.tapSpin = 0; s.spread = 0; s.grab = ''; s.airClass = 'none'; s.airStyle = '';
-  // Heading from where the tips point along the snow, lined up with the way you're going, forwards or backwards.
-  const d0 = fwd.x * n.x + fwd.y * n.y + fwd.z * n.z;
-  const fx = fwd.x - d0 * n.x, fz = fwd.z - d0 * n.z;
-  if (Math.hypot(fx, fz) > 1e-3) s.heading = Math.atan2(fx, -fz);
-  if (Math.hypot(s.vx, s.vz) > t.glide.minSpeed) {
-    const d = wrap(Math.atan2(s.vx, -s.vz) - s.heading);
-    s.switch = Math.abs(d) > Math.PI / 2;
-    s.heading = wrap(s.heading + d + (s.switch ? Math.PI : 0));
-  }
-  setOrientation(s, fromHeadingUp(s.heading, n));
-  if (!grade) return; // a hop too short to count
-  s.landed = { grade, airTime: s.airTime, impact, switch: s.switch };
-  if (bothVertical(input, t.rotate) !== 0) s.press = t.rotate.pressTime;
-  if (grade === 'Sketchy') { s.wobble = L.wobbleTime; setSpeed(s, Math.hypot(s.vx, s.vy, s.vz) * (1 - L.sketchyLoss)); }
-  if (grade === 'Perfect') setSpeed(s, Math.hypot(s.vx, s.vy, s.vz) + L.perfectBoost);
-}
-
-/** Spin speed asked for: holding one pole, dragging it out, or both poles sideways. @param {number} yaw 0..2 @param {Tuning['rotate']} k */
-function spinRate(yaw, k) {
-  const y = Math.abs(yaw);
-  return y <= 1 ? k.holdSpin + (k.dragSpin - k.holdSpin) * y : k.dragSpin + (k.bothSpin - k.dragSpin) * (y - 1);
 }

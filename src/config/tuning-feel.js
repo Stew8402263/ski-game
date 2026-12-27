@@ -123,8 +123,8 @@ export const feelTuning = {
   // --- Jumps, tricks, landings and crashes (src/motion/air/) ---
   jump: {
     /** Upward speed a jump adds anywhere, and extra when timed right at a lip, m/s. */
-    pop: 3.2,
-    lipPop: 3.4,
+    pop: 3.4,
+    lipPop: 1.1,
     /** A jump this many seconds before a lip still gets some lip bonus. */
     lipWindow: 0.3,
     /** A sharp drop in the snow's pitch of at least this many degrees counts as a lip. */
@@ -135,8 +135,12 @@ export const feelTuning = {
     /** Spin carried into the air from a held turn: share of the turn rate. */
     spinBoost: 0.5,
     /** Both poles outward makes gravity this much weaker; inward this much stronger. */
-    spreadFloat: 0.18,
-    pullSink: 0.3,
+    spreadFloat: 0.14,
+    pullSink: 0.22,
+    /** Air drag while flying (less than on the snow, so speed carries). */
+    airDrag: 0.0025,
+    /** A turn fades out over about this long in the air, so a hop over a bump doesn't break it off, seconds. */
+    turnFade: 0.15,
   },
   rotate: {
     /** Points a thumb must drag for a full-strength trick, and the share that does nothing. */
@@ -145,14 +149,21 @@ export const feelTuning = {
     /** A thumb counts as up/down only if that part is this many times its sideways part. */
     diagonalRatio: 0.8,
     /** Full speeds, degrees per second: holding one pole, dragging it outward, both poles sideways, flips and rolls. */
-    holdSpin: 300,
-    dragSpin: 400,
+    holdSpin: 310,
+    dragSpin: 420,
     bothSpin: 560,
     flipRate: 390,
     rollRate: 380,
-    /** How quickly a trick builds, and how quickly it slows once let go (per second). */
-    buildRate: 6,
+    /** Most turning a mixed trick (rodeo, misty, off-axis) shares between its flip and its spin, degrees per second. */
+    mixRate: 460,
+    /** How a trick builds: how quickly it closes on full speed (per second), and the hardest the body can push (degrees per second, per second). */
+    buildRate: 9,
+    buildPush: 1500,
+    /** How quickly turning slows once let go (per second), and while holding a grab. */
     releaseRate: 5,
+    grabSlow: 0.5,
+    /** Letting go slows up to this much more or less than usual, so the turn finishes lined up (0 = never helps). */
+    lineUp: 0.5,
     /** Dragging outward starts the spin this many times faster. */
     dragKick: 1.8,
     /** Cork: flip mixed in by one thumb up/down. Off-axis: spin mixed in while flipping (0 to 1). */
@@ -161,18 +172,25 @@ export const feelTuning = {
     /** Tucked flips turn this much faster, layouts this much slower. */
     tuckBoost: 0.3,
     layoutSlow: 0.2,
-    /** Letting go levels the skis for landing within this many degrees, this quickly (per second). */
+    /** Once turning is slower than this (degrees per second), the skis level for the landing if they're within this many degrees, this quickly (per second). */
+    helpBelow: 130,
     assistDeg: 55,
     levelRate: 4,
+    /** They also swing round to the way you're flying if within this many degrees, this quickly (per second). */
+    assistYawDeg: 45,
+    yawRate: 1.8,
     /** Holding both poles still lines you up with the landing (per second), stopping rotation (per second). */
     alignRate: 3.5,
     alignStop: 9,
+    /** How quickly the poles spread or close (per second). */
+    spreadRate: 10,
     /** Shifty: how far the skis twist, degrees. */
     shiftyDeg: 55,
     /** Spin tap: reach beyond a tree's branches (m) and added spin (degrees per second). */
     tapReach: 0.8,
     tapRate: 720,
-    /** Press: holding both up/down as you land keeps the combo this many seconds. */
+    /** Press: both up/down in the last moments (seconds) before landing gets ready to press instead of flipping, and it keeps the combo this many seconds. */
+    pressLead: 0.3,
     pressTime: 2.5,
     /** Pulling down in switch turns you forwards, over this long on screen. */
     switchBackTime: 0.25,
@@ -182,11 +200,16 @@ export const feelTuning = {
     perfectDeg: 14,
     goodDeg: 30,
     sketchyDeg: 52,
-    /** Speed straight into the slope (m/s) that makes a landing sketchy, and that crashes. */
-    hardImpact: 14,
-    crashImpact: 20,
+    /** Speed straight into the slope (m/s) too rough for Perfect, that makes a landing sketchy, and that crashes. */
+    softImpact: 12.5,
+    hardImpact: 16,
+    crashImpact: 23,
     /** Hops shorter than this (seconds) aren't graded and never crash. */
     minAirTime: 0.35,
+    /** After such a hop you only change between forwards and switch if the skis came round past this many degrees. */
+    hopTurnDeg: 125,
+    /** Still turning harder than this (0 to 1) after a hop, the skis don't ease straight. */
+    hopSteer: 0.2,
     /** Speed added by a Perfect landing (m/s), and share lost on a Sketchy one. */
     perfectBoost: 0.8,
     sketchyLoss: 0.25,
@@ -198,18 +221,43 @@ export const feelTuning = {
     popupTime: 1.3,
   },
   fall: {
-    /** Seconds from a crash to being back on your skis, once you've stopped sliding. */
+    /** Seconds from a crash to being back on your skis, once you've stopped sliding, and the share of it spent standing up. */
     getUpTime: 1.2,
-    /** Longest a crash can last. */
+    riseShare: 0.55,
+    /** Longest a crash can last (plus any time still falling through the air). */
     maxTime: 5,
-    /** Slowing while tumbling on the snow, metres per second squared. */
-    decel: 5,
-    /** Bounce kept when hitting the snow (0 to 1). */
+    /** Slowing while sliding on the snow: steady (metres per second squared), more the faster you go (per second), and extra while getting up. */
+    decel: 6,
+    plough: 0.5,
+    digIn: 4,
+    /** Bounce kept when hitting the snow or a trunk (0 to 1), and the hit it takes (m/s). */
     bounce: 0.35,
-    /** Crashes faster than this (m/s) knock the skis off. */
-    skisOffSpeed: 9,
-    /** How fast the body tumbles, turns per metre travelled. */
-    tumble: 0.12,
+    bounceFrom: 2,
+    /** Share of the speed kept when tumbling into a trunk. */
+    trunkKeep: 0.5,
+    /** Crashes harder than this (m/s, speed or impact) knock the skis off. */
+    skisOffSpeed: 12,
+    /** How fast the body tumbles, turns per metre travelled and at most per second, and how soon the snow gets it rolling (seconds). */
+    tumble: 0.13,
+    tumbleMost: 2,
+    gripTime: 0.35,
+    /** Slower than this (m/s) it stops rolling and flops flat, over this many seconds. */
+    settleSpeed: 3.5,
+    flopTime: 0.5,
+    /** The body: its middle above the skis, the top of a tucked head, and how thick it lies (m), and how fast it's pushed up out of the snow (m/s). */
+    pivot: 0.6,
+    headHeight: 1.2,
+    thickness: 0.3,
+    riseSpeed: 6,
+    /** Getting up, you stand this clear of trunks (m) and face a way with no tree this close ahead (m). */
+    standClear: 0.6,
+    lookAhead: 8,
+    /** Slopes under this (degrees) let you face any way; otherwise downhill, within this many degrees. */
+    flatDeg: 4,
+    downhillDeg: 60,
+    /** Past this steepness (degrees) you get up facing this far across the hill. */
+    steepDeg: 28,
+    acrossDeg: 55,
     /** The crash Rewind goes back to this many seconds before it. */
     rewindBefore: 1.6,
   },
@@ -232,6 +280,8 @@ export const feelTuning = {
     spinUnsteady: 0.6,
     /** Falling off drops you this many metres to the side. */
     fallOffset: 0.9,
+    /** …with this much sideways speed (m/s). */
+    fallSpeed: 1.5,
     leanDeg: 30,
   },
 

@@ -4,6 +4,8 @@
 /** @typedef {Pick<import('../../world/terrain-shape.js').TerrainShape, 'heightAt'>} Heights */
 /** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
 
+/** @typedef {import('../state.js').SkierState} SkierState */
+
 const DEG = 180 / Math.PI;
 const STEP = 0.25; // metres between samples
 const SPAN = 0.5; // metres either side of a point used to measure pitch
@@ -62,4 +64,21 @@ export function lateTiming(airTime, window) {
  */
 export function popSpeed(timing, t) {
   return t.knobs.jumpHeight * (t.jump.pop + t.jump.lipPop * Math.max(0, Math.min(1, timing)));
+}
+
+/**
+ * Adds a jump to the skier's own momentum: square to the way they're going
+ * (up out of the ramp), so it never eats into the speed they brought.
+ * @param {SkierState} s @param {number} amount m/s
+ */
+export function pop(s, amount) {
+  let x = s.nx, y = s.ny, z = s.nz;
+  const v = Math.hypot(s.vx, s.vy, s.vz);
+  if (v > 1e-6) {
+    const along = (x * s.vx + y * s.vy + z * s.vz) / (v * v);
+    x -= along * s.vx; y -= along * s.vy; z -= along * s.vz;
+  }
+  const l = Math.hypot(x, y, z);
+  if (l < 1e-6) { s.vy += amount; return; }
+  s.vx += (x / l) * amount; s.vy += (y / l) * amount; s.vz += (z / l) * amount;
 }

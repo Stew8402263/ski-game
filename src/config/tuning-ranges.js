@@ -42,6 +42,8 @@ export const ranges = {
   'scoring.sketchyFactor': [0, 3, 0.05, 'Sketchy ×'],
 
   'rewind.seconds': [0.5, 10, 0.5, 'Rewind per tap (s)'],
+  'rewind.runUp': [0, 5, 0.1, 'Crash Rewind: before take-off (s)'],
+  'rewind.crashMemory': [0, 60, 1, 'Crash Rewind works for (s)'],
   'rewind.historySeconds': [5, 120, 5, 'History kept (s)'],
   'rewind.snapshotsPerSecond': [5, 60, 1, 'Snapshots per second'],
   'rewind.playbackTime': [0, 1.5, 0.05, 'Reverse playback (s)'],

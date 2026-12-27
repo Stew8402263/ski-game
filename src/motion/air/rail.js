@@ -4,7 +4,8 @@
 // into air tricks. Pure maths, run inside the fixed 120 Hz physics step.
 import { railTop, railDir } from '../../world/park.js';
 import { forwardOf, upOf, fromHeadingUp } from '../../tricks/quat.js';
-import { takeOff, setOrientation, orientation } from './flight.js';
+import { takeOff } from './flight.js';
+import { setOrientation, orientation } from './pose.js';
 import { popSpeed } from './jump.js';
 import { startCrash } from '../crash.js';
 import { DEG, wrap } from '../vec.js';
@@ -82,6 +83,9 @@ export function catchRail(s, prevY, terrain, t) {
     s.y = top;
     s.vx = dir.x * along; s.vy = dir.y * along; s.vz = dir.z * along;
     s.wx = 0; s.wy = 0; s.wz = 0;
+    s.nx = 0; s.ny = 1; s.nz = 0;
+    s.shifty = 0; s.tapSpin = 0; s.spread = 0; s.grab = ''; s.airClass = 'none'; s.airStyle = '';
+    s.turnRate = 0; s.turnIn = 0; s.sharpIn = 0; s.driftIn = 0; s.edge = 0; s.brake = 0;
     s.switch = Math.abs(wrap(yaw)) > Math.PI / 2;
     s.heading = yaw;
     s.ux = 0; s.uy = 1; s.uz = 0;
@@ -141,9 +145,9 @@ function leaveRail(s, pop) {
   s.rail = -1;
   s.vy += pop;
   s.ux = 0; s.uy = 1; s.uz = 0;
+  s.turnRate = s.railYawRate; // a spin on the bar carries on as you leave it
   takeOff(s, pop > 0, 0);
-  s.popUsed = true;
-  s.railBalance = 0;
+  s.railBalance = 0; s.railYawRate = 0;
 }
 
 /**
@@ -153,6 +157,7 @@ function leaveRail(s, pop) {
 function knockOff(s, terrain, t, side) {
   s.railBalance = 0;
   s.x += side * t.bars.fallOffset;
+  s.vx += side * t.bars.fallSpeed;
   s.y = Math.max(s.y, terrain.heightAt(s.x, s.z));
   startCrash(s, 'rail', 0, terrain, t);
 }

@@ -54,6 +54,9 @@ export function landingErrors(skiForward, skiUp, normal, velocity, minSpeed = 0.
   return { tiltDeg, yawDeg, upsideDown: upDot < 0 };
 }
 
+/** True when a landing hits the slope too hard to stay up. @param {number} impact m/s @param {Pick<Tuning, 'land' | 'knobs'>} t */
+export const tooHard = (impact, t) => impact / t.knobs.landingForgiveness > t.land.crashImpact;
+
 /**
  * The grade for a landing, or null for a hop too short to count.
  * @param {LandingErrors} e
@@ -68,7 +71,7 @@ export function gradeLanding(e, airTime, impact, t) {
   if (airTime < L.minAirTime) return null;
   const worst = Math.max(e.tiltDeg, e.yawDeg) / ease;
   const hit = impact / ease;
-  if (worst > L.sketchyDeg || hit > L.crashImpact) return 'Crash';
+  if (worst > L.sketchyDeg || tooHard(impact, t)) return 'Crash';
   if (worst > L.goodDeg || hit > L.hardImpact) return 'Sketchy';
-  return worst <= L.perfectDeg ? 'Perfect' : 'Good';
+  return worst <= L.perfectDeg && hit <= L.softImpact ? 'Perfect' : 'Good';
 }

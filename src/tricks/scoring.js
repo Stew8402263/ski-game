@@ -1,5 +1,5 @@
 // Trick scoring. Pure maths, unit tested.
-//   base points from spins (per 180°), flips, rolls, shifties, spin taps and
+//   base points from spins (per 180°), flips, rolls, grabs, shifties, spin taps and
 //   metres slid on rails and boxes (plus spins on them)
 //   cork, rodeo, misty and off-axis tricks get a bonus; so do layout flips
 //   different tricks chained on one jump (or a press chain) add ×0.5 each
@@ -16,6 +16,7 @@
  */
 export function trickPoints(t, p) {
   if (t.kind === 'shifty') return p.shiftyPoints;
+  if (t.kind === 'grab') return p.grabPoints;
   if (t.kind === 'spintap') return p.spinTapPoints;
   if (t.kind === 'rail' || t.kind === 'box') {
     return (t.dist || 0) * (t.kind === 'rail' ? p.railPoints : p.boxPoints) + (t.spin / 180) * p.spinPoints;
