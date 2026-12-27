@@ -224,7 +224,7 @@ export const feelTuning = {
     /** Seconds from a crash to being back on your skis, once you've stopped sliding, and the share of it spent standing up. */
     getUpTime: 1.2,
     riseShare: 0.55,
-    /** Longest a crash can last. */
+    /** Longest a crash can last (plus any time still falling through the air). */
     maxTime: 5,
     /** Slowing while sliding on the snow: steady (metres per second squared), more the faster you go (per second), and extra while getting up. */
     decel: 6,
@@ -246,7 +246,7 @@ export const feelTuning = {
     flopTime: 0.5,
     /** The body: its middle above the skis, the top of a tucked head, and how thick it lies (m), and how fast it's pushed up out of the snow (m/s). */
     pivot: 0.6,
-    headHeight: 1,
+    headHeight: 1.2,
     thickness: 0.3,
     riseSpeed: 6,
     /** Getting up, you stand this clear of trunks (m) and face a way with no tree this close ahead (m). */
