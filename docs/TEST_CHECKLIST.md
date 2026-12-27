@@ -1,12 +1,12 @@
 # Phone test checklist
 
-A full check of the game on the iPhone Duo, updated for the new look (version 0.19.0).
+A full check of the game on the iPhone Duo, updated for the new movement (version 0.20.0).
 Open the game from its **Home Screen icon** for every test unless a step says otherwise.
 Three fingers tapped at once show or hide the debug overlay, which lists the version, screen, layout, frame rate and more.
 
 ## Before you start
 
-- [ ] The debug overlay (three-finger tap) shows **version 0.19.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
+- [ ] The debug overlay (three-finger tap) shows **version 0.20.0** or newer. If it shows an older one, fully close the app (swipe it away), wait a minute and open it again.
 - [ ] The overlay says **app Home Screen** (not "Safari tab").
 
 ## Opening and updating
@@ -15,6 +15,28 @@ Three fingers tapped at once show or hide the debug overlay, which lists the ver
 - [ ] The start screen shows; one tap starts skiing.
 - [ ] Sound plays after that first tap.
 - [ ] After the next version is published, reopening the app shows the new version number. If the app was only in the background, a blue "New version ready. Tap to update" banner appears; tapping it updates.
+
+## The new movement, side by side with Grand Mountain Adventure
+
+Do each one in GMA first, then here. If something feels off, note which one and what's different.
+
+- [ ] **Gentle turn:** press and hold one side. It starts at once, builds smoothly into a clean arc and keeps almost all your speed. Let go: it settles, no snap.
+- [ ] **Sharp turn:** slide that thumb outward. Tighter, some spray, some speed lost.
+- [ ] **Drift:** pull that thumb inward. The skis swing sideways, lots of spray, a wide smear in the snow, and you slow down a lot.
+- [ ] **Full stop:** drag down. A quick pull trims speed; holding it stops you completely, even on a steep slope.
+- [ ] **Push:** tap left, right, left, right from a standstill. It gets you going; at high speed it does nothing.
+- [ ] **Small jump:** tap both sides together. Just before a lip goes farthest.
+- [ ] **360:** in the air, hold one side. Slide it outward to spin faster. Let go to slow the spin for landing.
+- [ ] **Backflip:** in the air, drag both sides up, then let go.
+- [ ] **Switch landing:** land a 180. You ride on backwards with no penalty, and left still goes left. Pull down to face forwards.
+- [ ] **Crash:** land sideways on purpose. The skier tumbles down the slope. Tap the big **Rewind** button: you're back just before it.
+- [ ] **Held thumbs:** keep holding a turn through a small jump and its landing. No trick and no turn happens by accident.
+
+## Controls & feel (pause menu)
+
+- [ ] Pause → **Controls & feel** shows ten big sliders. They change the feel straight after Resume, and are remembered next time.
+- [ ] **Reset** puts all ten back to Normal. **Copy settings** copies the numbers to paste to Claude.
+- [ ] **Flip left and right** swaps the two sides (handy in the In front camera).
 
 ## Airplane mode (offline)
 
@@ -94,7 +116,7 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 - [ ] Cliffs are dark, streaky rock with ragged edges and snow caught in them.
 - [ ] Turning hard throws a white streak with a soft puff behind it. Landings and crashes throw a puff of snow.
 - [ ] Ski tracks stay behind you as two grooves, and the skis always show on top of them.
-- [ ] Both cameras look right: Mountain (looking down) and Chase (sky, haze and far slopes).
+- [ ] Both cameras look right: Behind (high up, looking down the hill) and In front (looking back up it). Neither shakes, and neither swings with single turns.
 - [ ] Trees don't pop or flicker as you ski towards them.
 - [ ] Lodge windows glow, and riding the gondola you see your cabin's roof with a green rim.
 
@@ -107,7 +129,7 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 
 ## Sunbeams and quality
 
-- [ ] With the Golden sky in Chase view, light glows round the sun and spills over ridges. No tree or jump gets harder to see, and the skier's colours stay the same.
+- [ ] With the Golden sky in the In front view, light glows round the sun and spills over ridges. No tree or jump gets harder to see, and the skier's colours stay the same.
 - [ ] The Graphics Test panel shows all seven switches on every screen, and nothing sits on the crease.
 - [ ] Quality on Auto: the game looks and plays smoothly on all three screens. High, Medium and Low change at once, without a restart.
 - [ ] The first gondola ride after opening the game starts without a stutter.
