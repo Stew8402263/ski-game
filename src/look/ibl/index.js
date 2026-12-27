@@ -8,7 +8,7 @@ import { SIZES, capture, createCapture } from './environment.js';
 
 /** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
 /** @typedef {import('../../core/graphics.js').Graphics} Graphics */
-/** @typedef {import('../../config/tuning-ibl.js').IblPreset} IblPreset */
+/** `skyTint` is only there with GMA's colours (gma.js). @typedef {import('../../config/tuning-ibl.js').IblPreset & { skyTint?: number }} IblPreset */
 
 /** The settings group for each sky preset, and for the sliders' plain sky. */
 export const IBL_GROUPS = /** @type {const} */ ({ morning: 'iblMorning', midday: 'iblMidday', golden: 'iblGolden', plain: 'iblPlain' });
@@ -92,7 +92,7 @@ export function createIbl(scene, tuning, graphics) {
   const used = new Float64Array(64).fill(NaN);
   let at = 0, changed = false;
   const look = (/** @type {number} */ v) => { if (used[at] !== v) { used[at] = v; changed = true; } at++; };
-  const one = new THREE.Color(), dir = new THREE.Vector3(), tint = new THREE.Color();
+  const one = new THREE.Color(), dir = new THREE.Vector3(), tint = new THREE.Color(), shade = new THREE.Color();
   const sunLevel = [0, 0, 0], snow = [0, 0, 0];
 
   /**
@@ -107,6 +107,8 @@ export function createIbl(scene, tuning, graphics) {
     const k = hemi.intensity / Math.PI, r = hemi.color.r * k, g = hemi.color.g * k, b = hemi.color.b * k;
     const grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const up = air ? air.skyColor.toArray() : [r * Math.PI, g * Math.PI, b * Math.PI];
+    // GMA's colours (gma.js) tint the soft light itself, not the picture of the sky it's taken from.
+    shade.setHex(P.skyTint ?? 0xffffff);
     for (let c = 0; c < 3; c++) {
       sunLevel[c] = sun.intensity * sun.color.toArray()[c] * Math.max(0, toSun.y);
       snow[c] = (SNOW * (sunLevel[c] + up[c] * P.sky)) / Math.PI;
@@ -130,6 +132,8 @@ export function createIbl(scene, tuning, graphics) {
     const lean = (P.lean * P.sky) / 1.023328;
     sh[3].x += (up[0] * lean * toSun.x) / flat; sh[3].y += (up[1] * lean * toSun.x) / flat; sh[3].z += (up[2] * lean * toSun.x) / flat;
     sh[2].x += (up[0] * lean * toSun.z) / flat; sh[2].y += (up[1] * lean * toSun.z) / flat; sh[2].z += (up[2] * lean * toSun.z) / flat;
+
+    for (let i = 0; i < 9; i++) { sh[i].x *= shade.r; sh[i].y *= shade.g; sh[i].z *= shade.b; }
 
     for (let l = 0; l < SIZES.length; l++) {
       const from = shot.levels[l], n = SIZES[l] * SIZES[l];

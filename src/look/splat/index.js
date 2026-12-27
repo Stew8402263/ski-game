@@ -6,6 +6,7 @@
 // Nothing is worked out until the types are first shown.
 import * as THREE from 'three';
 import { LAYER_SIZE, rockLayer, snowLayer } from './layers.js';
+import { softLayer } from './powder-maps.js';
 import { SPLAT_CELL, bakeWeights } from './weights.js';
 
 /** @typedef {ReturnType<typeof createSplat>} Splat */
@@ -46,23 +47,34 @@ export function createSplat(M, tuning) {
     uPatches: number(0), uShine: { value: new THREE.Vector2() },
   };
   let rockSlope = 0, snowSlope = 0;
+  /** What's inside the snow, for the plain look and for soft powder, each made the first time it's needed. @type {{ plain?: { map: THREE.Texture, slope: number }, soft?: { map: THREE.Texture, slope: number } }} */
+  const inside = {};
+  /** @param {'plain' | 'soft'} kind */
+  function snowInside(kind) {
+    if (!inside[kind]) {
+      const { data, slopeMax } = kind === 'soft' ? softLayer(LAYER_SIZE) : snowLayer();
+      inside[kind] = { map: texture(data, LAYER_SIZE, LAYER_SIZE, true, 2), slope: slopeMax };
+    }
+    return /** @type {{ map: THREE.Texture, slope: number }} */ (inside[kind]);
+  }
 
   return {
     uniforms,
     /** Makes the textures, the first time. */
     prepare() {
       if (maps.uSplatSnow.value) return;
-      const w = bakeWeights(M, S), rock = rockLayer(), snow = snowLayer();
+      const w = bakeWeights(M, S), rock = rockLayer();
       maps.uSplatSnow.value = texture(w.snow, w.nx, w.nz, false);
       maps.uSplatGround.value = texture(w.ground, w.nx, w.nz, false);
       maps.uRockLayer.value = texture(rock.data, LAYER_SIZE, LAYER_SIZE, true, 2);
-      maps.uSnowLayer.value = texture(snow.data, LAYER_SIZE, LAYER_SIZE, true, 2);
       uniforms.uSplatMap.value.set(M.hf.xMin, M.hf.zMin, 1 / (w.nx * SPLAT_CELL), 1 / (w.nz * SPLAT_CELL));
-      rockSlope = rock.slopeMax; snowSlope = snow.slopeMax;
+      rockSlope = rock.slopeMax;
     },
-    /** Follows the sliders. */
-    update() {
-      const u = uniforms;
+    /** Follows the sliders. @param {boolean} [soft] the patterns of soft powder in place of the plain ones */
+    update(soft = false) {
+      const u = uniforms, now = snowInside(soft ? 'soft' : 'plain');
+      maps.uSnowLayer.value = now.map;
+      snowSlope = now.slope;
       u.uGroomedColor.value.setHex(S.groomedColor);
       u.uPowderColor.value.setHex(S.powderColor);
       u.uIceColor.value.setHex(S.iceColor);
@@ -81,6 +93,10 @@ export function createSplat(M, tuning) {
       u.uPatches.value = S.patches;
       u.uShine.value.set(S.iceShine, S.sparkle);
     },
-    dispose() { for (const m of Object.values(maps)) m.value?.dispose(); },
+    dispose() {
+      for (const m of Object.values(maps)) m.value?.dispose();
+      inside.plain?.map.dispose();
+      inside.soft?.map.dispose();
+    },
   };
 }
