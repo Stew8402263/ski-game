@@ -13,9 +13,25 @@ const DEEP_AFTER = 8;
 export function createPowder({ grid, groomMask, edge }) {
   const { nx, nz, cell, xMin, zMin } = grid;
   const at = new Uint8Array(nx * nz);
-  for (let k = 0; k < at.length; k++) {
-    const p = edge[k] <= 0 ? (groomMask[k] ? 0 : UNGROOMED) : Math.min(1, 0.3 + 0.7 * (edge[k] / DEEP_AFTER));
-    at[k] = Math.round(p * 255);
+  // Off the runs the snow deepens steadily from whatever the nearest run has, so crossing an edge never feels like a step.
+  const inside = (/** @type {number} */ k) => (groomMask[k] ? 0 : UNGROOMED), reach = Math.ceil(DEEP_AFTER / cell);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      let p = 1;
+      if (edge[k] <= 0) p = inside(k);
+      else if (edge[k] < DEEP_AFTER) {
+        let from = 0, near = Infinity;
+        for (let b = Math.max(0, j - reach); b <= Math.min(nz - 1, j + reach); b++) {
+          for (let a = Math.max(0, i - reach); a <= Math.min(nx - 1, i + reach); a++) {
+            const m = b * nx + a, d = (a - i) ** 2 + (b - j) ** 2;
+            if (edge[m] <= 0 && d < near) { near = d; from = inside(m); }
+          }
+        }
+        p = from + (1 - from) * (edge[k] / DEEP_AFTER);
+      }
+      at[k] = Math.round(p * 255);
+    }
   }
   return (x, z) => {
     const fx = Math.min(nx - 1.001, Math.max(0, (x - xMin) / cell)), fz = Math.min(nz - 1.001, Math.max(0, (z - zMin) / cell));
