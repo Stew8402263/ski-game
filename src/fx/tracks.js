@@ -49,6 +49,7 @@ export function createTracks(scene, groundAt, grooves) {
   mesh.renderOrder = -1; // under the spray and the skier's shadow
   scene.add(mesh);
 
+  let laid = 0; // quads laid so far; quad number n sits at n % QUADS
   let next = 0;
   let time = 0;
   let written = 0; // quads written this frame, starting at frameStart
@@ -57,9 +58,23 @@ export function createTracks(scene, groundAt, grooves) {
   const ends = [new Float32Array(6), new Float32Array(6)];
   let hasEnds = false;
   let lastX = 0, lastZ = 0;
+  /** The pressed-in tracks, laid along with these (none in the look lab). @type {ReturnType<typeof import('./carve/strips.js').createStrips> | null} */
+  let pressed = null;
 
   /** Stop the current track; the next one starts fresh (after a jump, teleport or Rewind). */
   function lift() {
+    hasEnds = false;
+    pressed?.lift();
+  }
+
+  /** Takes back the newest pieces, down to when `to` had been laid: Rewind went back past them. @param {number} to */
+  function takeBack(to) {
+    const n = Math.min(laid - to, QUADS);
+    if (n <= 0) return;
+    for (let i = laid - n; i < laid; i++) info.fill(-1e6, (i % QUADS) * 8, (i % QUADS) * 8 + 8);
+    laid -= n;
+    frameStart = next = laid % QUADS;
+    written = n; // uploads them again, now gone
     hasEnds = false;
   }
 
@@ -86,7 +101,7 @@ export function createTracks(scene, groundAt, grooves) {
    */
   function addQuad(from, to, strength) {
     const q = next;
-    next = (next + 1) % QUADS;
+    next = ++laid % QUADS;
     pos.set(from, q * 12);
     pos.set(to, q * 12 + 6);
     // Up from the piece: across (left to right edge) × along (old to new).
@@ -137,6 +152,8 @@ export function createTracks(scene, groundAt, grooves) {
     uniforms.uTime.value = time;
     uniforms.uFade.value = tr.fadeTime;
     mesh.visible = tr.enabled >= 0.5;
+    const back = pressed ? pressed.retrace(s, time, active) : -1;
+    if (back >= 0 && pressed?.on) takeBack(back);
     const onSnow = active && tr.enabled >= 0.5 && !s.airborne && s.rail < 0 && !s.crashed;
     if (!onSnow) {
       lift();
@@ -163,6 +180,9 @@ export function createTracks(scene, groundAt, grooves) {
       }
     }
     if (written) upload();
+    if (!pressed) return;
+    if (onSnow) pressed.lay(at, s, time, groundAt);
+    if (active) pressed.note(s, time, laid);
   }
 
   /** Clear every track (back to the top). */
@@ -171,7 +191,17 @@ export function createTracks(scene, groundAt, grooves) {
     infoAttr.clearUpdateRanges();
     infoAttr.needsUpdate = true;
     lift();
+    pressed?.clear();
   }
 
-  return { update, lift, clear, mesh, get pieces() { return next; } };
+  return {
+    update, clear, mesh,
+    /** Stop the current track: the skier is about to be somewhere else (a teleport or Rewind), or fell. */
+    lift() { lift(); pressed?.seek(); },
+    /** Lays pressed-in tracks (carve/strips.js) along with the ribbon. @param {ReturnType<typeof import('./carve/strips.js').createStrips>} strips */
+    press(strips) { pressed = strips; },
+    get pieces() { return next; },
+    /** The tracks' own clock, seconds. */
+    get time() { return time; },
+  };
 }

@@ -1,5 +1,47 @@
-// Carved ski tracks: fills in the shared snow-depth map (press.js).
+// Carved ski tracks: fills in the shared snow-depth map (press.js). Each
+// drawn frame the pieces of track near the skier (strips.js) are drawn from
+// straight above into it, keeping the deepest groove and the highest berm
+// where they cross. Nothing is kept from the frame before, so nothing can go
+// wrong in it; when nothing has changed it isn't drawn again.
 import * as THREE from 'three';
+import { createStrips, PIECES, SIZES } from './strips.js';
+import { bermLeft, grooveLeft, shapeGlsl } from './shape.js';
+import { PRESS_SIZE, PRESS_SPAN, PRESS_TEXEL, pressCorner } from './press.js';
+
+/** While only time passes, the fading is brought up to date this often, seconds. */
+const FADE_STEP = 0.2;
+
+const vertexShader = /* glsl */ `
+  attribute vec4 place, shape; attribute float ridge;
+  uniform vec2 uCorner, uSink; uniform float uTime, uLife, uFadeStart;
+  varying float vAcross, vRidge; varying vec4 vShape;
+  void main() {
+    float age = (uTime - place.w) / uLife;
+    vAcross = place.z;
+    vRidge = ridge;
+    vShape = shape * vec4(1.0, 1.0 - smoothstep(uFadeStart, 1.0, age), vec2(1.0 - smoothstep(uSink.x, uSink.y, age)));
+    gl_Position = vec4((place.xy - uCorner) * ${(2 / PRESS_SPAN).toFixed(8)} - 1.0, 0.0, 1.0);
+  }`;
+const fragmentShader = /* glsl */ `
+  uniform vec2 uCorner; uniform float uWall, uBermWidth, uRough, uCrumb, uRidgeWidth, uRidgeUp;
+  varying float vAcross, vRidge; varying vec4 vShape;
+  ${shapeGlsl}
+  float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float crumbs(vec2 p) {
+    vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(chance(i), chance(i + vec2(1.0, 0.0)), f.x), mix(chance(i + vec2(0.0, 1.0)), chance(i + 1.0), f.x), f.y) * 2.0 - 1.0;
+  }
+  void main() {
+    // The crumbs belong to the place in the world, so they stay put as the map moves.
+    vec2 wp = uCorner + gl_FragCoord.xy * ${PRESS_TEXEL.toFixed(6)};
+    float n = crumbs(wp / uCrumb) * uRough, m = crumbs(wp / uCrumb * 0.61 + 37.0) * uRough;
+    float d = abs(vAcross), h = vShape.x + 0.03 * n;
+    float middle = ridgeAcross(d, uRidgeWidth) * vRidge * (1.0 - 0.35 * abs(n));
+    float groove = vShape.y * grooveAcross(d, h, uWall) * (1.0 - middle);
+    float side = vAcross < 0.0 ? vShape.z : vShape.w;
+    float berm = max(bermAcross(d, h, uBermWidth) * side, middle * uRidgeUp * max(vShape.z, vShape.w)) * (1.0 + 0.7 * m);
+    gl_FragColor = vec4(clamp(vec2(groove, berm), 0.0, 1.0), 0.0, 1.0);
+  }`;
 
 /**
  * @param {object} o
@@ -9,14 +51,144 @@ import * as THREE from 'three';
  * @param {import('./press.js').Press} o.press the shared uniforms to fill in
  */
 export function createCarve(o) {
-  const { press } = o;
+  const { renderer, tuning, press } = o, C = tuning.carve;
+  const strips = createStrips(tuning);
+  o.tracks.press(strips);
+  // Phones have been able to draw into 16-bit pictures for years, but not every one must: then the old ribbon stays.
+  const able = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float');
+
+  const geo = new THREE.BufferGeometry();
+  const lists = Object.entries(SIZES).map(([name, size]) => {
+    const list = new THREE.BufferAttribute(strips.lists[/** @type {keyof typeof SIZES} */ (name)], size).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute(name, list);
+    return list;
+  });
+  // Twice round the ring, so any run of pieces is one draw.
+  const index = new Uint16Array(PIECES * 2 * 6);
+  for (let i = 0; i < PIECES * 2; i++) index.set([0, 1, 2, 2, 1, 3].map((v) => v + (i % PIECES) * 4), i * 6);
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  const u = {
+    uCorner: { value: new THREE.Vector2() }, uTime: { value: 0 }, uLife: { value: 1 }, uFadeStart: { value: 0 }, uSink: { value: new THREE.Vector2(0, 1) },
+    uWall: { value: 0.1 }, uBermWidth: { value: 0.3 }, uRough: { value: 0 }, uCrumb: { value: 0.3 }, uRidgeWidth: { value: 0.3 }, uRidgeUp: { value: 0 },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms: u, vertexShader, fragmentShader, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, toneMapped: false,
+  });
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.frustumCulled = false;
+  const scene = new THREE.Scene(), camera = new THREE.Camera(), clearWas = new THREE.Color();
+  scene.matrixWorldAutoUpdate = false;
+  scene.add(mesh);
+
+  /** @param {number} size @returns {THREE.WebGLRenderTarget} */
+  const picture = (size) => new THREE.WebGLRenderTarget(size, size, {
+    format: THREE.RGFormat, type: THREE.HalfFloatType, colorSpace: THREE.NoColorSpace, depthBuffer: false, generateMipmaps: false,
+    // No smaller copies for far away: from both cameras its points stay about as big as the screen's, and they'd cost a third more every frame.
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+  });
+  /** @type {THREE.WebGLRenderTarget | null} */ let target = null;
+  let ready = false, drawnAt = -1, drawnVersion = -1;
+  const run = { start: 0, count: 0 }, changes = { start: 0, count: 0 };
+  const cost = { draws: 0, tris: 0 };
+  /** Where the map was last asked for. */
+  const middle = { x: 0, z: 0 };
+
+  /** Sends what changed to the graphics chip. */
+  function upload() {
+    if (!strips.takeChanges(changes)) return;
+    const first = Math.min(changes.count, PIECES - changes.start);
+    for (const list of lists) {
+      const corner = 4 * list.itemSize;
+      list.addUpdateRange(changes.start * corner, first * corner);
+      if (changes.count > first) list.addUpdateRange(0, (changes.count - first) * corner);
+      list.needsUpdate = true;
+    }
+  }
+
+  /** @param {THREE.WebGLRenderTarget} into */
+  function draw(into) {
+    const was = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
+    const auto = renderer.autoClear, alpha = renderer.getClearAlpha();
+    renderer.getClearColor(clearWas);
+    renderer.autoClear = false;
+    renderer.setRenderTarget(into);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear(true, false, false);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(was, face, level);
+    renderer.setClearColor(clearWas, alpha);
+    renderer.autoClear = auto;
+  }
+
+  function settings() {
+    u.uLife.value = tuning.tracks.fadeTime;
+    u.uFadeStart.value = C.fadeStart;
+    u.uSink.value.set(Math.min(C.fadeStart, C.bermLife) * 0.6, C.bermLife);
+    u.uWall.value = C.wall; u.uBermWidth.value = C.bermWidth;
+    u.uRough.value = C.rough; u.uCrumb.value = C.roughSize;
+    u.uRidgeWidth.value = C.ridgeWidth; u.uRidgeUp.value = C.ridge;
+  }
+
+  /** Makes the shader ready before the first run (or again, when the graphics come back), so it never holds up a frame. */
+  function warm() {
+    const small = picture(4);
+    geo.setDrawRange(0, 6);
+    draw(small);
+    small.dispose();
+    ready = true;
+  }
+  const onBack = () => { ready = false; drawnVersion = -1; };
+  renderer.domElement.addEventListener('webglcontextrestored', onBack);
+
+  /** Nothing pressed: the snow ignores the map. */
+  function rest() { press.uPressMap.value.w = 0; }
+
   return {
     /**
      * Each drawn frame, after the tracks and before the world is drawn.
-     * @param {THREE.Vector3} at the skier, as drawn
+     * @param {{ x: number, z: number }} at the skier, as drawn
      * @param {boolean} on the "Carved tracks" switch
      */
-    update(at, on) { press.uPressMap.value.w = 0; void at; void on; },
-    dispose() {},
+    update(at, on) {
+      cost.draws = cost.tris = 0;
+      middle.x = at.x; middle.z = at.z;
+      strips.on = on && able;
+      if (!able) return rest();
+      if (!ready) warm();
+      if (!on) {
+        if (target) { target.dispose(); target = null; press.uPress.value = null; }
+        return rest();
+      }
+      const x = pressCorner(at.x), z = pressCorner(at.z), time = o.tracks.time, map = press.uPressMap.value;
+      if (tuning.tracks.enabled < 0.5 || !strips.near(x, z, time, run).count) return rest();
+      if (!target) { target = picture(PRESS_SIZE); press.uPress.value = target.texture; drawnVersion = -1; }
+      const same = strips.version === drawnVersion && map.x === x && map.y === z && Math.abs(time - drawnAt) < FADE_STEP;
+      map.set(x, z, 1 / PRESS_SPAN, 1);
+      if (same) return;
+      upload();
+      settings();
+      u.uCorner.value.set(x, z);
+      u.uTime.value = drawnAt = time;
+      drawnVersion = strips.version;
+      geo.setDrawRange(run.start * 6, run.count * 6);
+      draw(target);
+      cost.draws = 1; cost.tris = run.count * 2;
+    },
+    /** Adds this frame's drawing to three.js's counters, which the picture's own passes start from nothing: call it after they're done. */
+    count() {
+      renderer.info.render.calls += cost.draws;
+      renderer.info.render.triangles += cost.tris;
+    },
+    /** For the checks: what the last frame cost, the map and where its middle is, the pieces, and what's left at an age. */
+    cost, press, at: middle, strips, get target() { return target; }, able,
+    left: (/** @type {number} */ age) => [grooveLeft(age, C), bermLeft(age, C)],
+    dispose() {
+      renderer.domElement.removeEventListener('webglcontextrestored', onBack);
+      rest();
+      press.uPress.value = null;
+      target?.dispose(); target = null;
+      geo.dispose(); material.dispose();
+    },
   };
 }
