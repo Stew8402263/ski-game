@@ -368,6 +368,7 @@ function start() {
         wireframe.set(tuning.powder.wireframe >= 0.5);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
         upkeep.draw(cam.camera);
+        carve.count(); // drawing the world starts the count afresh
         popup.setLive(skier.state.airborne ? tracker.current() : '');
         menus.hud.update(menus.keeper.run, poles.status);
         overlay.update(frameTime, screen.info);
