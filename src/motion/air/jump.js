@@ -1,8 +1,8 @@
 // Jump maths: finding a lip ahead and how hard a jump pops. Pure, unit tested.
 // "Tap both sides at the same time to jump. Jumping right at the lip goes farther."
 
-/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt'>} Heights */
-/** @typedef {typeof import('../config/tuning.js').tuning.air} AirTuning */
+/** @typedef {Pick<import('../../world/terrain-shape.js').TerrainShape, 'heightAt'>} Heights */
+/** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
 
 const DEG = 180 / Math.PI;
 const STEP = 0.25; // metres between samples
@@ -58,19 +58,8 @@ export function lateTiming(airTime, window) {
 /**
  * Upward speed a jump adds, metres per second.
  * @param {number} timing 0..1
- * @param {AirTuning} a
+ * @param {Tuning} t
  */
-export function popSpeed(timing, a) {
-  return a.popSpeed + a.lipPopSpeed * Math.max(0, Math.min(1, timing));
-}
-
-/**
- * True when a press at `now` pairs with the other side's press at `other` as a jump.
- * @param {number} now seconds
- * @param {number} other seconds (−Infinity if never)
- * @param {number} window seconds
- */
-export function isJumpPair(now, other, window) {
-  const gap = now - other;
-  return gap >= 0 && gap <= window;
+export function popSpeed(timing, t) {
+  return t.knobs.jumpHeight * (t.jump.pop + t.jump.lipPop * Math.max(0, Math.min(1, timing)));
 }

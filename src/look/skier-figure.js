@@ -195,7 +195,7 @@ export function createFigure(F) {
 }
 
 /**
- * A skier with this figure, leaning into turns by the matched look's numbers.
+ * A skier with this figure.
  * @param {THREE.Scene} scene
  * @param {Parameters<typeof createSkier>[1]} world
  * @param {typeof import('../config/tuning.js').tuning} tuning
@@ -203,11 +203,7 @@ export function createFigure(F) {
 export function createLookSkier(scene, world, tuning) {
   const F = tuning.lookSkier;
   const figure = createFigure(F);
-  // The other skier settings are still read live from tuning.skier.
-  const skierTuning = { ...tuning, skier: Object.create(tuning.skier, {
-    maxLeanDeg: { get: () => F.maxLeanDeg }, leanFactor: { get: () => F.leanFactor },
-  }) };
-  const skier = createSkier(scene, world, skierTuning, figure.model);
+  const skier = createSkier(scene, world, tuning, figure.model);
   return {
     skier,
     /** Each frame: rebuilds the figure if a slider moved. */

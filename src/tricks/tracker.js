@@ -6,7 +6,7 @@ import { isRotating } from './air-gestures.js';
 import { tricksFrom, comboName } from './naming.js';
 import { scoreJump } from './scoring.js';
 
-/** @typedef {import('../skier/physics.js').SkierState} SkierState */
+/** @typedef {import('../motion/state.js').SkierState} SkierState */
 /** @typedef {import('./naming.js').Segment} Segment */
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 

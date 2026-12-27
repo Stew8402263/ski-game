@@ -4,8 +4,8 @@
 // Pressing both sides at the same time jumps.
 // Arrow keys plus Z / X stand in for touches on a computer; Space jumps;
 // I / K / J / L drag both thumbs up / down / left / right (air tricks).
-import { classifyPole, combinePoles, isTap, createPushRhythm, sensitiveControls } from './gestures.js';
-import { isJumpPair } from '../skier/jump.js';
+// FIRST SIMPLE VERSION (Phase 1): no touch queue or held-finger rules yet.
+import { classifyPole, combinePoles, isTap, isJumpPair, createPushRhythm } from './gestures.js';
 
 /** @typedef {import('./gestures.js').Side} Side */
 
@@ -41,14 +41,12 @@ export function createPoles(el, tuning) {
   let tapFilter = () => false;
   /** Last gesture names, for the debug overlay. */
   const status = { left: '–', right: '–' };
-  /** The controls with the sensitivity setting applied, refilled each step. */
-  const scaled = { ...tuning.controls };
 
   const now = () => performance.now() / 1000;
 
   /** @param {Side} side @param {number} time */
   function tap(side, time) {
-    pendingPush += rhythm.tap(side, time, tuning.pushing);
+    pendingPush += rhythm.tap(side, time, tuning.push);
   }
 
   el.addEventListener('pointerdown', (e) => {
@@ -65,7 +63,7 @@ export function createPoles(el, tuning) {
     // Jump: this press comes right after a press on the other side.
     const otherTime = side < 0 ? lastDown.right : lastDown.left;
     const otherUsed = side < 0 ? lastDown.rightUsed : lastDown.leftUsed;
-    if (!otherUsed && isJumpPair(t, otherTime, tuning.air.jumpPairTime)) {
+    if (!otherUsed && isJumpPair(t, otherTime, tuning.touch.jumpPair)) {
       pendingJump = true;
       finger.jumped = true;
       for (const f of fingers.values()) if (f.side !== side && f.startTime === otherTime) f.jumped = true;
@@ -86,7 +84,7 @@ export function createPoles(el, tuning) {
     if (!f) return;
     fingers.delete(e.pointerId);
     const t = now();
-    if (f.jumped || e.type !== 'pointerup' || !isTap(t - f.startTime, f.maxMove, tuning.controls)) return;
+    if (f.jumped || e.type !== 'pointerup' || !isTap(t - f.startTime, f.maxMove, tuning.touch)) return;
     if (tapFilter(f.startX, f.startY)) return;
     tap(f.side, t);
   };
@@ -110,39 +108,34 @@ export function createPoles(el, tuning) {
   window.addEventListener('keyup', (e) => { keys.delete(e.key); keys.delete(e.key.toLowerCase()); });
   window.addEventListener('blur', () => keys.clear());
 
-  /** @returns {{ actions: import('./gestures.js').PoleAction[], sides: Side[] }} */
   function gather() {
     const t = now();
-    const c = sensitiveControls(tuning.controls, scaled);
     /** @type {import('./gestures.js').PoleAction[]} */
     const actions = [];
-    /** @type {Side[]} */
-    const sides = [];
     status.left = '–';
     status.right = '–';
     for (const f of fingers.values()) {
-      const a = classifyPole(f.side, f.x - f.startX, f.y - f.startY, t - f.startTime, c);
+      const a = classifyPole(f.side, f.x - f.startX, f.y - f.startY, t - f.startTime, tuning);
       actions.push(a);
-      sides.push(f.side);
       if (f.side < 0) status.left = a.kind; else status.right = a.kind;
     }
     // Keyboard: arrows turn (with Shift = sharp), down arrow brakes.
     const held = t - keyDown;
-    const sharpKey = keys.has('Shift');
-    if (keys.has('ArrowLeft')) { actions.push(keyAction(-1, held, sharpKey, c)); sides.push(-1); }
-    if (keys.has('ArrowRight')) { actions.push(keyAction(1, held, sharpKey, c)); sides.push(1); }
-    if (keys.has('ArrowDown')) { actions.push({ kind: 'brake', steer: 0, sharp: 0, brake: 1 }); sides.push(1); }
-    return { actions, sides };
+    const out = keys.has('Shift') ? tuning.touch.sharpDrag + tuning.touch.dragBlend : 0;
+    if (keys.has('ArrowLeft')) actions.push(classifyPole(-1, -out, 0, held, tuning));
+    if (keys.has('ArrowRight')) actions.push(classifyPole(1, out, 0, held, tuning));
+    if (keys.has('ArrowDown')) actions.push(classifyPole(1, 0, tuning.touch.brakeFull, held, tuning));
+    return actions;
   }
 
   /**
    * Each thumb's drag for air tricks: x right, y up, scaled so the trick drag
    * distance is 1. The newest finger on each side wins.
-   * @param {import('../skier/physics.js').SkierInput} out
+   * @param {import('../motion/input.js').SkierInput} out
    */
   function airDrags(out) {
     out.lHeld = 0; out.rHeld = 0; out.lx = 0; out.ly = 0; out.rx = 0; out.ry = 0;
-    const d = Math.max(1, tuning.tricks.dragDist / Math.max(0.1, tuning.controls.sensitivity));
+    const d = Math.max(1, tuning.rotate.dragDist);
     const c = (/** @type {number} */ v) => Math.max(-1, Math.min(1, v / d));
     for (const f of fingers.values()) {
       if (f.side < 0) { out.lHeld = 1; out.lx = c(f.x - f.startX); out.ly = c(f.startY - f.y); }
@@ -161,15 +154,16 @@ export function createPoles(el, tuning) {
     /**
      * Controls for the next physics step. The push from taps is handed out
      * once, then cleared.
-     * @param {import('../skier/physics.js').SkierInput} out
+     * @param {import('../motion/input.js').SkierInput} out
+     * @param {number} time the moment this step stands for, seconds (performance.now() clock)
+     * @param {import('../motion/state.js').SkierState} s the skier, to notice take-offs and landings
      */
-    sample(out) {
-      const { actions, sides } = gather();
-      const c = combinePoles(actions, sides);
-      out.steer = c.steer;
+    sample(out, time, s) {
+      const c = combinePoles(gather());
+      out.turn = c.turn;
       out.sharp = c.sharp;
+      out.drift = c.drift;
       out.brake = c.brake;
-      out.brakeTurn = c.brakeTurn;
       out.push = pendingPush;
       pendingPush = 0;
       out.jump = pendingJump ? 1 : 0;
@@ -191,14 +185,4 @@ export function createPoles(el, tuning) {
       rhythm.reset();
     },
   };
-}
-
-/**
- * @param {Side} side @param {number} held @param {boolean} sharp
- * @param {import('../config/tuning.js').tuning['controls']} c
- * @returns {import('./gestures.js').PoleAction}
- */
-function keyAction(side, held, sharp, c) {
-  if (sharp) return { kind: 'sharp', steer: 0, sharp: side, brake: 0 };
-  return classifyPole(side, 0, 0, held, c);
 }

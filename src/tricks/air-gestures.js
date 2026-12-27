@@ -2,13 +2,16 @@
 //   both up / down                 → flip (up = backflip). Outward = layout, inward = tuck
 //   flipping + both to one side    → off-axis flip
 //   one up, the other down         → roll
-//   one or both to the side        → spin (both = faster)
+//   one pole held                  → spin that way; dragged to the side = faster, both = fastest
 //   both to the side, one up/down  → cork spin
 //   one outward, the other up/down → rodeo (up) or misty (down)
 //   both outward / inward          → long jump: fly farther / land sooner
 //   both held still                → align landing
 //   one side down on its own       → shifty
 // Pure maths, unit tested.
+
+/** Spin input for a pole that's only held, not dragged. */
+const HOLD = 0.01;
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
@@ -40,7 +43,7 @@
 
 /**
  * @param {AirInput} i
- * @param {Tuning['tricks']} t
+ * @param {Tuning['rotate']} t
  * @returns {AirIntent}
  */
 export function readAir(i, t) {
@@ -55,6 +58,7 @@ export function readAir(i, t) {
     const x = L ? i.lx : i.rx, y = L ? i.ly : i.ry;
     if (big(x) && Math.abs(x) >= Math.abs(y)) { out.cls = 'spin'; out.yaw = x; }
     else if (y < -dz) out.cls = 'shifty';
+    else { out.cls = 'spin'; out.yaw = L ? -HOLD : HOLD; } // just held: spin that way
     return out;
   }
   const lv = big(i.ly), rv = big(i.ry), lh = big(i.lx), rh = big(i.rx);
@@ -115,7 +119,7 @@ export function isRotating(c) {
 
 /**
  * Both thumbs held up, or both down: a flip in the air, a press on landing.
- * @param {AirInput} i @param {Tuning['tricks']} t
+ * @param {AirInput} i @param {Tuning['rotate']} t
  * @returns {number} +1 both up, -1 both down, 0 otherwise
  */
 export function bothVertical(i, t) {

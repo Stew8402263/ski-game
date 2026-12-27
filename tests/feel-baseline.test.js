@@ -1,5 +1,5 @@
 // The feel test: fixed inputs on every route must take the skier exactly
-// where they did before the graphics upgrade (recorded at version 0.16.0).
+// where they did when it was last recorded (version 0.20.0, the new skiing).
 // If this fails, fix the graphics change, not the test.
 import { describe, it, expect } from 'vitest';
 import { tuningDefaults as t } from '../src/config/tuning.js';

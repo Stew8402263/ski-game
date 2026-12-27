@@ -13,7 +13,7 @@ import { createPauseMenu } from '../ui/pause-menu.js';
  * @param {typeof import('../config/tuning.js').tuning} o.tuning
  * @param {Record<string, [number, number, number, string]>} o.ranges
  * @param {string} o.version
- * @param {{ view: 'mountain' | 'chase', setView: (v: 'mountain' | 'chase') => void }} o.cam
+ * @param {{ view: 'behind' | 'front', setView: (v: 'behind' | 'front') => void }} o.cam
  * @param {() => void} o.onCameraChange save the camera choice and update its button
  * @param {{ setOpen: (o: boolean) => void, refresh: () => void, persist: () => void }} o.tuningPanel
  * @param {ReturnType<typeof import('./mountain-play.js').setupMountainPlay> | null} o.play
@@ -38,19 +38,11 @@ export function setupMenus(o) {
   }
   setTuning(settings.showTuning);
 
-  const sens = o.ranges['controls.sensitivity'];
   const pause = createPauseMenu({
     version: o.version,
     bests,
     getView: () => o.cam.view,
     setView(v) { o.cam.setView(v); o.onCameraChange(); },
-    getSensitivity: () => o.tuning.controls.sensitivity,
-    setSensitivity(v) {
-      o.tuning.controls.sensitivity = v;
-      o.tuningPanel.refresh();
-      o.tuningPanel.persist();
-    },
-    sensitivityRange: [sens[0], sens[1], sens[2]],
     getTuning: () => settings.showTuning,
     setTuning,
     onRestart: o.onRestart,

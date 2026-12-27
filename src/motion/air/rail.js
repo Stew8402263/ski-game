@@ -2,17 +2,19 @@
 // yourself centred, drag a side outward to spin on the rail, and get knocked
 // off if you land crooked or lose your balance. Ride off the end or jump off
 // into air tricks. Pure maths, run inside the fixed 120 Hz physics step.
-import { railTop, railDir } from '../world/park.js';
-import { forwardOf, upOf, fromHeadingUp } from '../tricks/quat.js';
-import { takeOff, setOrientation, orientation, wrap } from './air.js';
+import { railTop, railDir } from '../../world/park.js';
+import { forwardOf, upOf, fromHeadingUp } from '../../tricks/quat.js';
+import { takeOff, setOrientation, orientation } from './flight.js';
+import { popSpeed } from './jump.js';
+import { startCrash } from '../crash.js';
+import { DEG, wrap } from '../vec.js';
 
-/** @typedef {import('./physics.js').SkierState} SkierState */
-/** @typedef {import('./physics.js').SkierInput} SkierInput */
-/** @typedef {import('./physics.js').Terrain} Terrain */
-/** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
-/** @typedef {import('../world/park.js').RailFeature} RailFeature */
+/** @typedef {import('../state.js').SkierState} SkierState */
+/** @typedef {import('../input.js').SkierInput} SkierInput */
+/** @typedef {import('../state.js').Terrain} Terrain */
+/** @typedef {import('../state.js').Tuning} Tuning */
+/** @typedef {import('../../world/park.js').RailFeature} RailFeature */
 
-const DEG = Math.PI / 180;
 const UP = { x: 0, y: 1, z: 0 };
 
 /**
@@ -32,7 +34,7 @@ export function crookedness(yaw) {
  * @param {number} steer -1..1 (+ = holding right)
  * @param {number} time seconds on the bar, for the wobble
  * @param {number} spinning 0..1 how hard you're spinning
- * @param {Tuning['rails']} r
+ * @param {Tuning['bars']} r
  * @param {number} dt
  */
 export function nextBalance(b, steer, time, spinning, r, dt) {
@@ -50,7 +52,7 @@ export function nextBalance(b, steer, time, spinning, r, dt) {
 export function catchRail(s, prevY, terrain, t) {
   const rails = terrain.rails;
   if (!rails || s.vy > 0) return false;
-  const R = t.rails;
+  const R = t.bars;
   const dist = -s.z;
   for (let i = 0; i < rails.length; i++) {
     const r = rails[i];
@@ -94,25 +96,24 @@ export function catchRail(s, prevY, terrain, t) {
  * @param {SkierState} s @param {SkierInput} input @param {Terrain} terrain @param {Tuning} t @param {number} dt
  */
 export function stepRail(s, input, terrain, t, dt) {
-  const R = t.rails;
+  const R = t.bars;
   const rails = terrain.rails;
   const r = rails && rails[s.rail];
   if (!r) { s.rail = -1; return; }
   const dir = railDir(r);
   s.railTime += dt;
-  s.turnRate = 0; s.skid = 0; s.sideSpeed = 0; s.brake = 0;
 
   // Speed along the bar: gravity down its slope, minus friction and air drag.
   let v = Math.hypot(s.vx, s.vy, s.vz);
-  const g = t.physics.gravity;
-  v += (-g * dir.y - R.friction * g - t.speed.drag * v * v) * dt;
+  const g = t.sim.gravity;
+  v += (-g * dir.y - R.friction * g - t.glide.drag * v * v) * dt;
   v = Math.max(0, v);
 
   // Drag a side outward to spin on the bar; hold a side to balance.
   s.railYawRate = input.sharp * R.spinRate * DEG;
   s.railYaw = wrap(s.railYaw + s.railYawRate * dt);
   const spinning = Math.min(1, Math.abs(input.sharp));
-  s.railBalance = nextBalance(s.railBalance, input.steer, s.railTime, spinning, R, dt);
+  s.railBalance = nextBalance(s.railBalance, input.turn, s.railTime, spinning, R, dt);
   s.heading = s.railYaw;
   setOrientation(s, fromHeadingUp(s.railYaw, UP));
   s.switch = Math.abs(s.railYaw) > Math.PI / 2;
@@ -126,12 +127,10 @@ export function stepRail(s, input, terrain, t, dt) {
   s.x = r.x;
   const dist = -s.z;
   s.y = railTop(r, dist);
-  s.speed = v;
 
   // Jump off (both thumbs), ride off the end, or stall and drop off.
-  if (input.jump > 0 || dist >= r.s1 || v < 0.2) {
-    leaveRail(s, input.jump > 0 ? t.air.popSpeed : 0);
-  }
+  const jump = s.jumpWanted > 0;
+  if (jump || dist >= r.s1 || v < 0.2) leaveRail(s, jump ? popSpeed(0, t) : 0);
 }
 
 /**
@@ -142,7 +141,7 @@ function leaveRail(s, pop) {
   s.rail = -1;
   s.vy += pop;
   s.ux = 0; s.uy = 1; s.uz = 0;
-  takeOff(s);
+  takeOff(s, pop > 0, 0);
   s.popUsed = true;
   s.railBalance = 0;
 }
@@ -152,14 +151,8 @@ function leaveRail(s, pop) {
  * @param {SkierState} s @param {Terrain} terrain @param {Tuning} t @param {number} side -1 left, 1 right
  */
 function knockOff(s, terrain, t, side) {
-  s.rail = -1;
   s.railBalance = 0;
-  s.airborne = false;
-  s.x += side * t.rails.fallOffset;
-  s.y = terrain.heightAt(s.x, s.z);
-  s.landed = { grade: 'Crash', airTime: s.airTime };
-  s.fallTimer = t.landing.crashDuration;
-  s.crashed = true;
-  s.switch = false;
-  s.wx = 0; s.wy = 0; s.wz = 0;
+  s.x += side * t.bars.fallOffset;
+  s.y = Math.max(s.y, terrain.heightAt(s.x, s.z));
+  startCrash(s, 'rail', 0, terrain, t);
 }

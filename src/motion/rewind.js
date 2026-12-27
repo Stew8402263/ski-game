@@ -2,7 +2,9 @@
 // button can jump back a few seconds, as often as you like. Pure (no Three.js
 // or screen), so it's unit tested.
 
-/** @typedef {import('./physics.js').SkierState} SkierState */
+import { copyState } from './state.js';
+
+/** @typedef {import('./state.js').SkierState} SkierState */
 /** @typedef {typeof import('../config/tuning.js').tuning.rewind} RewindTuning */
 
 /**
@@ -23,7 +25,7 @@ export function createRewindHistory(t) {
       const every = 1 / t.snapshotsPerSecond;
       if (since < every - 1e-6) return; // (small allowance for rounding in the step sizes)
       since = since < 2 * every ? Math.max(0, since - every) : 0;
-      snaps.push({ ...s, landed: null });
+      snaps.push(copyState(s));
       const max = Math.max(2, Math.round(t.historySeconds * t.snapshotsPerSecond));
       if (snaps.length > max) snaps.splice(0, snaps.length - max);
     },
@@ -46,6 +48,17 @@ export function createRewindHistory(t) {
       snaps = snaps.slice(0, i + 1);
       since = 0;
       return path;
+    },
+    /**
+     * Goes back to `before` seconds ahead of the crash you're in (or the last one).
+     * @param {number} before
+     * @returns {SkierState[]}
+     */
+    rewindCrash(before) {
+      let i = snaps.length - 1;
+      while (i > 0 && !(snaps[i].fallTimer > 0)) i--;
+      while (i > 0 && snaps[i].fallTimer > 0) i--;
+      return this.rewind((snaps.length - 1 - i) / t.snapshotsPerSecond + before);
     },
     /** Forget everything (e.g. after going back to the top). */
     clear() {

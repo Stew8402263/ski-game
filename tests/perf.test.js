@@ -6,7 +6,9 @@ import { startLoop } from '../src/core/loop.js';
 import { drawsFar } from '../src/world/mountain/trees-mesh.js';
 import { tuningDefaults as t } from '../src/config/tuning.js';
 import { buildMountain } from '../src/world/mountain/mountain-build.js';
-import { createSkierState, noInput, stepSkier } from '../src/skier/physics.js';
+import { createSkierState } from '../src/motion/state.js';
+import { noInput } from '../src/motion/input.js';
+import { stepSkier } from '../src/motion/step.js';
 import { loadBaseline } from '../scripts/graphics/feel.mjs';
 
 const f = { layout: 'inner-upright', work: 2, draws: 60, tris: 218000, res: '1338 × 1738 pixels', missed: false, settled: true, counts: true, x: 0, z: 0 };
@@ -98,14 +100,14 @@ describe('far trees', () => {
     let furthest = 0, top = 0;
     for (const [, run] of runs) {
       const fast = run.track.reduce((a, b) => (b[4] > a[4] && !b[5] ? b : a));
-      const s = /** @type {import('../src/skier/physics.js').SkierState} */ ({ ...skierAt(M, fast) });
+      const s = /** @type {import('../src/motion/state.js').SkierState} */ ({ ...skierAt(M, fast) });
       const x = s.x, z = s.z;
       top = Math.max(top, s.speed);
       for (let i = 0; i < 120 * 30 && s.speed > 1; i++) stepSkier(s, { ...noInput(), brake: 1 }, { ...M.shape, trees: [], treesNear: () => [] }, t, 1 / 120);
       furthest = Math.max(furthest, Math.hypot(s.x - x, s.z - z));
     }
     // Trees are sorted again only every 12 m, and the camera can stand some way behind the skier.
-    const camera = Math.max(t.lookLab.distance, t.mountainView.distance, 35), nearest = Q.treesFrom - camera - 12;
+    const camera = Math.max(t.lookLab.distance, t.camBehind.distance, 35), nearest = Q.treesFrom - camera - 12;
     expect(top).toBeGreaterThan(20);
     expect(nearest).toBeGreaterThan(furthest * 1.5);
   });

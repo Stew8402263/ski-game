@@ -1,8 +1,9 @@
 // Pure gesture maths for GMA-style pole controls, so they can be unit tested.
 // Each half of the screen is one ski pole:
-//   press and hold        → turn that way (ramps in, so taps barely steer)
-//   drag outward          → sharp turn that way
-//   pull down             → brake
+//   press and hold        → turn that way (builds, so taps barely steer)
+//   slide outward         → sharp turn that way
+//   pull inward           → drift turn that way
+//   drag down             → brake
 //   quick alternate taps  → pole pushes (get speed)
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
@@ -10,63 +11,67 @@
 
 /**
  * @typedef {object} PoleAction
- * @property {'hold' | 'sharp' | 'brake'} kind
- * @property {number} steer -1..1
+ * @property {'hold' | 'sharp' | 'drift' | 'brake'} kind
+ * @property {number} turn -1..1
  * @property {number} sharp -1..1
+ * @property {number} drift -1..1
  * @property {number} brake 0..1
  */
 
 /**
- * Works out what one held finger is doing.
+ * How far a held pole has built up its turn. Also what the robot skiers in scripts/ steer with.
+ * @param {Side} side @param {number} held seconds
+ * @param {Tuning} t
+ * @returns {number} -1..1
+ */
+export function holdTurn(side, held, t) {
+  return side * (t.touch.turnBuild > 0 ? Math.min(1, held / t.touch.turnBuild) : 1);
+}
+
+/**
+ * Works out what one held finger is doing. FIRST SIMPLE VERSION (Phase 1).
  * @param {Side} side
  * @param {number} dx points moved right since touching down
  * @param {number} dy points moved down since touching down
  * @param {number} held seconds since touching down
- * @param {Tuning['controls']} c
+ * @param {Tuning} t
  * @returns {PoleAction}
  */
-export function classifyPole(side, dx, dy, held, c) {
+export function classifyPole(side, dx, dy, held, t) {
+  const c = t.touch;
   const outward = dx * side;
-  if (dy >= c.brakeDragDist && dy >= Math.abs(dx)) {
-    const span = Math.max(1, c.brakeFullDist - c.brakeDragDist);
-    const frac = Math.min(1, (dy - c.brakeDragDist) / span);
-    return { kind: 'brake', steer: 0, sharp: 0, brake: c.brakeMinStrength + (1 - c.brakeMinStrength) * frac };
+  if (dy >= c.brakeDrag && dy >= Math.abs(dx)) {
+    const frac = Math.min(1, (dy - c.brakeDrag) / Math.max(1, c.brakeFull - c.brakeDrag));
+    return { kind: 'brake', turn: 0, sharp: 0, drift: 0, brake: c.brakeStart + (1 - c.brakeStart) * frac };
   }
-  if (outward >= c.sharpDragDist && outward >= Math.abs(dy)) {
-    return { kind: 'sharp', steer: 0, sharp: side, brake: 0 };
-  }
-  const ramp = c.turnRampTime > 0 ? Math.min(1, held / c.turnRampTime) : 1;
-  return { kind: 'hold', steer: side * ramp, sharp: 0, brake: 0 };
+  const turn = holdTurn(side, held, t);
+  const past = (/** @type {number} */ d, /** @type {number} */ from) => Math.min(1, Math.max(0, (d - from) / c.dragBlend));
+  const sharp = past(outward, c.sharpDrag), drift = past(-outward, c.driftDrag);
+  return { kind: sharp > 0 ? 'sharp' : drift > 0 ? 'drift' : 'hold', turn, sharp: side * sharp, drift: side * drift, brake: 0 };
 }
 
 /**
  * Adds up both poles into one set of controls.
  * @param {PoleAction[]} actions one per held finger
- * @param {Side[]} sides matching side for each action
  */
-export function combinePoles(actions, sides) {
-  let steer = 0, sharp = 0, brake = 0, brakeTurn = 0;
-  for (let i = 0; i < actions.length; i++) {
-    const a = actions[i];
-    steer += a.steer;
-    sharp += a.sharp;
-    if (a.brake > 0) {
-      brake = Math.max(brake, a.brake);
-      brakeTurn += sides[i];
-    }
+export function combinePoles(actions) {
+  let turn = 0, sharp = 0, drift = 0, brake = 0;
+  for (const a of actions) {
+    turn += a.turn; sharp += a.sharp; drift += a.drift;
+    brake = Math.max(brake, a.brake);
   }
   const clamp = (/** @type {number} */ v) => Math.max(-1, Math.min(1, v));
-  return { steer: clamp(steer), sharp: clamp(sharp), brake, brakeTurn: clamp(brakeTurn) };
+  return { turn: clamp(turn), sharp: clamp(sharp), drift: clamp(drift), brake };
 }
 
 /**
  * True when a released finger counts as a tap.
  * @param {number} held seconds
  * @param {number} moved points
- * @param {Tuning['controls']} c
+ * @param {Tuning['touch']} c
  */
 export function isTap(held, moved, c) {
-  return held <= c.tapMaxTime && moved <= c.tapMaxMove;
+  return held <= c.tapTime && moved <= c.tapMove;
 }
 
 /**
@@ -85,7 +90,7 @@ export function createPushRhythm() {
     /**
      * @param {Side} side
      * @param {number} time seconds
-     * @param {Tuning['pushing']} p
+     * @param {Tuning['push']} p
      * @returns {number} push strength (0 = nothing)
      */
     tap(side, time, p) {
@@ -96,11 +101,11 @@ export function createPushRhythm() {
       lastTime = time;
       if (tooLate || !Number.isFinite(interval)) {
         streak = 0;
-        return p.firstTapStrength;
+        return p.firstTap;
       }
       if (sameSide) {
         streak = 0;
-        return p.sameSideStrength;
+        return p.sameSide;
       }
       const score = Math.max(0, 1 - Math.abs(interval - p.idealInterval) / p.rhythmWindow);
       streak = score >= 0.5 ? streak + 1 : 0;
@@ -117,26 +122,12 @@ export function createPushRhythm() {
 }
 
 /**
- * Applies the control sensitivity setting: above 1, drags need less distance
- * and holds ramp in faster (taps stay the same). Pure, unit tested.
- * @param {Tuning['controls']} c
- * @param {Tuning['controls']} [out] reused to avoid garbage
- * @returns {Tuning['controls']}
+ * True when a press at `now` pairs with the other side's press at `other` as a jump.
+ * @param {number} now seconds
+ * @param {number} other seconds (−Infinity if never)
+ * @param {number} window seconds
  */
-export function sensitiveControls(c, out = { ...c }) {
-  const s = Math.max(0.1, c.sensitivity);
-  Object.assign(out, c);
-  out.sharpDragDist = c.sharpDragDist / s;
-  out.brakeDragDist = c.brakeDragDist / s;
-  out.brakeFullDist = c.brakeFullDist / s;
-  out.turnRampTime = c.turnRampTime / s;
-  return out;
-}
-
-/**
- * How much faster turns are for the sensitivity setting: 1 at sensitivity 1.
- * @param {{ sensitivity: number, sensitivityTurnShare: number }} c
- */
-export function turnBoost(c) {
-  return Math.max(0.1, 1 + (c.sensitivity - 1) * c.sensitivityTurnShare);
+export function isJumpPair(now, other, window) {
+  const gap = now - other;
+  return gap >= 0 && gap <= window;
 }

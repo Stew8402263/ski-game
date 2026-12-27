@@ -17,21 +17,21 @@ fs.mkdirSync(outDir, { recursive: true });
 const M = buildMountain(tuningDefaults), D = M.dressing, saved = savedDressing;
 if (!D || !saved) throw new Error('No dressing fits this mountain. Run: node scripts/bake/dressing.mjs');
 
-/** @typedef {{ name: string, x: number, z: number, view: 'mountain' | 'chase' }} Spot */
+/** @typedef {{ name: string, x: number, z: number, view: 'behind' | 'front' }} Spot */
 /** Places to look at: the middle of each line's free ground, the first clearing, and each kicker's run-in. @returns {Spot[]} */
 function spots() {
   /** @type {Spot[]} */ const out = [];
   for (const l of /** @type {NonNullable<typeof saved>} */ (saved).lines) {
     const free = [];
     for (let i = 0; i < l.points.length; i += 2) if (M.protectedAt(l.points[i], l.points[i + 1]) <= 0) free.push([l.points[i], l.points[i + 1]]);
-    for (const [k, view] of /** @type {[number, 'mountain' | 'chase'][]} */ ([[0.3, 'chase'], [0.6, 'mountain']])) {
+    for (const [k, view] of /** @type {[number, 'behind' | 'front'][]} */ ([[0.3, 'front'], [0.6, 'behind']])) {
       const [x, z] = free[Math.floor(free.length * k)];
       out.push({ name: `${l.name.replace(' ', '')}-${view}`, x, z, view });
     }
   }
   const T = /** @type {NonNullable<typeof saved>} */ (saved).tiles, clearing = T.map.indexOf(T.names.indexOf('clearing').toString(16));
-  if (clearing >= 0) out.push({ name: 'clearing', x: M.hf.xMin + (clearing % T.nx + 0.5) * T.size, z: M.hf.zMin + (Math.floor(clearing / T.nx) + 0.6) * T.size, view: 'mountain' });
-  /** @type {NonNullable<typeof saved>} */ (saved).kickers.forEach((k, i) => out.push({ name: `kicker${i + 1}`, x: k.x - k.dx * 12, z: k.z - k.dz * 12, view: 'chase' }));
+  if (clearing >= 0) out.push({ name: 'clearing', x: M.hf.xMin + (clearing % T.nx + 0.5) * T.size, z: M.hf.zMin + (Math.floor(clearing / T.nx) + 0.6) * T.size, view: 'behind' });
+  /** @type {NonNullable<typeof saved>} */ (saved).kickers.forEach((k, i) => out.push({ name: `kicker${i + 1}`, x: k.x - k.dx * 12, z: k.z - k.dz * 12, view: 'front' }));
   return out;
 }
 

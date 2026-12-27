@@ -20,7 +20,7 @@ export function createRiding(lifts, T) {
     get progress() { return ride ? Math.min(1, ride.d / ride.lift.length) : 0; },
     /**
      * After a physics step on the snow: board a lift if you're in its bottom station.
-     * @param {import('../../skier/physics.js').SkierState} s @param {number} dt
+     * @param {import('../../motion/state.js').SkierState} s @param {number} dt
      * @returns {LiftLine | null} the lift just boarded
      */
     check(s, dt) {

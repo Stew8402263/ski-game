@@ -19,7 +19,7 @@ import { defaultStorage } from '../save/storage.js';
  * @param {ReturnType<typeof import('../look/world-look.js').createWorldLook>} o.look
  * @param {ReturnType<typeof import('../looklab/look-lab.js').createLookLab>} o.lab
  * @param {{ setFarTrees?: (share: number) => void }} o.world
- * @param {{ state: import('../skier/physics.js').SkierState }} o.skier
+ * @param {{ state: import('../motion/state.js').SkierState }} o.skier
  * @param {() => void} o.onHold the graphics went away, or came back: hold or carry on
  * @param {() => void} o.onLate they came back after a while: the player may have let go
  */

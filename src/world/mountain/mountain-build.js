@@ -12,6 +12,7 @@ import { createProtection } from './protect.js';
 import { decodeTerrain, groundKey } from './terrain-data.js';
 import { bakedTerrain } from './baked/terrain.js';
 import { loadDressing } from './dressing/index.js';
+import { createPowder } from './powder.js';
 
 /** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
 
@@ -74,6 +75,7 @@ export function buildMountain(tuning, L = layout, graphics = {}) {
       return out;
     },
     rails,
+    powderAt: createPowder(ground),
     treesNear(x, z, r) {
       trees.near(x, z, r, near);
       const out = [];
@@ -94,7 +96,7 @@ export function buildMountain(tuning, L = layout, graphics = {}) {
     bounds,
     /**
      * A last resort: cliffs, ridges and forest turn you back long before the edge of the map.
-     * @param {import('../../skier/physics.js').SkierState} s @returns {boolean} true to restart
+     * @param {import('../../motion/state.js').SkierState} s @returns {boolean} true to restart
      */
     keepInside(s) {
       const b = bounds;

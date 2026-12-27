@@ -131,9 +131,6 @@ export const lookTuning = {
     crouchDeg: 50,
     armsOut: 0.7,
     size: 1.15,
-    /** Leaning into turns: the most (degrees), and how quickly it builds with speed and turning. */
-    maxLeanDeg: 48,
-    leanFactor: 0.06,
   },
   lookSpray: {
     /** Snow spray on (1) or off (0). */
@@ -300,8 +297,6 @@ export const lookRanges = {
   'lookSkier.crouchDeg': [0, 80, 1, 'Skier: crouch (°)'],
   'lookSkier.armsOut': [0, 1, 0.01, 'Skier: arms held out'],
   'lookSkier.size': [0.5, 2, 0.01, 'Skier: size'],
-  'lookSkier.maxLeanDeg': [0, 80, 1, 'Skier: most lean in a turn (°)'],
-  'lookSkier.leanFactor': [0, 0.2, 0.005, 'Skier: lean per speed and turn'],
   'lookSpray.enabled': [0, 1, 1, 'Spray on (1) / off (0)'],
   'lookSpray.rate': [0, 400, 5, 'Spray: pieces per second'],
   'lookSpray.lifetime': [0.1, 2, 0.05, 'Spray: lasts (s)'],

@@ -1,4 +1,4 @@
-// Game feel extras: ski tracks, landing puffs, camera shake,
+// Effects: ski tracks, landing puffs,
 // sounds and the trick popups. Spread into the main tuning object in
 // tuning.js. Switches are numbers: 1 = on, 0 = off.
 
@@ -36,24 +36,6 @@ export const fxTuning = {
     size: 1,
     /** Landings after less air than this (seconds) make no puff. */
     minAirTime: 0.15,
-  },
-  shake: {
-    /** Camera shake on big landings on (1) or off (0). */
-    enabled: 1,
-    /** Landings after less air than this (seconds) don't shake. */
-    minAirTime: 0.7,
-    /** Shake in metres for each second of air above that. */
-    perSecond: 0.12,
-    /** Most shake from a landing, metres. */
-    max: 0.35,
-    /** Shake from a crash, metres. */
-    crash: 0.4,
-    /** How fast the shake dies away (higher = shorter). */
-    decay: 7,
-    /** Shakes per second. */
-    frequency: 14,
-    /** Extra camera roll per metre of shake, degrees. */
-    rollDeg: 4,
   },
   sound: {
     /** Sound on (1) or off (0). */
@@ -114,15 +96,6 @@ export const fxRanges = {
   'puffs.size': [0.3, 4, 0.05, 'Puff size'],
   'puffs.minAirTime': [0, 1.5, 0.01, 'Puffs after air of (s)'],
 
-  'shake.enabled': [0, 1, 1, 'Camera shake on (1) / off (0)'],
-  'shake.minAirTime': [0, 3, 0.05, 'Shake after air of (s)'],
-  'shake.perSecond': [0, 1, 0.01, 'Shake per second of air (m)'],
-  'shake.max': [0, 1.5, 0.01, 'Most landing shake (m)'],
-  'shake.crash': [0, 1.5, 0.01, 'Crash shake (m)'],
-  'shake.decay': [1, 30, 0.5, 'Shake dies away speed'],
-  'shake.frequency': [2, 40, 0.5, 'Shakes per second'],
-  'shake.rollDeg': [0, 20, 0.5, 'Roll per metre of shake (°)'],
-
   'sound.enabled': [0, 1, 1, 'Sound on (1) / off (0)'],
   'sound.volume': [0, 1, 0.01, 'Volume'],
   'sound.wind': [0, 1.5, 0.01, 'Wind loudness'],
@@ -147,7 +120,6 @@ export const fxRanges = {
 export const fxLabels = {
   tracks: 'Ski tracks',
   puffs: 'Landing puffs',
-  shake: 'Camera shake',
   sound: 'Sound',
   popups: 'Trick popups',
 };

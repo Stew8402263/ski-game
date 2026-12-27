@@ -1,6 +1,6 @@
 // Starts the game: Home Screen app setup, saved tuning, renderer, the world
 // (Juniper Peak, or the test slope with ?testslope), gondola and piste map, skier, pole controls, cameras and camera button, Rewind button and history,
-// landing popup, game feel extras (tracks, puffs, shake, sounds; fx/feel.js),
+// landing popup, game feel extras (tracks, puffs, sounds; fx/feel.js),
 // tuning panel, menus and saving (start screen, pause menu, HUD, bests; game/menus.js),
 // screen manager, debug overlay, then the fixed-step loop. The look (light, shadows, sky, snow, trees, falling snow, blur) is in look/;
 // the look lab (pause menu → Look lab, or ?looklab) is in looklab/.
@@ -23,12 +23,12 @@ import { createPlume } from './look/plume.js';
 import { createSnowSurface } from './look/snow.js';
 import { createFeel } from './fx/feel.js';
 import { createSounds } from './audio/sounds.js';
-import { noInput } from './skier/physics.js';
+import { noInput } from './motion/input.js';
 import { createPoles } from './input/poles.js';
 import { createCameraRig } from './camera/camera-rig.js';
 import { loadCameraPrefs, saveCameraPrefs } from './camera/camera-prefs.js';
 import { createCameraButton } from './ui/camera-button.js';
-import { createRewindHistory, playbackFrame } from './skier/rewind.js';
+import { createRewindHistory, playbackFrame } from './motion/rewind.js';
 import { createRewindButton } from './ui/rewind-button.js';
 import { createLandingPopup } from './ui/landing-popup.js';
 import { createTrickTracker } from './tricks/tracker.js';
@@ -102,9 +102,9 @@ function start() {
   if (mountain) look.useWorld(mountain); // sunbeams find the gaps between its trees
   // The look lab: its own little scene for matching GMA's art style.
   const lab = createLookLab({ renderer, tuning, defaults: tuningDefaults, showError });
-  // Ski tracks, landing puffs, camera shake and sounds.
+  // Ski tracks, landing puffs and sounds.
   const feel = createFeel({
-    scene, tuning, spray, camera: cam, sounds: createSounds(tuning),
+    scene, tuning, spray, sounds: createSounds(tuning),
     groundAt, grooves: snow.grooves(),
   });
   look.adopt(); // everything that's drawn exists now
@@ -114,7 +114,7 @@ function start() {
   const camButton = createCameraButton({
     getView: () => cam.view,
     onPress() {
-      cam.setView(cam.view === 'mountain' ? 'chase' : 'mountain');
+      cam.setView(cam.view === 'behind' ? 'front' : 'behind');
       savePrefs();
     },
   });
@@ -128,7 +128,7 @@ function start() {
 
   // Rewind: history of the run, and the quick reverse playback.
   const history = createRewindHistory(tuning.rewind);
-  /** @type {import('./skier/physics.js').SkierState[]} snapshots being played back, newest first */
+  /** @type {import('./motion/state.js').SkierState[]} snapshots being played back, newest first */
   let playback = [];
   let playbackTime = 0;
   const popup = createLandingPopup(tuning), events = createRunEvents(tuning, popup, skier);
@@ -215,6 +215,7 @@ function start() {
       return (mountain && play ? `${mountain.debugLine()}\n${play.debugLine()}\n` : 'world    test slope\n') +
         `speed    ${(s.speed * 3.6).toFixed(0)} km/h  skid ${(s.skid * 100).toFixed(0)}%\n` +
         `air      ${s.airborne ? 'flying' : 'snow'} ${s.airTime.toFixed(2)} s  pop ${s.lastPopTiming.toFixed(2)}\n` +
+        `skis     ${s.turn}  slip ${(s.slip * 57.3).toFixed(0)}°  powder ${(s.powder * 100).toFixed(0)}%\n` +
         `trick    ${s.airClass}${s.airStyle ? ' ' + s.airStyle : ''}${s.switch ? '  SWITCH' : ''}${s.press > 0 ? '  press' : ''}  score ${tracker.total}\n` +
         `landing  ${events.lastGrade}${s.lastErrors ? `  tilt ${s.lastErrors.tiltDeg.toFixed(0)}° yaw ${s.lastErrors.yawDeg.toFixed(0)}°` : ''}\n` +
         `rewind   ${history.seconds.toFixed(1)} s saved\n` +
@@ -288,24 +289,24 @@ function start() {
     loop?.redraw(); // the resize cleared the picture; redraw it under a pause
   });
 
-  /** @type {import('./skier/physics.js').SkierState} */
+  /** @type {import('./motion/state.js').SkierState} */
   const rideView = /** @type {any} */ ({});
   let failed = false;
   /** What's going on, for the frame numbers. */
   const now = { lift: false, view: '', playing: true };
   loop = startLoop({
-    stepsPerSecond: tuning.physics.stepsPerSecond,
-    maxStepsPerFrame: tuning.physics.maxStepsPerFrame,
+    stepsPerSecond: tuning.sim.stepsPerSecond,
+    maxStepsPerFrame: tuning.sim.maxStepsPerFrame,
     maxFps: () => upkeep.quality.fpsCap,
-    step(dt) {
+    step(dt, time) {
       if (failed) return;
       try {
         if (menus.starting || playback.length || mapOpen || lab.isOpen || graphicsTest.holding || play?.riding.lift) {
-          poles.sample(controls); // swallow taps made during playback, the map or a ride
+          poles.sample(controls, time, skier.state); // swallow taps made during playback, the map or a ride
           if (!graphicsTest.holding) play?.stepRide(dt);
           return;
         }
-        skier.step(dt, poles.sample(controls));
+        skier.step(dt, poles.sample(controls, time, skier.state));
         history.record(skier.state, dt);
         const ev = tracker.step(skier.state, dt);
         events.show(ev, menus.keeper.step(ev, skier.state));

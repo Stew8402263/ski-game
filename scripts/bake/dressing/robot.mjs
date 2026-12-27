@@ -2,15 +2,17 @@
 // looks a second or two ahead, steers round trees and boulders, and brakes when
 // the gaps get tight. On the game's real physics, with the same two thumbs.
 import { tuningDefaults as t } from '../../../src/config/tuning.js';
-import { createSkierState, stepSkier, noInput } from '../../../src/skier/physics.js';
-import { classifyPole, combinePoles } from '../../../src/input/gestures.js';
+import { createSkierState } from '../../../src/motion/state.js';
+import { stepSkier } from '../../../src/motion/step.js';
+import { noInput } from '../../../src/motion/input.js';
+import { holdTurn } from '../../../src/input/gestures.js';
 
 const DT = 1 / 120;
 const wrap = (/** @type {number} */ a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** @typedef {{ shape: import('../../../src/world/slope.js').WorldShape }} World */
-/** @typedef {import('../../../src/skier/physics.js').SkierState} SkierState */
-/** @typedef {{ kind: 'tree' | 'edge' | 'landing', x: number, z: number }} Crash */
+/** @typedef {import('../../../src/motion/state.js').SkierState} SkierState */
+/** @typedef {{ kind: import('../../../src/motion/state.js').CrashCause, x: number, z: number }} Crash */
 
 /**
  * Skis from a spot until `aim` says stop.
@@ -40,16 +42,15 @@ export function drive(M, from, aim, { cap = 15, react = 0.1, limit = 160, giveUp
       const now = Math.abs(pick.turn) < (side ? 0.03 : 0.07) ? 0 : Math.sign(pick.turn);
       if (now !== side) { side = now; held = 0; }
     }
-    const acts = side && !s.airborne ? [classifyPole(/** @type {any} */ (side), 0, 0, held, t.controls)] : [];
-    const c = combinePoles(acts, acts.length ? [/** @type {any} */ (side)] : []);
-    input.steer = c.steer; input.sharp = c.sharp; input.push = 0;
+    input.turn = side && !s.airborne ? holdTurn(/** @type {any} */ (side), held, t) : 0;
+    input.push = 0;
     input.brake = s.speed > cap ? 0.7 : slow && s.speed > 6 ? 0.8 : 0;
     if (s.speed < 6 && !s.airborne && (push -= DT) <= 0) { input.push = 1; push = 0.4; }
     stepSkier(s, input, M.shape, t, DT);
     top = Math.max(top, s.speed);
     if (s.airborne) air += DT; else { if (air > 0.35) flights++; longest = Math.max(longest, air); air = 0; }
-    if (s.hitTree || s.edgeCaught || s.landed?.grade === 'Crash') {
-      crashes.push({ kind: s.hitTree ? 'tree' : s.edgeCaught ? 'edge' : 'landing', x: Math.round(s.x), z: Math.round(s.z) });
+    if (s.crash) {
+      crashes.push({ kind: s.crash.cause, x: Math.round(s.x), z: Math.round(s.z) });
       round = 1;
       if (crashes.length >= giveUp) break;
     }
@@ -87,7 +88,7 @@ export function skiLine(M, points, { aside = 0, speed = 10, ...o } = {}) {
   return { ...r, strayed, share: at / (n - 1) };
 }
 
-/** Which way to turn: as near as can be to where it wants to go, round anything in the way. @param {{ shape: import('../../../src/world/slope.js').WorldShape }} M @param {import('../../../src/skier/physics.js').SkierState} s @param {number} facing @param {number} want */
+/** Which way to turn: as near as can be to where it wants to go, round anything in the way. @param {{ shape: import('../../../src/world/slope.js').WorldShape }} M @param {import('../../../src/motion/state.js').SkierState} s @param {number} facing @param {number} want */
 function choose(M, s, facing, want) {
   const speed = Math.max(4, s.speed), reach = Math.min(26, 5 + speed * 1.5);
   const things = M.shape.treesNear?.(s.x, s.z, reach + 2) ?? [];

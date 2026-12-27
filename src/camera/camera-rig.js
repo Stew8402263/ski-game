@@ -1,13 +1,12 @@
-// The camera rig: owns the one three.js camera and drives it in Mountain view
-// or Chase view. It smooths the skier's position and travel direction (so
-// fast turns never jitter), blends the zoom, keeps the camera above the snow,
-// re-frames on every fold, unfold or rotate without resetting anything, and
-// adds a small shake after big landings and crashes.
+// The camera rig: owns the one three.js camera and drives it from behind
+// or in front of the skier. It smooths the skier's position and travel direction (so
+// fast turns never jitter), blends the zoom, keeps the camera above the snow
+// and re-frames on every fold, unfold or rotate without resetting anything.
+// FIRST SIMPLE VERSION (Phase 1).
 import * as THREE from 'three';
 import { smoothFactor, followAngle, travelYaw, speedPull, layoutFraming, hitsSkier, slopeAlongDeg } from './framing.js';
-import { mountainPose } from './mountain-view.js';
-import { chasePose } from './chase-view.js';
-import { decayShake, shakeOffset } from '../fx/feel-math.js';
+import { behindPose } from './behind-view.js';
+import { frontPose } from './front-view.js';
 
 /** @typedef {import('./camera-prefs.js').CameraView} CameraView */
 /** @typedef {import('./camera-prefs.js').CameraZoom} CameraZoom */
@@ -34,33 +33,29 @@ export function createCameraRig(slope, tuning, prefs) {
   let width = 1, height = 1;
   let framing = { tall: true, distanceScale: 1 };
 
-  /** @type {import('./mountain-view.js').PoseInput} */
+  /** @type {import('./behind-view.js').PoseInput} */
   const input = { focus, yaw: 0, scale: 1, pull: 0, slopeDeg: 0, tall: true, groundAt };
-  /** @type {import('./mountain-view.js').Pose} */
+  /** @type {import('./behind-view.js').Pose} */
   const pose = { position: new THREE.Vector3(), look: new THREE.Vector3(), tilt: 0, fov: 50 };
   const projected = new THREE.Vector3();
   const skierPoint = { x: 0, y: 0, visible: false };
-  let shakeAmp = 0;
-  let shakeTime = 0;
-  const shake = { x: 0, y: 0, z: 0 };
 
   /** Settings for the current view. */
   function viewTuning() {
-    return view === 'mountain' ? tuning.mountainView : tuning.chaseView;
+    return view === 'behind' ? tuning.camBehind : tuning.camFront;
   }
 
   /**
    * @param {THREE.Vector3} target skier position
-   * @param {import('../skier/physics.js').SkierState} s skier state, for speed and travel direction
+   * @param {import('../motion/state.js').SkierState} s skier state, for speed and travel direction
    * @param {number} frameTime seconds since last frame
    */
   function update(target, s, frameTime) {
-    const c = tuning.camera;
-    const v = viewTuning();
-    const travel = travelYaw(s.vx, s.vz, s.heading, c.minTravelSpeed);
-    const wantZoom = zoom === 'near' ? v.nearScale : 1;
-    const wantPull = view === 'mountain' ? speedPull(s.speed, tuning.mountainView) : 0;
-    const wantSlope = slopeAlongDeg(groundAt, target.x, target.z, yaw, tuning.mountainView.slopeSampleDist);
+    const c = tuning.camMove;
+    const travel = travelYaw(s.vx, s.vz, s.heading, c.minSpeed);
+    const wantZoom = zoom === 'near' ? c.nearScale : 1;
+    const wantPull = speedPull(s.speed, c);
+    const wantSlope = slopeAlongDeg(groundAt, target.x, target.z, yaw, c.slopeSample);
 
     // A big jump in position (back to top, later Rewind) snaps instead of flying across the map.
     if (first || focus.distanceTo(target) > c.snapDistance) {
@@ -68,52 +63,36 @@ export function createCameraRig(slope, tuning, prefs) {
       yaw = travel;
       zoomScale = wantZoom;
       pull = wantPull;
-      slopeDeg = slopeAlongDeg(groundAt, target.x, target.z, travel, tuning.mountainView.slopeSampleDist);
+      slopeDeg = slopeAlongDeg(groundAt, target.x, target.z, travel, c.slopeSample);
       first = false;
     } else {
-      const k = smoothFactor(v.followRate, frameTime);
+      const k = smoothFactor(c.followRate, frameTime);
       focus.x += (target.x - focus.x) * k;
       focus.z += (target.z - focus.z) * k;
-      focus.y += (target.y - focus.y) * smoothFactor(v.heightRate, frameTime);
-      yaw = followAngle(yaw, travel, v.turnFollowRate, frameTime);
-      slopeDeg += (wantSlope - slopeDeg) * smoothFactor(v.heightRate, frameTime);
+      focus.y += (target.y - focus.y) * smoothFactor(c.heightRate, frameTime);
+      yaw = followAngle(yaw, travel, c.turnRate * tuning.knobs.cameraTurnSpeed, frameTime);
+      slopeDeg += (wantSlope - slopeDeg) * smoothFactor(c.heightRate, frameTime);
       zoomScale += (wantZoom - zoomScale) * smoothFactor(c.zoomRate, frameTime);
-      if (view === 'mountain') pull += (wantPull - pull) * smoothFactor(tuning.mountainView.speedPullRate, frameTime);
+      pull += (wantPull - pull) * smoothFactor(c.pullRate, frameTime);
     }
 
     input.yaw = yaw;
-    input.scale = zoomScale * framing.distanceScale;
-    input.pull = view === 'mountain' ? pull * framing.distanceScale : 0;
+    input.scale = zoomScale * framing.distanceScale * tuning.knobs.cameraHeight;
+    input.pull = pull * framing.distanceScale;
     input.slopeDeg = slopeDeg;
     input.tall = framing.tall;
-    if (view === 'mountain') mountainPose(input, tuning.mountainView, pose);
-    else chasePose(input, tuning.chaseView, pose);
+    (view === 'behind' ? behindPose : frontPose)(input, viewTuning(), c.aimHeight, pose);
 
-    const floor = groundAt(pose.position.x, pose.position.z) + c.groundClearance;
+    const floor = groundAt(pose.position.x, pose.position.z) + c.clearance;
     if (pose.position.y < floor) pose.position.y = floor;
 
     camera.position.copy(pose.position);
     camera.lookAt(pose.look);
     camera.rotateX(pose.tilt);
-    applyShake(frameTime);
     if (camera.fov !== pose.fov) {
       camera.fov = pose.fov;
       camera.updateProjectionMatrix();
     }
-  }
-
-  /** Nudges the camera by the dying shake, if any. @param {number} frameTime */
-  function applyShake(frameTime) {
-    const sh = tuning.shake;
-    if (sh.enabled < 0.5) shakeAmp = 0;
-    if (shakeAmp <= 0) return;
-    shakeTime += frameTime;
-    shakeOffset(shakeTime, shakeAmp, sh.frequency, shake);
-    camera.position.x += shake.x;
-    camera.position.y += shake.y;
-    camera.position.z += shake.z;
-    camera.rotateZ(shake.x * sh.rollDeg * Math.PI / 180);
-    shakeAmp = decayShake(shakeAmp, sh.decay, frameTime);
   }
 
   /**
@@ -125,7 +104,7 @@ export function createCameraRig(slope, tuning, prefs) {
   function resize(w, h, layout) {
     width = w;
     height = h;
-    framing = layoutFraming(layout, tuning.camera);
+    framing = layoutFraming(layout, tuning.camMove);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -136,7 +115,7 @@ export function createCameraRig(slope, tuning, prefs) {
    */
   function toScreen(point) {
     projected.copy(point);
-    projected.y += tuning.camera.tapAimHeight;
+    projected.y += tuning.camMove.tapHeight;
     projected.project(camera);
     skierPoint.visible = projected.z < 1 && projected.z > -1;
     skierPoint.x = (projected.x + 1) / 2 * width;
@@ -158,10 +137,6 @@ export function createCameraRig(slope, tuning, prefs) {
       view = v;
       first = true;
     },
-    /** Start a shake of this size (metres); a bigger one replaces a smaller one. @param {number} amount */
-    kick(amount) {
-      if (amount > shakeAmp) shakeAmp = amount;
-    },
     toggleZoom() { zoom = zoom === 'far' ? 'near' : 'far'; },
     toScreen,
     /**
@@ -169,7 +144,7 @@ export function createCameraRig(slope, tuning, prefs) {
      * @param {number} x @param {number} y @param {THREE.Vector3} skierPos
      */
     tapHitsSkier(x, y, skierPos) {
-      return hitsSkier(x, y, toScreen(skierPos), tuning.camera.tapRadius);
+      return hitsSkier(x, y, toScreen(skierPos), tuning.camMove.tapRadius);
     },
   };
 }

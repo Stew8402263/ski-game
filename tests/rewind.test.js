@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { tuningDefaults } from '../src/config/tuning.js';
-import { createRewindHistory, playbackFrame } from '../src/skier/rewind.js';
-import { createSkierState } from '../src/skier/physics.js';
+import { createRewindHistory, playbackFrame } from '../src/motion/rewind.js';
+import { createSkierState } from '../src/motion/state.js';
 import { planeTerrain } from '../src/world/terrain-shape.js';
 
 const DT = 1 / 120;

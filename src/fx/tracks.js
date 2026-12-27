@@ -125,7 +125,7 @@ export function createTracks(scene, groundAt, grooves) {
 
   /**
    * @param {THREE.Vector3} at skier position (drawn, so it's smooth)
-   * @param {import('../skier/physics.js').SkierState} s
+   * @param {import('../motion/state.js').SkierState} s
    * @param {number} frameTime seconds
    * @param {boolean} active false during Rewind playback or a lift ride
    */

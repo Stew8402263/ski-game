@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { tuningDefaults } from '../src/config/tuning.js';
 import { createTerrainShape } from '../src/world/terrain-shape.js';
-import { createSkierState, stepSkier, noInput } from '../src/skier/physics.js';
+import { createSkierState } from '../src/motion/state.js';
+import { stepSkier } from '../src/motion/step.js';
+import { noInput } from '../src/motion/input.js';
 import { readAir } from '../src/tricks/air-gestures.js';
 import { countSpin, countTurns, nameSegment, tricksFrom, comboName } from '../src/tricks/naming.js';
 import { scoreJump, trickPoints, comboMultiplier } from '../src/tricks/scoring.js';
@@ -14,7 +16,7 @@ const T = tun();
 const k = T.tricks;
 
 /** @param {Partial<import('../src/tricks/air-gestures.js').AirInput>} i */
-const air = (i) => readAir({ lHeld: 0, rHeld: 0, lx: 0, ly: 0, rx: 0, ry: 0, ...i }, k);
+const air = (i) => readAir({ lHeld: 0, rHeld: 0, lx: 0, ly: 0, rx: 0, ry: 0, ...i }, T.rotate);
 const both = { lHeld: 1, rHeld: 1 };
 
 describe('air gestures', () => {
@@ -24,6 +26,9 @@ describe('air gestures', () => {
     expect(air({ ...both, ly: 1, ry: -1 }).cls).toBe('roll');
     expect(air({ ...both, lx: 1, rx: 1 })).toMatchObject({ cls: 'spin', yaw: 2 });
     expect(air({ rHeld: 1, rx: -1 })).toMatchObject({ cls: 'spin', yaw: -1 });
+    expect(air({ lHeld: 1 }).cls).toBe('spin'); // just holding one pole spins that way
+    expect(air({ lHeld: 1 }).yaw).toBeLessThan(0);
+    expect(air({ rHeld: 1 }).yaw).toBeGreaterThan(0);
   });
   it('mixes: cork, rodeo, misty and off-axis', () => {
     expect(air({ ...both, lx: 1, rx: 1, ly: 0.6 }).cls).toBe('cork');
@@ -119,10 +124,10 @@ const shape = createTerrainShape(T.slope, T.jumps);
 const large = /** @type {import('../src/world/kickers.js').Kicker} */ (shape.kickers.find((kk) => kk.name === 'large'));
 
 /**
- * @param {(s: import('../src/skier/physics.js').SkierState, turned: number) => Partial<import('../src/skier/physics.js').SkierInput>} control
+ * @param {(s: import('../src/motion/state.js').SkierState, turned: number) => Partial<import('../src/motion/input.js').SkierInput>} control
  *   thumbs in the air, given how far (degrees) the skier has turned so far
  * @param {number} [after] seconds to keep riding after landing, with `ground` input
- * @param {Partial<import('../src/skier/physics.js').SkierInput>} [ground]
+ * @param {Partial<import('../src/motion/input.js').SkierInput>} [ground]
  */
 function ride(control, after = 0, ground = {}) {
   const t = tun();

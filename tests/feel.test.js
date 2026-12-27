@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { speedLevel, puffCount, shakeStrength, decayShake, shakeOffset, landingLoudness } from '../src/fx/feel-math.js';
+import { speedLevel, puffCount, landingLoudness } from '../src/fx/feel-math.js';
 import { countUpValue } from '../src/ui/landing-popup.js';
 import { tuningDefaults, ranges } from '../src/config/tuning.js';
 
@@ -42,37 +42,6 @@ describe('landing puffs', () => {
   });
 });
 
-describe('camera shake', () => {
-  const sh = tuningDefaults.shake;
-  it('no shake for small landings, more for big ones, capped', () => {
-    expect(shakeStrength(0.3, false, sh)).toBe(0);
-    expect(shakeStrength(2, false, sh)).toBeGreaterThan(shakeStrength(1.2, false, sh));
-    expect(shakeStrength(100, false, sh)).toBe(sh.max);
-    expect(shakeStrength(0, true, sh)).toBe(sh.crash);
-  });
-  it('dies away and ends at zero', () => {
-    let a = 0.3;
-    const after = decayShake(a, sh.decay, 0.1);
-    expect(after).toBeLessThan(a);
-    expect(after).toBeCloseTo(0.3 * Math.exp(-sh.decay * 0.1));
-    for (let i = 0; i < 600; i++) a = decayShake(a, sh.decay, 1 / 60);
-    expect(a).toBe(0);
-  });
-  it('the decay does not depend on the frame rate', () => {
-    let a60 = 0.3, a120 = 0.3;
-    for (let i = 0; i < 30; i++) a60 = decayShake(a60, sh.decay, 1 / 60);
-    for (let i = 0; i < 60; i++) a120 = decayShake(a120, sh.decay, 1 / 120);
-    expect(a60).toBeCloseTo(a120, 6);
-  });
-  it('the wobble stays within the shake size', () => {
-    const out = { x: 0, y: 0, z: 0 };
-    for (let t = 0; t < 2; t += 0.01) {
-      shakeOffset(t, 0.2, sh.frequency, out);
-      for (const v of [out.x, out.y, out.z]) expect(Math.abs(v)).toBeLessThanOrEqual(0.2 + 1e-9);
-    }
-  });
-});
-
 describe('trick popups', () => {
   it('the score counts up from 0 to the total and stops there', () => {
     expect(countUpValue(120, 0, 0.4)).toBe(0);
@@ -85,7 +54,7 @@ describe('trick popups', () => {
 
 describe('effect switches', () => {
   it('every effect has an on/off switch in the panel, on by default', () => {
-    for (const path of ['lookSpray.enabled', 'tracks.enabled', 'puffs.enabled', 'shake.enabled', 'sound.enabled', 'popups.animate']) {
+    for (const path of ['lookSpray.enabled', 'tracks.enabled', 'puffs.enabled', 'sound.enabled', 'popups.animate']) {
       expect(ranges[path], path).toEqual([0, 1, 1, expect.any(String)]);
       const [g, k] = path.split('.');
       expect(/** @type {any} */ (tuningDefaults)[g][k]).toBe(1);

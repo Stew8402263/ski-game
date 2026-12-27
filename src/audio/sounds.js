@@ -89,7 +89,7 @@ export function createSounds(tuning) {
 
   /**
    * Follow the skier. Call once per drawn frame.
-   * @param {import('../skier/physics.js').SkierState} s
+   * @param {import('../motion/state.js').SkierState} s
    * @param {boolean} skiing false on a lift (no ski sounds)
    */
   function update(s, skiing) {
@@ -159,7 +159,7 @@ export function createSounds(tuning) {
     drop(now, 110, 45, 0.22, 0.9 * v); // the thud
   }
 
-  /** @param {number} strength 0..1 (an edge catch is smaller than a crash) */
+  /** @param {number} strength 0..1 */
   function crash(strength) {
     const t = tuning.sound;
     if (!ready() || t.enabled < 0.5 || !g) return;

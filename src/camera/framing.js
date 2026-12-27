@@ -83,16 +83,16 @@ export function slopeAlongDeg(groundAt, x, z, yaw, span) {
 /**
  * Extra metres of distance at high speed.
  * @param {number} speed m/s
- * @param {{ speedPullStart: number, speedPullPerMs: number, speedPullMax: number }} c
+ * @param {{ pullFrom: number, pullPerSpeed: number, pullMax: number }} c
  */
 export function speedPull(speed, c) {
-  return Math.min(c.speedPullMax, Math.max(0, speed - c.speedPullStart) * c.speedPullPerMs);
+  return Math.min(c.pullMax, Math.max(0, speed - c.pullFrom) * c.pullPerSpeed);
 }
 
 /**
  * Framing numbers for the live layout.
  * @param {import('../core/layout.js').LayoutName} layout
- * @param {typeof import('../config/tuning.js').tuning['camera']} c
+ * @param {typeof import('../config/tuning.js').tuning['camMove']} c
  * @returns {{ tall: boolean, distanceScale: number }}
  */
 export function layoutFraming(layout, c) {

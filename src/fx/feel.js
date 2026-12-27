@@ -1,11 +1,10 @@
-// Game feel director: watches the skier every physics step for touchdowns,
-// crashes and edge catches, and answers with landing puffs, camera shake and
-// sounds. Each frame it also lays ski tracks and updates the wind and ski
+// Game feel director: watches the skier every physics step for touchdowns
+// and crashes, and answers with landing puffs and sounds. Each frame it also lays ski tracks and updates the wind and ski
 // sounds. Every effect has its own on/off switch in the tuning panel.
 import { createTracks } from './tracks.js';
-import { puffCount, shakeStrength } from './feel-math.js';
+import { puffCount } from './feel-math.js';
 
-/** @typedef {import('../skier/physics.js').SkierState} SkierState */
+/** @typedef {import('../motion/state.js').SkierState} SkierState */
 
 /**
  * @param {object} o
@@ -14,18 +13,17 @@ import { puffCount, shakeStrength } from './feel-math.js';
  * @param {(x: number, z: number) => number} o.groundAt
  * @param {Parameters<typeof createTracks>[2]} o.grooves the ski tracks' material (look/snow.js)
  * @param {{ burst: (x: number, y: number, z: number, count: number, speed: number, scale: number, vx?: number, vz?: number) => void }} o.spray
- * @param {{ kick: (amount: number) => void }} o.camera
  * @param {ReturnType<typeof import('../audio/sounds.js').createSounds>} o.sounds
  */
 export function createFeel(o) {
-  const { tuning, spray, camera, sounds } = o;
+  const { tuning, spray, sounds } = o;
   const tracks = createTracks(o.scene, o.groundAt, o.grooves);
   let wasAirborne = false;
   let wasOnRail = false;
   let wasDown = false;
 
   /**
-   * Puffs, shake and a sound for a touchdown or crash.
+   * Puffs and a sound for a touchdown or crash.
    * @param {SkierState} s @param {number} airTime @param {boolean} crash
    */
   function impact(s, airTime, crash) {
@@ -33,10 +31,6 @@ export function createFeel(o) {
     if (p.enabled >= 0.5) {
       const n = puffCount(airTime, crash, p);
       if (n > 0) spray.burst(s.x, s.y, s.z, n, p.speed * (crash ? 1.2 : 0.7 + 0.3 * Math.min(2, airTime)), p.size, s.vx, s.vz);
-    }
-    if (tuning.shake.enabled >= 0.5) {
-      const amount = shakeStrength(airTime, crash, tuning.shake);
-      if (amount > 0) camera.kick(amount);
     }
     if (crash) sounds.crash(1);
     else if (airTime >= tuning.puffs.minAirTime) sounds.landing(airTime);
@@ -47,14 +41,10 @@ export function createFeel(o) {
    * @param {SkierState} s
    */
   function step(s) {
-    const crash = !!s.landed && s.landed.grade === 'Crash';
+    const crash = !!s.crash;
     const touchdown = (wasAirborne && !s.airborne && s.rail < 0) || (!!s.landed && !crash);
-    if (touchdown || crash || s.hitTree) {
-      impact(s, s.airTime, crash || s.hitTree);
-    } else if (s.edgeCaught) {
-      if (tuning.puffs.enabled >= 0.5) spray.burst(s.x, s.y, s.z, Math.round(tuning.puffs.crashCount * 0.6), tuning.puffs.speed, tuning.puffs.size, s.vx, s.vz);
-      if (tuning.shake.enabled >= 0.5) camera.kick(tuning.shake.crash * 0.5);
-      sounds.crash(0.6);
+    if (touchdown || crash) {
+      impact(s, s.airTime, crash);
     } else if (wasAirborne && s.rail >= 0 && !wasOnRail) {
       sounds.landing(0.2); // a light tap landing on a rail or box
     }

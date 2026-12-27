@@ -210,7 +210,7 @@ export function createPlume(scene, tuning, heightAt) {
         if (falls[i]) {
           const drag = Math.exp(-2.5 * dt);
           vel[i * 3] *= drag; vel[i * 3 + 2] *= drag;
-          vel[i * 3 + 1] -= tuning.physics.gravity * 0.6 * dt;
+          vel[i * 3 + 1] -= tuning.sim.gravity * 0.6 * dt;
         }
         pos.setXYZ(i, pos.getX(i) + vel[i * 3] * dt, pos.getY(i) + vel[i * 3 + 1] * dt, pos.getZ(i) + vel[i * 3 + 2] * dt);
       }
@@ -220,7 +220,7 @@ export function createPlume(scene, tuning, heightAt) {
         if (c.left > 0) {
           const rest = heightAt(c.p.x, c.p.z) + c.size * 0.2;
           if (c.p.y > rest || c.v.y > 0) {
-            c.v.y -= tuning.physics.gravity * dt;
+            c.v.y -= tuning.sim.gravity * dt;
             c.p.addScaledVector(c.v, dt);
             const snow = heightAt(c.p.x, c.p.z) + c.size * 0.2;
             if (c.p.y <= snow) { c.p.y = snow; c.v.set(0, 0, 0); }

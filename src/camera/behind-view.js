@@ -1,6 +1,6 @@
-// Mountain view (the default, GMA-style): high up, looking steeply down at
-// the skier (the angle is measured from the snow), who sits centred and below the middle of the screen. The rig
-// turns it lazily with your direction of travel and pulls it back at speed.
+// The view from behind (the default): high up behind the skier, looking
+// steeply down the hill, so they travel up the screen. The rig turns it
+// slowly with the general direction of travel.
 import { orbitOffset, aimTilt } from './framing.js';
 
 /**
@@ -8,7 +8,7 @@ import { orbitOffset, aimTilt } from './framing.js';
  * @property {import('three').Vector3} focus smoothed skier position
  * @property {number} yaw smoothed travel direction, radians
  * @property {number} scale zoom × layout distance scale
- * @property {number} pull extra metres from speed (Mountain view only)
+ * @property {number} pull extra metres from speed and big air
  * @property {number} slopeDeg how steeply the snow drops away ahead, degrees (smoothed)
  * @property {boolean} tall tall screen (upright) or wide (sideways)
  * @property {(x: number, z: number) => number} groundAt snow height
@@ -24,10 +24,11 @@ import { orbitOffset, aimTilt } from './framing.js';
 
 /**
  * @param {PoseInput} p
- * @param {typeof import('../config/tuning.js').tuning['mountainView']} c
+ * @param {typeof import('../config/tuning.js').tuning['camBehind']} c
+ * @param {number} aimHeight metres above the skier's feet
  * @param {Pose} out
  */
-export function mountainPose(p, c, out) {
+export function behindPose(p, c, aimHeight, out) {
   const fov = p.tall ? c.fovTall : c.fovWide;
   // The look-down angle is measured from the snow, like GMA's, so steep and
   // gentle slopes look the same; never past straight down.
@@ -35,8 +36,8 @@ export function mountainPose(p, c, out) {
   const o = orbitOffset(p.yaw, pitch, c.distance * p.scale + p.pull);
   out.position.set(p.focus.x + o.x, p.focus.y + o.y, p.focus.z + o.z);
   out.look.copy(p.focus);
-  out.look.y += c.aimHeight;
-  out.tilt = aimTilt(p.tall ? c.skierScreenTall : c.skierScreenWide, fov);
+  out.look.y += aimHeight;
+  out.tilt = aimTilt(p.tall ? c.skierTall : c.skierWide, fov);
   out.fov = fov;
   return out;
 }

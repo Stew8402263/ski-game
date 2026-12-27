@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import {
   smoothFactor, followAngle, travelYaw, slopeAlongDeg, orbitOffset, aimTilt, speedPull, layoutFraming, hitsSkier,
 } from '../src/camera/framing.js';
-import { mountainPose } from '../src/camera/mountain-view.js';
-import { chasePose } from '../src/camera/chase-view.js';
+import { behindPose } from '../src/camera/behind-view.js';
+import { frontPose } from '../src/camera/front-view.js';
 import { loadCameraPrefs, saveCameraPrefs } from '../src/camera/camera-prefs.js';
 import { tuning } from '../src/config/tuning.js';
 
@@ -22,13 +22,13 @@ describe('smooth following', () => {
     // a tiny step from 170° toward -170° goes up past 170°, not down through 0°
     expect(followAngle(deg(170), deg(-170), 1, 0.01)).toBeGreaterThan(deg(170));
   });
-  it('Mountain view swings only part way through quick linked turns, like GMA', () => {
+  it('the camera swings only part way through quick linked turns, like GMA', () => {
     // Skier swings ±30° every 1.1 s; GMA's camera swings about 40% as far.
     let yaw = 0, peak = 0;
     const dt = 1 / 120;
     for (let t = 0; t < 20; t += dt) {
       const travel = deg(30) * Math.sign(Math.sin((Math.PI * t) / 1.1));
-      yaw = followAngle(yaw, travel, tuning.mountainView.turnFollowRate, dt);
+      yaw = followAngle(yaw, travel, tuning.camMove.turnRate, dt);
       if (t > 10) peak = Math.max(peak, Math.abs(yaw));
     }
     const ratio = peak / deg(30);
@@ -47,7 +47,7 @@ describe('travel direction', () => {
   });
 });
 
-describe('Mountain view placement', () => {
+describe('the view from behind', () => {
   it('sits at the set angle and distance behind the travel direction', () => {
     const o = orbitOffset(0, 60, 24);
     expect(Math.hypot(o.x, o.y, o.z)).toBeCloseTo(24);
@@ -57,17 +57,17 @@ describe('Mountain view placement', () => {
   });
   it('puts the skier at the chosen height on screen', () => {
     for (const layout of /** @type {const} */ (['outer-upright', 'inner-upright', 'inner-sideways'])) {
-      const framing = layoutFraming(layout, tuning.camera);
+      const framing = layoutFraming(layout, tuning.camMove);
       const focus = new THREE.Vector3(5, 100, -40);
       const pose = { position: new THREE.Vector3(), look: new THREE.Vector3(), tilt: 0, fov: 0 };
-      mountainPose({ focus, yaw: 0.4, scale: 1, pull: 0, slopeDeg: 0, tall: framing.tall, groundAt: () => 0 }, tuning.mountainView, pose);
+      behindPose({ focus, yaw: 0.4, scale: 1, pull: 0, slopeDeg: 0, tall: framing.tall, groundAt: () => 0 }, tuning.camBehind, tuning.camMove.aimHeight, pose);
       const cam = new THREE.PerspectiveCamera(pose.fov, framing.tall ? 0.7 : 1.3, 0.1, 1000);
       cam.position.copy(pose.position);
       cam.lookAt(pose.look);
       cam.rotateX(pose.tilt);
       cam.updateMatrixWorld();
       const p = pose.look.clone().project(cam);
-      const want = framing.tall ? tuning.mountainView.skierScreenTall : tuning.mountainView.skierScreenWide;
+      const want = framing.tall ? tuning.camBehind.skierTall : tuning.camBehind.skierWide;
       expect((1 - p.y) / 2).toBeCloseTo(want, 5);
       expect(p.x).toBeCloseTo(0, 5);
     }
@@ -78,14 +78,13 @@ describe('Mountain view placement', () => {
   });
 });
 
-describe('Chase view placement', () => {
-  it('sits behind and above, looking ahead', () => {
+describe('the view from in front', () => {
+  it('sits downhill of the skier and above, looking back up at them', () => {
     const pose = { position: new THREE.Vector3(), look: new THREE.Vector3(), tilt: 0, fov: 0 };
-    chasePose({ focus: new THREE.Vector3(0, 10, 0), yaw: 0, scale: 1, pull: 0, slopeDeg: 0, tall: true, groundAt: () => 0 }, tuning.chaseView, pose);
-    expect(pose.position.z).toBeCloseTo(tuning.chaseView.behind);
-    expect(pose.position.y).toBeCloseTo(10 + tuning.chaseView.above);
-    expect(pose.look.z).toBeCloseTo(-tuning.chaseView.lookAhead);
-    expect(pose.fov).toBe(tuning.chaseView.fovTall);
+    frontPose({ focus: new THREE.Vector3(0, 10, 0), yaw: 0, scale: 1, pull: 0, slopeDeg: 20, tall: true, groundAt: () => 0 }, tuning.camFront, tuning.camMove.aimHeight, pose);
+    expect(pose.position.z).toBeLessThan(-5); // travel is -z
+    expect(pose.position.y).toBeGreaterThan(15);
+    expect(pose.fov).toBe(tuning.camFront.fovTall);
   });
 });
 
@@ -99,19 +98,19 @@ describe('slope-relative angle', () => {
   });
   it('adds the slope to the look-down angle, capped', () => {
     const pose = { position: new THREE.Vector3(), look: new THREE.Vector3(), tilt: 0, fov: 0 };
-    const c = tuning.mountainView;
+    const c = tuning.camBehind, aim = tuning.camMove.aimHeight;
     const focus = new THREE.Vector3();
-    mountainPose({ focus, yaw: 0, scale: 1, pull: 0, slopeDeg: 20, tall: true, groundAt: () => 0 }, c, pose);
-    const d = pose.position.clone().sub(pose.look.clone().setY(pose.look.y - c.aimHeight));
+    behindPose({ focus, yaw: 0, scale: 1, pull: 0, slopeDeg: 20, tall: true, groundAt: () => 0 }, c, aim, pose);
+    const d = pose.position.clone().sub(pose.look.clone().setY(pose.look.y - aim));
     expect(Math.atan2(d.y, Math.hypot(d.x, d.z))).toBeCloseTo(deg(Math.min(c.maxPitchDeg, c.pitchDeg + 20)));
-    mountainPose({ focus, yaw: 0, scale: 1, pull: 0, slopeDeg: 60, tall: true, groundAt: () => 0 }, c, pose);
+    behindPose({ focus, yaw: 0, scale: 1, pull: 0, slopeDeg: 60, tall: true, groundAt: () => 0 }, c, aim, pose);
     const e = pose.position.clone().sub(focus);
     expect(Math.atan2(e.y, Math.hypot(e.x, e.z))).toBeCloseTo(deg(c.maxPitchDeg));
   });
 });
 
 describe('speed pull-back', () => {
-  const c = { speedPullStart: 12, speedPullPerMs: 0.5, speedPullMax: 8 };
+  const c = { pullFrom: 12, pullPerSpeed: 0.5, pullMax: 8 };
   it('starts above the set speed and is capped', () => {
     expect(speedPull(10, c)).toBe(0);
     expect(speedPull(16, c)).toBeCloseTo(2);
@@ -121,7 +120,7 @@ describe('speed pull-back', () => {
 
 describe('layout framing', () => {
   it('uses each layout\'s own numbers', () => {
-    const c = { ...tuning.camera, scaleOuterUpright: 1.1, scaleInnerUpright: 1.2, scaleInnerSideways: 1.3 };
+    const c = { ...tuning.camMove, scaleOuterUpright: 1.1, scaleInnerUpright: 1.2, scaleInnerSideways: 1.3 };
     expect(layoutFraming('outer-upright', c)).toEqual({ tall: true, distanceScale: 1.1 });
     expect(layoutFraming('inner-upright', c)).toEqual({ tall: true, distanceScale: 1.2 });
     expect(layoutFraming('inner-sideways', c)).toEqual({ tall: false, distanceScale: 1.3 });
@@ -143,20 +142,22 @@ describe('camera prefs', () => {
     const m = {};
     return /** @type {any} */ ({ getItem: (/** @type {string} */ k) => m[k] ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => { m[k] = v; } });
   };
-  it('defaults to Mountain view, far zoom', () => {
-    expect(loadCameraPrefs(memory())).toEqual({ view: 'mountain', zoom: 'far' });
-    expect(loadCameraPrefs(null)).toEqual({ view: 'mountain', zoom: 'far' });
+  it('defaults to the view from behind, far zoom', () => {
+    expect(loadCameraPrefs(memory())).toEqual({ view: 'behind', zoom: 'far' });
+    expect(loadCameraPrefs(null)).toEqual({ view: 'behind', zoom: 'far' });
   });
   it('remembers both choices', () => {
     const s = memory();
-    saveCameraPrefs({ view: 'chase', zoom: 'near' }, s);
-    expect(loadCameraPrefs(s)).toEqual({ view: 'chase', zoom: 'near' });
+    saveCameraPrefs({ view: 'front', zoom: 'near' }, s);
+    expect(loadCameraPrefs(s)).toEqual({ view: 'front', zoom: 'near' });
   });
   it('ignores broken saves', () => {
     const s = memory();
     s.setItem('ski-game-camera', '{not json');
-    expect(loadCameraPrefs(s)).toEqual({ view: 'mountain', zoom: 'far' });
+    expect(loadCameraPrefs(s)).toEqual({ view: 'behind', zoom: 'far' });
     s.setItem('ski-game-camera', '{"view":"drone","zoom":7}');
-    expect(loadCameraPrefs(s)).toEqual({ view: 'mountain', zoom: 'far' });
+    expect(loadCameraPrefs(s)).toEqual({ view: 'behind', zoom: 'far' });
+    s.setItem('ski-game-camera', '{"view":"chase","zoom":"near"}'); // from before version 0.20.0
+    expect(loadCameraPrefs(s)).toEqual({ view: 'behind', zoom: 'near' });
   });
 });

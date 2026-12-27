@@ -1,9 +1,11 @@
 // The skier: physics state plus the figure (look/skier-figure.js)
 // that leans into turns, twists the skis when braking, flies off jumps,
-// wobbles after a Sketchy landing, tumbles in a crash and tips over after an
-// edge catch. Drawing blends between the last two physics steps.
+// wobbles after a Sketchy landing and tumbles in a crash. Drawing blends
+// between the last two physics steps. FIRST SIMPLE VERSION (Phase 1).
 import * as THREE from 'three';
-import { createSkierState, stepSkier, noInput } from './physics.js';
+import { createSkierState } from '../motion/state.js';
+import { stepSkier } from '../motion/step.js';
+import { noInput } from '../motion/input.js';
 import { castsShadow } from '../world/look/parts.js';
 
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
@@ -14,20 +16,18 @@ const smoothstep = (v) => v * v * (3 - 2 * v);
 
 /**
  * @param {THREE.Scene} scene
- * @param {{ shape: import('../world/slope.js').WorldShape, start: { x: number, z: number, heading: number }, keepInside: (s: import('./physics.js').SkierState) => boolean }} slope
+ * @param {{ shape: import('../world/slope.js').WorldShape, start: { x: number, z: number, heading: number }, keepInside: (s: import('../motion/state.js').SkierState) => boolean }} slope
  *   the world (test slope or the mountain)
  * @param {Tuning} tuning
  * @param {{ body: THREE.Mesh, head: THREE.Mesh, skis: THREE.Mesh, headAt: THREE.Vector3 }} model the figure; `headAt` is where the head turns
  */
 export function createSkier(scene, slope, tuning, model) {
-  const t = tuning.skier;
+  const t = tuning.body;
   const mesh = new THREE.Group();
   const turn = new THREE.Group(); // swings round when switching back to forwards
   mesh.add(turn);
-  const tumble = new THREE.Group(); // cartwheels in a crash
-  turn.add(tumble);
   const lean = new THREE.Group(); // tilts the body and skis into turns
-  tumble.add(lean);
+  turn.add(lean);
   // The figure: body, head (turns to look back riding switch) and skis
   // (twist for shifties and braking).
   lean.add(model.body);
@@ -56,7 +56,7 @@ export function createSkier(scene, slope, tuning, model) {
   const input = noInput();
   let state = startState();
   function startState() {
-    const st = createSkierState(slope.shape, slope.start.x, slope.start.z, tuning.speed.restartSpeed);
+    const st = createSkierState(slope.shape, slope.start.x, slope.start.z, tuning.sim.startSpeed);
     st.heading = slope.start.heading;
     return st;
   }
@@ -67,8 +67,6 @@ export function createSkier(scene, slope, tuning, model) {
   let shiftyAngle = 0;
   let pressTilt = 0;
   let leanAngle = 0;
-  let fallTilt = 0;
-  let spin = 0;
   let clock = 0;
 
   function backToTop() {
@@ -79,7 +77,7 @@ export function createSkier(scene, slope, tuning, model) {
   function savePrev() {
     prev.x = state.x; prev.y = state.y; prev.z = state.z; prev.heading = state.heading;
     prev.ux = state.ux; prev.uy = state.uy; prev.uz = state.uz;
-    prev.airborne = state.airborne;
+    prev.airborne = state.airborne || state.crashed;
     prevQ.set(state.qx, state.qy, state.qz, state.qw);
   }
 
@@ -87,28 +85,27 @@ export function createSkier(scene, slope, tuning, model) {
   function settle() {
     savePrev();
     leanAngle = 0;
-    fallTilt = state.fallTimer > 0 ? Math.PI / 2 : 0;
-    spin = 0;
     headTurn = state.switch ? THREE.MathUtils.degToRad(t.headTurnDeg) : 0;
   }
 
   /**
    * Shows the skier exactly as a saved snapshot (Rewind). Physics carries on from here.
-   * @param {import('./physics.js').SkierState} snap
+   * @param {import('../motion/state.js').SkierState} snap
    * @param {boolean} [jump] true to cut straight there; false glides from the last pose
    */
   function restore(snap, jump = false) {
     savePrev();
     Object.assign(state, snap);
     state.landed = null;
-    state.edgeCaught = false;
+    state.crash = null;
+    state.takeoff = null;
     if (jump) settle();
   }
 
   /**
    * One physics step with the given controls.
    * @param {number} dt
-   * @param {import('./physics.js').SkierInput} controls
+   * @param {import('../motion/input.js').SkierInput} controls
    */
   function step(dt, controls) {
     savePrev();
@@ -137,7 +134,7 @@ export function createSkier(scene, slope, tuning, model) {
     mesh.position.set(x, prev.y + (state.y - prev.y) * alpha, z);
 
     // Stand on the snow (or fly tilted like it), facing along the skis.
-    if (state.airborne || prev.uy !== state.uy) {
+    if (state.airborne || state.crashed || prev.uy !== state.uy) {
       up.set(prev.ux + (state.ux - prev.ux) * alpha, prev.uy + (state.uy - prev.uy) * alpha,
         prev.uz + (state.uz - prev.uz) * alpha).normalize();
     } else {
@@ -148,7 +145,7 @@ export function createSkier(scene, slope, tuning, model) {
     fwd.addScaledVector(up, -fwd.dot(up)).normalize();
     side.crossVectors(fwd, up).normalize();
     // Three.js models face -z; columns are the model's x, y, z axes.
-    if (state.airborne && prev.airborne) {
+    if ((state.airborne || state.crashed) && prev.airborne) {
       // Flying: the full 3D orientation, so flips, rolls and corks show.
       nowQ.set(state.qx, state.qy, state.qz, state.qw);
       mesh.quaternion.slerpQuaternions(prevQ, nowQ, alpha);
@@ -157,32 +154,22 @@ export function createSkier(scene, slope, tuning, model) {
       mesh.quaternion.setFromRotationMatrix(basis);
     }
 
-    // Lean into turns (by sideways pull = speed × turn rate) and tip over when fallen.
+    // Lean into turns (by sideways pull = speed × turn rate).
     const k = 1 - Math.exp(-t.leanRate * frameTime);
     const maxLean = THREE.MathUtils.degToRad(t.maxLeanDeg);
     const wantLean = THREE.MathUtils.clamp(-state.turnRate * state.speed * t.leanFactor, -maxLean, maxLean);
     leanAngle += (wantLean - leanAngle) * k;
-    fallTilt += ((state.fallTimer > 0 ? Math.PI / 2 : 0) - fallTilt) * k;
     // Sketchy landing: rock side to side, fading out.
     clock += frameTime;
     let wobble = 0;
-    if (state.wobble > 0 && tuning.landing.wobbleTime > 0) {
-      wobble = THREE.MathUtils.degToRad(t.wobbleDeg) * (state.wobble / tuning.landing.wobbleTime) *
+    if (state.wobble > 0 && tuning.land.wobbleTime > 0) {
+      wobble = THREE.MathUtils.degToRad(t.wobbleDeg) * (state.wobble / tuning.land.wobbleTime) *
         Math.sin(clock * t.wobbleRate * Math.PI * 2);
     }
     // On a rail or box: lean with your balance.
-    const railLean = state.rail >= 0 ? state.railBalance * THREE.MathUtils.degToRad(tuning.rails.leanDeg) : 0;
-    lean.rotation.z = leanAngle + fallTilt + wobble - railLean;
-    // Crash: cartwheel forward with the speed, then settle back to a whole turn.
-    if (state.crashed && state.fallTimer > 0 && state.speed > 1) {
-      spin += state.speed * t.tumbleSpin * Math.PI * 2 * frameTime;
-    } else {
-      const rest = Math.round(spin / (Math.PI * 2)) * Math.PI * 2;
-      spin += (rest - spin) * k;
-      if (Math.abs(rest - spin) < 1e-3) spin = 0;
-    }
-    tumble.position.y = Math.abs(Math.sin(spin / 2)) * t.bodyLength * 0.5;
-    tumble.rotation.x = -spin;
+    const railLean = state.rail >= 0 ? state.railBalance * THREE.MathUtils.degToRad(tuning.bars.leanDeg) : 0;
+    lean.rotation.z = leanAngle + wobble - railLean;
+    skis.visible = !state.skisOff;
 
     // Shadow: on the snow below, fading and shrinking the higher you fly.
     const ground = slope.shape.heightAt(x, z);
@@ -195,7 +182,7 @@ export function createSkier(scene, slope, tuning, model) {
     shadow.scale.setScalar(t.shadowSize * (0.6 + 0.4 / (1 + height * t.shadowFade)));
     /** @type {THREE.MeshBasicMaterial} */ (shadow.material).opacity = t.shadowOpacity * fade;
     // Switch: look back over the shoulder. Shifty: twist the skis. Press: tip the skis.
-    const kt = tuning.tricks;
+    const kt = tuning.rotate;
     headTurn += ((state.switch ? THREE.MathUtils.degToRad(t.headTurnDeg) : 0) - headTurn) * k;
     head.rotation.y = headTurn;
     shiftyAngle += ((state.shifty > 0 ? THREE.MathUtils.degToRad(kt.shiftyDeg) : 0) - shiftyAngle) * k;
@@ -204,7 +191,7 @@ export function createSkier(scene, slope, tuning, model) {
     // Switching back to forwards: swing round from facing backwards.
     const sb = kt.switchBackTime > 0 ? Math.min(1, state.switchBack / kt.switchBackTime) : 1;
     turn.rotation.y = Math.PI * (1 - smoothstep(sb));
-    skis.rotation.y = shiftyAngle - state.brake * THREE.MathUtils.degToRad(t.brakeTwistDeg) * Math.sign(state.turnRate || 1);
+    skis.rotation.y = shiftyAngle - state.brake * THREE.MathUtils.degToRad(tuning.brake.skiAngle) * Math.sign(state.turnRate || 1);
   }
 
   /**
