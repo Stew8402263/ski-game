@@ -4,7 +4,7 @@
 // where they cross. Nothing is kept from the frame before, so nothing can go
 // wrong in it; when nothing has changed it isn't drawn again.
 import * as THREE from 'three';
-import { createStrips, PIECES, SIZES } from './strips.js';
+import { CHUNK, CHUNKS, createStrips, PIECES, SIZES } from './strips.js';
 import { bermLeft, grooveLeft, shapeGlsl } from './shape.js';
 import { PRESS_SIZE, PRESS_SPAN, PRESS_TEXEL, pressCorner } from './press.js';
 
@@ -12,19 +12,21 @@ import { PRESS_SIZE, PRESS_SPAN, PRESS_TEXEL, pressCorner } from './press.js';
 const FADE_STEP = 0.2;
 
 const vertexShader = /* glsl */ `
-  attribute vec4 place, shape; attribute vec2 ridge;
-  uniform vec2 uCorner, uSink; uniform float uTime, uLife, uFadeStart;
-  varying float vAcross; varying vec2 vRidge; varying vec4 vShape;
+  attribute vec4 place, shape; attribute vec3 ridge;
+  uniform vec2 uCorner, uOldest; uniform float uTime, uLife, uBermLife;
+  varying float vAcross; varying vec3 vRidge; varying vec4 vShape;
   void main() {
     float age = (uTime - place.w) / uLife;
     vAcross = place.z;
     vRidge = ridge;
-    vShape = shape * vec4(1.0, 1.0 - smoothstep(uFadeStart, 1.0, age), vec2(1.0 - smoothstep(uSink.x, uSink.y, age)));
+    // The groove fades like the ribbon further away (look/snow.js), the berms sooner.
+    float left = clamp(1.0 - age, 0.0, 1.0) * clamp(1.0 - age * age, 0.0, 1.0) * smoothstep(uOldest.x, uOldest.y, place.w);
+    vShape = shape * vec4(1.0, left, vec2(left * (1.0 - smoothstep(0.0, uBermLife, age))));
     gl_Position = vec4((place.xy - uCorner) * ${(2 / PRESS_SPAN).toFixed(8)} - 1.0, 0.0, 1.0);
   }`;
 const fragmentShader = /* glsl */ `
-  uniform vec2 uCorner; uniform float uWall, uBermWidth, uRough, uCrumb, uRidgeWidth, uRidgeUp;
-  varying float vAcross; varying vec2 vRidge; varying vec4 vShape;
+  uniform vec2 uCorner; uniform float uWall, uBermWidth, uRough, uCrumb, uRidgeWidth, uRidgeUp, uSoft;
+  varying float vAcross; varying vec3 vRidge; varying vec4 vShape;
   ${shapeGlsl}
   float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float crumbs(vec2 p) {
@@ -35,12 +37,13 @@ const fragmentShader = /* glsl */ `
     // The crumbs belong to the place in the world, so they stay put as the map moves.
     vec2 wp = uCorner + gl_FragCoord.xy * ${PRESS_TEXEL.toFixed(6)};
     float n = crumbs(wp / uCrumb) * uRough, m = crumbs(wp / uCrumb * 0.61 + 37.0) * uRough;
+    float soft = 1.0 + vRidge.z * uSoft; // powder
     float share = smoothstep(0.0, 1.0, vRidge.y), scrape = 1.0 - vRidge.x; // soft ends; how flat the skis scraped it
     float d = abs(vAcross), h = vShape.x * mix(1.0 - 0.45 * scrape, 1.0, share) + 0.06 * n;
     float middle = ridgeAcross(d, uRidgeWidth) * vRidge.x * (1.0 - 0.6 * n * n);
-    float groove = share * vShape.y * grooveAcross(d, h, uWall) * (1.0 - middle) * (1.0 - 1.2 * scrape * m * m);
+    float groove = share * vShape.y * grooveAcross(d, h, uWall * soft) * (1.0 - middle) * (1.0 - 1.2 * scrape * m * m);
     float side = vAcross < 0.0 ? vShape.z : vShape.w;
-    float berm = share * max(bermAcross(d, h, uBermWidth) * side, middle * uRidgeUp * max(vShape.z, vShape.w)) * (1.0 + 0.7 * m);
+    float berm = share * max(bermAcross(d, h, uBermWidth * soft) * side, middle * uRidgeUp * max(vShape.z, vShape.w)) * (1.0 + 0.7 * m);
     gl_FragColor = vec4(clamp(vec2(groove, berm), 0.0, 1.0), 0.0, 1.0);
   }`;
 
@@ -64,13 +67,12 @@ export function createCarve(o) {
     geo.setAttribute(name, list);
     return list;
   });
-  // Twice round the ring, so any run of pieces is one draw.
-  const index = new Uint16Array(PIECES * 2 * 6);
-  for (let i = 0; i < PIECES * 2; i++) index.set([0, 1, 2, 2, 1, 3].map((v) => v + (i % PIECES) * 4), i * 6);
-  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  // Which pieces to draw: whole chunks, written again only when others come near.
+  const index = new THREE.BufferAttribute(new Uint16Array(PIECES * 6), 1).setUsage(THREE.DynamicDrawUsage);
+  geo.setIndex(index);
   const u = {
-    uCorner: { value: new THREE.Vector2() }, uTime: { value: 0 }, uLife: { value: 1 }, uFadeStart: { value: 0 }, uSink: { value: new THREE.Vector2(0, 1) },
-    uWall: { value: 0.1 }, uBermWidth: { value: 0.3 }, uRough: { value: 0 }, uCrumb: { value: 0.3 }, uRidgeWidth: { value: 0.3 }, uRidgeUp: { value: 0 },
+    uCorner: { value: new THREE.Vector2() }, uTime: { value: 0 }, uLife: { value: 1 }, uBermLife: { value: 1 }, uOldest: { value: new THREE.Vector2(-2, -1) },
+    uWall: { value: 0.1 }, uBermWidth: { value: 0.3 }, uRough: { value: 0 }, uCrumb: { value: 0.3 }, uRidgeWidth: { value: 0.3 }, uRidgeUp: { value: 0 }, uSoft: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms: u, vertexShader, fragmentShader, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
@@ -89,8 +91,8 @@ export function createCarve(o) {
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   });
   /** @type {THREE.WebGLRenderTarget | null} */ let target = null;
-  let ready = false, drawnAt = -1, drawnVersion = -1;
-  const run = { start: 0, count: 0 }, changes = { start: 0, count: 0 };
+  let listing = -1, ready = false, drawnAt = -1, drawnVersion = -1;
+  const run = { chunks: new Uint16Array(CHUNKS), count: 0, pieces: 0 }, listed = new Uint16Array(CHUNKS), changes = { start: 0, count: 0 };
   const cost = { draws: 0, tris: 0 };
   /** Where the map was last asked for. */
   const middle = { x: 0, z: 0 };
@@ -105,6 +107,23 @@ export function createCarve(o) {
       if (changes.count > first) list.addUpdateRange(0, (changes.count - first) * corner);
       list.needsUpdate = true;
     }
+  }
+
+  /** Lists the chunks' pieces for drawing. */
+  function list() {
+    let same = listing === run.count;
+    for (let i = 0; same && i < run.count; i++) same = listed[i] === run.chunks[i];
+    if (same) return;
+    listed.set(run.chunks); listing = run.count;
+    const a = index.array;
+    let k = 0;
+    for (let i = 0; i < run.count; i++) for (let p = 0; p < CHUNK; p++) {
+      const v = (run.chunks[i] * CHUNK + p) * 4; // corners: 0 = old left, 1 = old right, 2 = new left, 3 = new right
+      a[k++] = v; a[k++] = v + 1; a[k++] = v + 2; a[k++] = v + 2; a[k++] = v + 1; a[k++] = v + 3;
+    }
+    index.clearUpdateRanges();
+    index.addUpdateRange(0, k);
+    index.needsUpdate = true;
   }
 
   /** @param {THREE.WebGLRenderTarget} into */
@@ -124,8 +143,8 @@ export function createCarve(o) {
 
   function settings() {
     u.uLife.value = tuning.tracks.fadeTime;
-    u.uFadeStart.value = C.fadeStart;
-    u.uSink.value.set(Math.min(C.fadeStart, C.bermLife) * 0.6, C.bermLife);
+    u.uBermLife.value = C.bermLife; u.uSoft.value = C.powderSoft;
+    strips.oldestFade(u.uOldest.value);
     u.uWall.value = C.wall; u.uBermWidth.value = C.bermWidth;
     u.uRough.value = C.rough; u.uCrumb.value = C.roughSize;
     u.uRidgeWidth.value = C.ridgeWidth; u.uRidgeUp.value = C.ridge;
@@ -168,13 +187,14 @@ export function createCarve(o) {
       map.set(x, z, 1 / PRESS_SPAN, 1);
       if (same) return;
       upload();
+      list();
       settings();
       u.uCorner.value.set(x, z);
       u.uTime.value = drawnAt = time;
       drawnVersion = strips.version;
-      geo.setDrawRange(run.start * 6, run.count * 6);
+      geo.setDrawRange(0, run.pieces * 6);
       draw(target);
-      cost.draws = 1; cost.tris = run.count * 2;
+      cost.draws = 1; cost.tris = run.pieces * 2;
     },
     /** Adds this frame's drawing to three.js's counters, which the picture's own passes start from nothing: call it after they're done. */
     count() {
@@ -183,7 +203,7 @@ export function createCarve(o) {
     },
     /** For the checks: what the last frame cost, the map and where its middle is, the pieces, and what's left at an age. */
     cost, press, at: middle, strips, get target() { return target; }, able,
-    left: (/** @type {number} */ age) => [grooveLeft(age, C), bermLeft(age, C)],
+    left: (/** @type {number} */ age) => [grooveLeft(age), bermLeft(age, C)],
     dispose() {
       renderer.domElement.removeEventListener('webglcontextrestored', onBack);
       rest();

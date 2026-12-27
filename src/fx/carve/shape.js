@@ -6,8 +6,13 @@
 // The pair is one shape, not two on top of each other: a ridge narrower than
 // the map's points would come out as a dotted line, so between the grooves it
 // gets lower instead of thinner.
+//
+// How wide the marks are and how far apart comes from track-math.js, as for
+// the ribbon that shows further away, so the two match where they meet.
+import { acrossAngle, markFor } from '../track-math.js';
 
 /** @typedef {typeof import('../../config/tuning-carve.js').carveTuning.carve} CarveTuning */
+/** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
 
 /**
  * What the skier is doing to the snow.
@@ -16,6 +21,10 @@
  * @property {number} smear how much the skis scrape sideways, 0 to 1
  * @property {number} push which side a skid pushes the snow to, -1 (left) to 1 (right)
  * @property {number} impact 1 = just landed hard, 0 = not
+ * @property {number} powder 0 = groomed, 1 = deep
+ * @property {number} fallen 1 = the body ploughs through the snow, 0 = on skis
+ * @property {number} width each ski's mark, metres
+ * @property {number} gap between the middles of the two, metres
  */
 
 /**
@@ -36,24 +45,36 @@ const smooth = (/** @type {number} */ a, /** @type {number} */ b, /** @type {num
 };
 
 /** @returns {Move} */
-export const stillMove = () => ({ carve: 0, smear: 0, push: 0, impact: 0 });
+export const stillMove = () => ({ carve: 0, smear: 0, push: 0, impact: 0, powder: 0, fallen: 0, width: 0, gap: 0 });
+const mark = { width: 0, gap: 0, strength: 0 };
+
+/** How much the skis scrape sideways, 0 to 1: what widens the mark in markFor. @param {{ slip: number, brake: number }} s @param {Pick<Tuning, 'tracks' | 'brake'>} tuning */
+function slideOf(s, { tracks: T, brake }) {
+  const across = acrossAngle(s, brake), rad = Math.PI / 180;
+  return Math.sin(across) * smooth(T.smearFromDeg * rad, T.smearFullDeg * rad, across);
+}
 
 /**
  * Reads the skier's state.
- * @param {Pick<import('../../motion/state.js').SkierState, 'turnRate' | 'sideSpeed' | 'brake' | 'fallTimer' | 'heading' | 'vx' | 'vz'>} s
+ * @param {Pick<import('../../motion/state.js').SkierState, 'edge' | 'slip' | 'skid' | 'brake' | 'powder' | 'heading' | 'vx' | 'vz'>} s
  * @param {number} drop how much lower the snow is on the skier's right than on their left, per metre
- * @param {CarveTuning} C @param {Move} out
+ * @param {number} dent extra width left from a landing, metres @param {boolean} fallen
+ * @param {Pick<Tuning, 'tracks' | 'brake' | 'carve'>} tuning @param {Move} out
  */
-export function readMove(s, drop, C, out) {
-  const speed = Math.hypot(s.vx, s.vz);
-  // How far the skis point from the way they go: hard turns slip by 20 to 30 degrees and still cut two grooves; more scrapes the snow flat.
-  const slip = speed > 0.3 ? s.sideSpeed / Math.max(speed, s.sideSpeed) : 0;
-  // Lying in the snow after a fall, the whole skier scrapes along.
-  out.smear = s.fallTimer > 0 ? 1 : Math.max(smooth(C.skidFrom, C.skidFull, slip), clamp01(s.brake));
-  out.carve = Math.min(1, Math.max(-1, s.turnRate / C.turnFull)) * clamp01(speed / C.speedFull) * (1 - out.smear);
+export function readMove(s, drop, dent, fallen, tuning, out) {
+  const T = tuning.tracks, C = tuning.carve;
+  markFor(s, T, tuning.brake, dent, mark);
+  out.width = fallen ? T.crashWidth : mark.width;
+  out.gap = fallen ? 0 : mark.gap;
+  out.smear = fallen ? 1 : slideOf(s, tuning);
+  out.carve = Math.min(1, Math.max(-1, s.edge / (C.edgeFullDeg * (Math.PI / 180)))) * (1 - out.smear);
+  out.impact = fallen ? 0 : clamp01(dent / Math.max(0.01, T.landWidth));
+  out.powder = s.powder;
+  out.fallen = fallen ? 1 : 0;
   // Skis turned right of the way they slide push the snow to the left (riding switch too). Snow also falls downhill.
+  const speed = Math.hypot(s.vx, s.vz);
   let side = 0;
-  if (speed > 0.3) {
+  if (speed > 0.3 && !fallen) {
     const hx = Math.sin(s.heading), hz = -Math.cos(s.heading), ahead = s.vx * hx + s.vz * hz;
     side = ((s.vx * hz - s.vz * hx) / speed) * (ahead < 0 ? -1 : 1);
   }
@@ -63,24 +84,17 @@ export function readMove(s, drop, C, out) {
 
 /** Moves `now` a share `k` of the way to `to`. @param {Move} now @param {Move} to @param {number} k */
 export function easeMove(now, to, k) {
-  now.carve = mix(now.carve, to.carve, k);
-  now.smear = mix(now.smear, to.smear, k);
-  now.push = mix(now.push, to.push, k);
-  now.impact = mix(now.impact, to.impact, k);
+  for (const key of /** @type {(keyof Move)[]} */ (Object.keys(now))) now[key] = mix(now[key], to[key], k);
 }
 
-/**
- * What the two skis press.
- * @param {Move} m @param {CarveTuning} C @param {number} gap metres between the skis' middles
- * @param {number} skidWidth how much a full skid widens a groove (m) @param {Press} out
- */
-export function skiPress(m, C, gap, skidWidth, out) {
+/** What the skis (or the skier) press. @param {Move} m @param {CarveTuning} C @param {Press} out */
+export function skiPress(m, C, out) {
   const hard = Math.abs(m.carve), outer = m.carve > 0 ? -1 : 1; // a turn to the right pushes to the left
-  out.half = (gap + C.width * (1 + hard * C.carveWiden) + m.smear * skidWidth + m.impact * C.landingWiden) / 2;
-  out.depth = clamp01(mix(mix(mix(C.straightDepth, 1, hard), C.skidDepth, m.smear), 1, m.impact));
-  // Wide apart the ridge stands as high as the snow; skis close together leave less of it.
-  const room = smooth(C.width * 0.6, C.width * 1.5, gap);
-  out.ridge = room * mix(1, C.carveRidge, Math.max(hard, m.impact)) * (1 - m.smear);
+  out.half = ((m.gap + m.width) / 2) * (1 + hard * C.carveWiden);
+  out.depth = clamp01(mix(mix(mix(mix(C.straightDepth, 1, hard), C.skidDepth, m.smear), C.fallDepth, m.fallen), 1, m.impact));
+  // Between two thin lines the snow stands as it was. Where the marks run together, powder slumps into a low ridge and a scrape leaves none.
+  const room = Math.max(smooth(0, 0.12, m.gap - m.width), m.powder * C.powderRidge);
+  out.ridge = room * mix(1, C.carveRidge, Math.max(hard * (1 - m.powder), m.impact)) * (1 - clamp01(m.smear * 1.5));
   const berm = mix(C.straightBerm, 1, Math.max(hard, m.smear, m.impact));
   const lean = Math.min(1, Math.max(-1, outer * hard + m.push * m.smear)) * C.outside;
   out.left = berm * (1 - Math.max(0, lean));
@@ -100,10 +114,10 @@ export const bermAcross = (d, half, width) => {
 /** How far from its middle a track with its berms reaches. @param {number} half @param {number} wall @param {number} bermWidth */
 export const reach = (half, wall, bermWidth) => half + Math.max(wall / 2, bermWidth);
 
-/** What's left of a groove at an age (0 = new, 1 = the end of its life). @param {number} age @param {CarveTuning} C */
-export const grooveLeft = (age, C) => 1 - smooth(C.fadeStart, 1, age);
+/** What's left of a groove at an age (0 = new, 1 = the end of its life): the same as the ribbon's (look/snow.js). @param {number} age */
+export const grooveLeft = (age) => clamp01(1 - age) * clamp01(1 - age * age);
 /** And of its berms, which sink sooner. @param {number} age @param {CarveTuning} C */
-export const bermLeft = (age, C) => 1 - smooth(Math.min(C.fadeStart, C.bermLife) * 0.6, C.bermLife, age);
+export const bermLeft = (age, C) => grooveLeft(age) * (1 - smooth(0, C.bermLife, age));
 
 /** The same in GLSL. */
 export const shapeGlsl = /* glsl */ `

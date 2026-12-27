@@ -1,12 +1,12 @@
 // Settings for the pressed-in ski tracks (src/fx/carve/), used while "Carved tracks" is on.
 // How deep and high they are in centimetres is under Deep powder (tuning-powder.js);
-// here are their shapes. How far apart the two skis are is under Look › Snow & tracks,
-// how long a track lasts and how much a skid widens it under Ski tracks.
+// here are their shapes. How wide the marks are (in a carve, a drift, powder, a hard
+// landing or a fall), how far apart, and how long they last is under Ski tracks, the
+// same for these and for the flat ones shown further away.
 // Spread into the main tuning object in tuning.js.
 export const carveTuning = {
   carve: {
-    /** One ski's groove going straight: how wide (m), and how deep (× the carve depth). */
-    width: 0.24,
+    /** How deep a groove is going straight (× the carve depth). */
     straightDepth: 0.65,
     /** How far the groove's walls lean out (m). The map can't show anything steeper than about 0.12. */
     wall: 0.13,
@@ -17,35 +17,30 @@ export const carveTuning = {
     ridgeWidth: 0.3,
     ridge: 0.4,
     carveRidge: 0.55,
-    /** A carved turn: turning this fast (radians a second) at this speed (m/s) presses a groove all the way down. */
-    turnFull: 1.5,
-    speedFull: 7,
-    /** How much wider the grooves get in a full carve (× their width). */
-    carveWiden: 0.5,
+    /** A carved turn: skis tipped this far (degrees) press a groove all the way down, and this much wider (×). */
+    edgeFullDeg: 50,
+    carveWiden: 0.18,
+    /** Deep powder: how much softer the walls and wider the berms are (×), and the slumped ridge left between the skis (0 = none, 1 = as high as the snow). */
+    powderSoft: 0.5,
+    powderRidge: 0.65,
     /** How much of the snow goes to the outside of a turn, or the lower side of a skid (0 = even, 1 = all of it). */
     outside: 0.8,
-    /** Skis sliding sideways scrape the snow flat: where that starts and where it's full (0 = straight ahead, 1 = fully sideways), and how deep it scrapes (× the carve depth). */
-    skidFrom: 0.4,
-    skidFull: 0.85,
+    /** Skis sliding sideways scrape the snow flat; a fall ploughs a rough trench: how deep each goes (× the carve depth). */
     skidDepth: 0.45,
+    fallDepth: 0.7,
     /** Metres over which the groove changes from one kind to another. */
-    ease: 1.2,
+    ease: 0.7,
     /** Tracks start and end over this far (m), as at a jump. */
     soft: 0.5,
-    /** Landing from this long in the air (s) presses a full-depth mark, this much wider (m). */
-    landingAir: 1.2,
-    landingWiden: 0.16,
     /** Crumbly edges: how uneven (0 = smooth), and the size of the crumbs (m). */
     rough: 0.7,
     roughSize: 0.24,
-    /** Fading: the share of a track's life it stays crisp, and the share by which the pushed-up snow has sunk away. */
-    fadeStart: 0.3,
+    /** The pushed-up snow sinks away sooner than the grooves: gone by this share of a track's life. */
     bermLife: 0.85,
   },
 };
 /** @type {Record<string, [number, number, number, string]>} */
 export const carveRanges = {
-  'carve.width': [0.1, 0.6, 0.01, 'Groove width, going straight (m)'],
   'carve.straightDepth': [0, 1, 0.01, 'Groove depth, going straight ×'],
   'carve.wall': [0.06, 0.4, 0.01, 'Groove walls lean out (m)'],
   'carve.straightBerm': [0, 1, 0.01, 'Berms, going straight ×'],
@@ -53,20 +48,17 @@ export const carveRanges = {
   'carve.ridgeWidth': [0.15, 0.6, 0.01, 'Ridge between the skis: width (m)'],
   'carve.ridge': [0, 1, 0.01, 'Ridge between the skis: raised by ×'],
   'carve.carveRidge': [0, 1, 0.01, 'Ridge left standing in a full carve ×'],
-  'carve.turnFull': [0.2, 4, 0.05, 'Turn rate for a full carve'],
-  'carve.speedFull': [1, 30, 0.5, 'Speed for a full carve (m/s)'],
-  'carve.carveWiden': [0, 2, 0.05, 'Carving widens the groove by ×'],
+  'carve.edgeFullDeg': [10, 80, 1, 'Edge angle for a full carve (°)'],
+  'carve.carveWiden': [0, 1, 0.01, 'Carving widens the track by ×'],
+  'carve.powderSoft': [0, 1.5, 0.05, 'Powder: softer by ×'],
+  'carve.powderRidge': [0, 1, 0.01, 'Powder: ridge between the skis ×'],
   'carve.outside': [0, 1, 0.01, 'Snow pushed to the outside'],
-  'carve.skidFrom': [0, 0.95, 0.01, 'Sliding sideways: scraping starts at'],
-  'carve.skidFull': [0.05, 1, 0.01, 'Sliding sideways: full scrape at'],
   'carve.skidDepth': [0, 1, 0.01, 'Skid depth ×'],
+  'carve.fallDepth': [0, 1, 0.01, 'Trench after a fall: depth ×'],
   'carve.ease': [0.1, 5, 0.1, 'Groove changes shape over (m)'],
   'carve.soft': [0.1, 2, 0.05, 'Tracks start and end over (m)'],
-  'carve.landingAir': [0.2, 4, 0.1, 'Air time for the deepest landing (s)'],
-  'carve.landingWiden': [0, 0.6, 0.01, 'Landing mark wider by (m)'],
   'carve.rough': [0, 1, 0.01, 'Crumbly edges'],
   'carve.roughSize': [0.13, 1.5, 0.01, 'Crumb size (m)'],
-  'carve.fadeStart': [0, 0.95, 0.01, 'Stays crisp for this share of its life'],
   'carve.bermLife': [0.1, 1, 0.01, 'Berms are gone by this share of its life'],
 };
 export const carveLabels = { carve: 'Deep powder tracks' };
