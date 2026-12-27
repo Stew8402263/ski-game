@@ -7,6 +7,7 @@ import { box, castsShadow, mergeParts, partsMaterial } from '../look/parts.js';
 import { pineMaterial } from '../../look/pine.js';
 import { ROCK_KEYS, rockGeometry, stoneGeometry, twigGeometry } from '../../look/rocks.js';
 
+import { createClearView } from './dressing/clear-view.js';
 import { BOULDER, CRAG, OLD_STONE, STONE, STONES } from './dressing/shapes.js';
 
 /** @typedef {import('./props.js').SpotSet} SpotSet */
@@ -100,7 +101,11 @@ export function createPropsMesh(group, spots, tuning) {
   /** @type {number[]} */
   const list = [];
   let lastX = Infinity, lastZ = Infinity;
+  const view = createClearView(T);
+  const solid = near.filter((n) => n.kind === BOULDER || n.kind === CRAG).map((n) => ({ mesh: n.mesh, wide: STONES[n.kind].wide }));
   return {
+    /** Hides rocks between the camera and the skier. @param {THREE.Vector3} eye @param {THREE.Vector3} skier */
+    clearView(eye, skier) { if (solid.length) view.update(solid, eye, skier); },
     /** Shows the stones and twigs near (x, z). @param {number} x @param {number} z */
     update(x, z) {
       const k = keyOf();
@@ -110,6 +115,7 @@ export function createPropsMesh(group, spots, tuning) {
       }
       if (Math.hypot(x - lastX, z - lastZ) < 25) return;
       lastX = x; lastZ = z;
+      view.forget();
       for (const { set, mesh, radius, max, shape, sink, kind } of near) {
         const r = radius(), d = set.data;
         set.near(x, z, r, list);

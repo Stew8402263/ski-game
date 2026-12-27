@@ -47,7 +47,9 @@ The lead owns everything not listed, merges one branch at a time, and runs all c
 | D splatting | `src/look/splat/**`, `src/look/snow.js`, `src/config/tuning-splat.js`, `scripts/graphics/splat.mjs`, `tests/splat.test.js` | merged |
 | E wave function collapse | `src/world/mountain/dressing/**`, `scripts/bake/dressing.mjs`, `scripts/bake/dressing/**`, `trees-mesh.js`, `props-mesh.js`, `props.js`, `masks.js` (all in `src/world/mountain/`), `src/look/pine.js`, `src/look/rocks.js`, `scripts/graphics/dressing.mjs`, `tests/dressing.test.js` | merged |
 | F image-based light | `src/look/ibl/**`, `src/look/light.js`, `src/look/sky.js`, `src/look/world-look.js`, `src/look/composite.js`, `src/look/post.js`, `src/look/skier-figure.js`, `src/config/tuning-ibl.js`, `scripts/graphics/ibl.mjs`, `tests/ibl.test.js` | merged |
-| G sun rays, H performance, I reviewer | wave 3 | |
+| G sun rays | `src/look/rays/**`, `src/look/post.js`, `src/look/composite.js`, `src/look/world-look.js`, `src/config/tuning-rays.js`, `scripts/graphics/rays.mjs`, `tests/rays.test.js` | merged |
+| H performance | `src/core/quality.js`, `screen.js`, `loop.js`, `frame-stats.js`, `src/main.js`, `src/look/light.js`, `src/look/blur.js`, `src/world/mountain/trees-mesh.js`, `src/ui/graphics-test.js`, `css/graphics.css`, `src/config/tuning-quality.js`, `scripts/graphics/perf.mjs`, `tests/quality.test.js`, `tests/perf.test.js` | merged |
+| I reviewer | reads everything, changes nothing | done; last look found no failures |
 
 ## Checks after every merge
 
@@ -60,8 +62,10 @@ Run these at the same time where possible:
 - `node scripts/graphics/ibl.mjs` (nothing lit twice, no clipped snow, blue shade; about a minute)
 - `node scripts/graphics/splat.mjs` (where each snow type lies, live switching; about a minute)
 - `node scripts/graphics/dressing.mjs <folder>` (off-run spots: everything drawn can be hit, nothing floats)
+- `node scripts/graphics/rays.mjs` (sunbeams: nothing when off, no leaks from snow, trees and skier stay clear; about 80 s)
+- `node scripts/graphics/perf.mjs --only=hitches,memory` (or `levels`, `folds`, `lost`; see its header: no shader made while skiing, texture memory, quality levels, folding, losing the graphics)
 - `node scripts/graphics/panel.mjs` (the Graphics Test panel and every switch)
-- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0`) every number must be 0.00.
+- `node scripts/graphics/shots.mjs <folder>` (7 fixed spots × 3 layouts), then look at the pictures. `python3 scripts/graphics/diff.py reference/graphics/baseline <folder>` compares; with every switch off (`--graphics=erosion:0,clipmap:0,sky:0,ibl:0,splat:0,wfc:0,rays:0`) every number must be 0.00.
 - `python3 scripts/graphics/sheet.py out.jpg --cols=3 a.jpg b.jpg …` puts pictures side by side.
 
 ## Progress
@@ -76,12 +80,33 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - [x] Wave 2: F image-based light (merged; `look.ibl`, 64 KB of textures)
 - [x] Wave 2: D splatting (merged; two 381 × 561 maps and two 256² patterns, about 3 MB; ice reflects the sky through `iblIce`)
 - [x] Wave 2: E wave function collapse (merged; 5,353 trees, 824 stones, ten off-run lines, six natural kickers, seed 15, saved in 64 KB)
-- [ ] **Stop: Corey tries wave 2 (0.18.0).** Before and after pictures are in `reference/graphics/wave2/`. Don't start wave 3 until Corey says so.
-- [ ] Wave 3: G sun rays, H performance, I reviewer
+- [x] **Stop: Corey published wave 2 (0.18.0), sent the first phone numbers (below) and said to start wave 3.** Before and after pictures are in `reference/graphics/wave2/`.
+- [x] Wave 3: G sun rays (merged; two small passes in golden light when the sun is in reach, 242 soft shafts between trees in one draw call)
+- [x] Wave 3: H performance (merged; High, Medium, Low and Auto, shaders made ready behind the start screen, recovery from a lost picture, better Copy results)
+- [ ] Wave 3: I reviewer: three looks done, the last with no failures; fixes below
+- [ ] **Corey tries wave 3 (0.19.0)** and sends new phone results from all three layouts.
+
+First review, and what was done:
+
+- Protected ground differed by millimetres from 5 m outside the runs, and by up to 12 cm near lift towers, because curves between saved points reach two points out: `readBy` in `scripts/bake/bake.mjs` now keeps all those points, and `openDips` cuts ways out of dips that must stay. Trees were placed again.
+- The open piste map held 227 MB on the inner screen: the mountain's picture is now let go while the map is up (131 MB).
+- Not every switch could be seen in the panel: it now fits on all three screens.
+- Ice looked like shade from above: it's now a greener blue (`splat.iceColor`).
+- Second review: off the runs, a skier could be trapped in the notch between two touching crags. Crags in a row now have a way through between them, and `scripts/mountain/rocks.mjs` aims skiers at every rock (also part of the dressing bake).
+- Boulders and crags between the Chase camera and the skier aren't drawn while they hide the skier (`dressing/clear-view.js`); they can still be hit.
+- Accepted as they are: seams between groomed runs where they meet, trees briefly in front of the Chase camera in thick forest (the camera may not change), tight spots on some off-run lines.
 
 ## Budgets (adjust after Corey's phone results)
 
 60 fps on all three layouts; 150 draw calls; 300,000 triangles; 150 MB of textures. At version 0.16.0 the fixed spots take 40 to 64 draw calls and 51,000 to 195,000 triangles. The phone's fps with the 0.16.0 look was never confirmed.
+
+Phone results so far (Copy results):
+
+| Version | Layout | Sky | fps | Slowest 1% | Slowest frame | Code | Draws, triangles | Pixels |
+|---|---|---|---|---|---|---|---|---|
+| 0.18.0, everything on | inner-upright, 86 s | golden | 58.2 | 28.5 ms | 140 ms | 1.8 ms | 60, 218k | 1338 × 1738 |
+
+The quality line read `cap 60↓  blur ok  ratio ok`: it tried for 120, fell back to 60 and needed nothing more. The outer screen and inner-sideways aren't measured yet.
 
 ## Notes for later waves
 
@@ -104,3 +129,6 @@ Corey's full brief, with each agent's section, is in `docs/GRAPHICS_BRIEF.md`.
 - The baker accepts a layout when at least 93% of off-run snow can be reached; the rest is closed in by trees. Its settings are in `scripts/bake/dressing/settings.mjs`.
 - On off-run lines the Chase camera can lose the skier behind a crest for under a second (as it did before the upgrade); never on the runs, and never in Mountain view.
 - For H (performance): with everything on, the fixed spots take up to 58 draw calls and 214,000 triangles, off-run spots up to 60 and 240,000.
+- No compressed textures, on purpose. All colour textures together are under 5 MB, the big ones (heights, slopes, snow types) hold exact numbers that compression would damage, and most memory is the screen's own pictures, which can't be compressed. It would also need a new library. Look again if large painted textures are ever added.
+- Memory, by calculation: about 79 MB on the outer screen and 131 MB on the inner one, map open or not.
+- Exact picture comparisons need `quality:high` in `--graphics=`; on Auto, slow frames lower the quality.

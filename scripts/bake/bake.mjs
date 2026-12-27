@@ -10,7 +10,7 @@ import { cutValleys } from './valleys.mjs';
 import { rainDroplets } from './droplets.mjs';
 import { slump } from './thermal.mjs';
 import { settleSnow } from './snow.mjs';
-import { drainage, fillDips, flood, pointAt } from './water.mjs';
+import { drainage, fillDips, flood, openDips, pointAt } from './water.mjs';
 
 /** @typedef {ReturnType<typeof import('../../src/world/mountain/mountain-build.js').buildMountain>} Mountain */
 /** @typedef {import('./grid.mjs').Grid} Grid */
@@ -88,13 +88,17 @@ export function bakeTerrain(M, s, say = () => {}) {
     worn[k] = base[k] + (high - base[k]) * (1 - fixed[k] ** 4);
   }
   const snow = settleSnow(coarse, worn, fixed, s.snow);
+  // The curves between saved points reach two points out: keep every point that anything protected is read from.
+  const still = readBy(coarse, M.protectedAt), kept = fixed.map((v, k) => (still[k] ? 1 : v));
   const ground = new Float32Array(base.length);
-  for (let k = 0; k < ground.length; k++) ground[k] = fixed[k] >= 1 ? base[k] : Math.min(top[k], worn[k] + (snow[k] - s.snow.average) * (1 - fixed[k]));
+  for (let k = 0; k < ground.length; k++) ground[k] = kept[k] >= 1 ? base[k] : Math.min(top[k], worn[k] + (snow[k] - s.snow.average) * (1 - fixed[k]));
   // 5. Fill any dips, so there is always a way down to the lodge.
-  const dips = fillDips(coarse, ground, start, s.finish.drainSlope, fixed);
+  const cut = openDips(coarse, ground, start, s.finish.drainSlope, kept);
+  if (cut) say(`ways out cut for dips that must stay, the deepest ${cut.toFixed(2)} m`);
+  const dips = fillDips(coarse, ground, start, s.finish.drainSlope, kept);
   say(`dips filled: ${dips.raised} points, the most by ${dips.most.toFixed(2)} m`);
   const delta = new Float32Array(base.length);
-  for (let k = 0; k < delta.length; k++) delta[k] = fixed[k] >= 1 ? 0 : Math.round((ground[k] - base[k]) / DELTA_STEP) * DELTA_STEP;
+  for (let k = 0; k < delta.length; k++) delta[k] = kept[k] >= 1 ? 0 : Math.round((ground[k] - base[k]) / DELTA_STEP) * DELTA_STEP;
 
   // 6. Where water runs on the finished ground, and where soil settled.
   const final = sampleGrid(fine, layerHeightfield(M.sculpted, { grid: coarse, delta }).heightAt);
@@ -103,6 +107,25 @@ export function bakeTerrain(M, s, say = () => {}) {
   const soil = coarsen(fine, settled, coarse, 3), much = quantile(soil, 0.985);
   const sediment = soil.map((v) => Math.min(1, v / much) ** 0.7);
   return { grid: coarse, delta, snow, flow, sediment };
+}
+
+/**
+ * The grid points that heights and slopes anywhere on protected ground are worked out from.
+ * @param {Grid} g @param {(x: number, z: number) => number} protectedAt @returns {Uint8Array} 1 = one of them
+ */
+export function readBy(g, protectedAt) {
+  const out = new Uint8Array(g.nx * g.nz), STEPS = 4;
+  for (let q = 0; q <= (g.nz - 1) * STEPS; q++) {
+    for (let p = 0; p <= (g.nx - 1) * STEPS; p++) {
+      if (protectedAt(g.xMin + (p * g.cell) / STEPS, g.zMin + (q * g.cell) / STEPS) < 1) continue;
+      // A slope is read 1 m to each side of its spot; a height from the points up to two cells round it.
+      const i = p / STEPS, j = q / STEPS, r = 1 / g.cell;
+      for (let b = Math.max(0, Math.floor(j - r) - 1); b <= Math.min(g.nz - 1, Math.floor(j + r) + 2); b++) {
+        for (let a = Math.max(0, Math.floor(i - r) - 1); a <= Math.min(g.nx - 1, Math.floor(i + r) + 2); a++) out[b * g.nx + a] = 1;
+      }
+    }
+  }
+  return out;
 }
 
 /**

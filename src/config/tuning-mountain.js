@@ -71,6 +71,9 @@ export const mountainTuning = {
     openRocks: 0.03,
     /** Boulders are drawn within this many metres of the camera. */
     rockDrawRadius: 200,
+    /** A rock between the camera and the skier isn't drawn while it's this near their line, metres past its own size, unless it's this near the skier. */
+    rockViewRoom: 0.5,
+    rockViewKeep: 1.5,
     /** Dead twigs: metres between possible spots beside the runs, the chance of a clump, and how far off they're drawn. */
     scrubSpacing: 9,
     scrubChance: 0.14,

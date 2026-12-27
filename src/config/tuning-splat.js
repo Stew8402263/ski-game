@@ -17,7 +17,7 @@ export const splatTuning = {
     /** Each type's colour (× the snow's own colour). */
     groomedColor: 0xe8f0ff,
     powderColor: 0xffffff,
-    iceColor: 0xc6dff5,
+    iceColor: 0xc6ebf0,
     forestColor: 0xecebe6,
     needleColor: 0x8a7a62,
     /** Jumps: bluer than the snow round them, so you see them coming. */

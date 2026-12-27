@@ -82,6 +82,29 @@ export function fillDips(g, h, start, slope, fixed) {
 }
 
 /**
+ * Cuts a way out, through the ground that may change, for every dip whose bottom may not.
+ * @param {Grid} g @param {Float32Array} h changed in place @param {number} start @param {number} slope
+ * @param {Float32Array} fixed 1 or more = protected
+ * @returns {number} the deepest cut, metres
+ */
+export function openDips(g, h, start, slope, fixed) {
+  const { level, from } = flood(g, h, start, slope);
+  let deepest = 0;
+  for (let k = 0; k < h.length; k++) {
+    if (fixed[k] < 1 || level[k] - h[k] < 0.01) continue;
+    let at = h[k];
+    for (let q = from[k], was = k; q >= 0 && q !== was; was = q, q = from[q]) {
+      at -= slope * g.cell * (Math.abs(q - was) === 1 || Math.abs(q - was) === g.nx ? 1 : Math.SQRT2);
+      if (h[q] <= at || fixed[q] >= 1) break; // out, or at ground that must stay
+      deepest = Math.max(deepest, h[q] - at);
+      // Three points wide, so it's a way out for skis as well as for water.
+      for (let b = -1; b <= 1; b++) for (let i = -1; i <= 1; i++) { const n = q + b * g.nx + i; if (n >= 0 && n < h.length && fixed[n] < 1 && h[n] > at) h[n] = at; }
+    }
+  }
+  return deepest;
+}
+
+/**
  * The steepest way down from every point (not only along the grid's lines:
  * ties and near-ties are settled by a little chance, so streams don't all
  * run in straight lines).

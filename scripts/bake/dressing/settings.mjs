@@ -101,8 +101,8 @@ export const dressingSettings = {
     rockLane: 1.2,
     /** Boulders: radius in metres of big ones (you crash) and of little ones, how many little ones go with each, metres between groups and to the nearest trunk. */
     boulder: [1.15, 2.5], stone: [0.3, 0.75], stonesEach: 4, boulderGap: 8.5, boulderToTree: 4,
-    /** Rows of crags: radius of each, how many, metres between rows. */
-    crag: [1.3, 2.7], cragsEach: [2, 4], cragGap: 9,
+    /** Rows of crags: radius of each, how many, metres between rows, and the way through between two in a row. */
+    crag: [1.3, 2.7], cragsEach: [2, 4], cragGap: 9, cragWay: [2.2, 4],
     /** Snow-laden trees: share of them high up, from this height (metres) to the tree line. */
     snowy: 0.6, snowyFrom: 90,
   },

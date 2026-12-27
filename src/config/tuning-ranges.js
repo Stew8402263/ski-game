@@ -6,6 +6,8 @@ import { clipmapRanges, clipmapLabels } from './tuning-clipmap.js';
 import { skyRanges, skyLabels } from './tuning-sky.js';
 import { splatRanges, splatLabels } from './tuning-splat.js';
 import { iblRanges, iblLabels } from './tuning-ibl.js';
+import { raysRanges, raysLabels } from './tuning-rays.js';
+import { qualityRanges, qualityLabels } from './tuning-quality.js';
 
 /**
  * Tuning panel sliders: 'group.key' → [min, max, step, label].
@@ -244,6 +246,8 @@ export const ranges = {
   'mountain.scrubSpacing': [4, 40, 1, 'Dead twigs spacing (m, reload)'],
   'mountain.scrubChance': [0, 1, 0.01, 'Dead twigs beside runs (reload)'],
   'mountain.scrubDrawRadius': [30, 400, 10, 'Dead twigs drawn within (m)'],
+  'mountain.rockViewRoom': [0, 4, 0.1, 'Rocks in the way: room (m)'],
+  'mountain.rockViewKeep': [0, 8, 0.1, 'Rocks in the way: always show near skier (m)'],
   'mountain.rockDrawRadius': [50, 1500, 10, 'Boulders drawn within (m)'],
 
   'mountainView.pitchDeg': [20, 89, 1, 'Look-down angle to snow (°)'],
@@ -290,6 +294,8 @@ export const ranges = {
   ...skyRanges,
   ...splatRanges,
   ...iblRanges,
+  ...raysRanges,
+  ...qualityRanges,
 
   'render.lowFps': [20, 60, 1, 'Lower detail below (fps)'],
   'render.minPixelRatio': [0.5, 2, 0.05, 'Lowest pixel ratio'],
@@ -334,5 +340,7 @@ export const groupLabels = {
   ...skyLabels,
   ...splatLabels,
   ...iblLabels,
+  ...raysLabels,
+  ...qualityLabels,
   render: 'Performance',
 };
