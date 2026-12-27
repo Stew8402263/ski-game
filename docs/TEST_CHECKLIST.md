@@ -129,7 +129,7 @@ iPhone Safari (and Home Screen web apps, which use Safari's settings) is normall
 
 ## Sunbeams and quality
 
-- [ ] With the Golden sky in the In front view, light glows round the sun and spills over ridges. No tree or jump gets harder to see, and the skier's colours stay the same.
+- [ ] With the Golden sky, riding the gondola, light glows round the sun and spills over ridges. No tree or jump gets harder to see, and the skier's colours stay the same.
 - [ ] The Graphics Test panel shows all seven switches on every screen, and nothing sits on the crease.
 - [ ] Quality on Auto: the game looks and plays smoothly on all three screens. High, Medium and Low change at once, without a restart.
 - [ ] The first gondola ride after opening the game starts without a stutter.

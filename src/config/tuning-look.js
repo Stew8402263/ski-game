@@ -65,7 +65,7 @@ export const lookTuning = {
     /** The sky where it meets the mountains (also the far haze's colour) and overhead. */
     horizon: 0x96a4ab,
     top: 0x8499a6,
-    /** Haze when the camera looks out across the mountain (Chase view, the gondola): where it starts and is solid (m). */
+    /** Haze when the camera looks out across the mountain (the gondola): where it starts and is solid (m). */
     near: 40,
     far: 1100,
     /** The camera counts as looking down (the haze above) past this many degrees, and as looking out below this many. */

@@ -28,8 +28,7 @@ import { createPoles } from './input/poles.js';
 import { createCameraRig } from './camera/camera-rig.js';
 import { loadCameraPrefs, saveCameraPrefs } from './camera/camera-prefs.js';
 import { createCameraButton } from './ui/camera-button.js';
-import { createRewindHistory, playbackFrame } from './motion/rewind.js';
-import { createRewindButton, createCrashRewind } from './ui/rewind-button.js';
+import { createRewindPlayer } from './game/rewind-player.js';
 import { createLandingPopup } from './ui/landing-popup.js';
 import { createTrickTracker } from './tricks/tracker.js';
 import { createTuningPanel } from './ui/tuning-panel.js';
@@ -126,23 +125,16 @@ function start() {
     return true;
   });
 
-  // Rewind: history of the run, and the quick reverse playback.
-  const history = createRewindHistory(tuning.rewind);
-  /** @type {import('./motion/state.js').SkierState[]} snapshots being played back, newest first */
-  let playback = [];
-  let playbackTime = 0;
   const popup = createLandingPopup(tuning), events = createRunEvents(tuning, popup, skier);
   const tracker = createTrickTracker(tuning, () => slope.shape.rails || []);
   /** Clears the run's history, popups and trick tracking (after a lift ride or a teleport). */
   function resetRun() {
     menus.keeper.resetRun();
-    history.clear();
-    playback = [];
+    rewind.clear();
     popup.hide();
     tracker.cancel();
     poles.cancelAll();
     feel.reset();
-    crashRewind.hide();
   }
   let mapOpen = false;
   const play = mountain ? setupMountainPlay({
@@ -156,50 +148,24 @@ function start() {
   }) : null;
   /** @type {HTMLElement} */ (document.getElementById('map-btn')).style.display = play ? 'flex' : 'none';
 
-  /** @param {() => import('./motion/state.js').SkierState[]} go where to go back to */
-  function rewind(go) {
-    if (play?.busy) return;
-    poles.cancelAll();
-    popup.hide();
-    tracker.cancel();
-    // Tapping again during playback carries on further back from where it has got to.
-    const shown = playbackFrame(playbackTime, tuning.rewind.playbackTime, playback.length);
-    const before = playback.length ? playback.slice(shown.index) : [];
-    const more = go();
-    if (!more.length) return;
-    feel.reset();
-    playback = before.length ? before.concat(more.slice(1)) : more;
-    playbackTime = 0;
-    crashRewind.hide();
-  }
-  createRewindButton(() => rewind(() => history.rewind(tuning.rewind.seconds)));
-  const crashRewind = createCrashRewind(() => rewind(() => history.rewindCrash(tuning.fall.rewindBefore)));
-
-  /** @param {number} frameTime */
-  function stepPlayback(frameTime) {
-    playbackTime += frameTime;
-    const f = playbackFrame(playbackTime, tuning.rewind.playbackTime, playback.length);
-    skier.restore(playback[f.index], true);
-    if (f.done) {
-      playback = [];
-      playbackTime = 0;
-    }
-  }
+  const rewind = createRewindPlayer({
+    tuning, skier, busy: () => !!play?.busy,
+    onPress() { poles.cancelAll(); popup.hide(); tracker.cancel(); },
+    onStart() { feel.reset(); },
+  });
 
   function backToTop() {
     play?.cancelRide();
     play?.map.setOpen(false);
     slope.prepare(slope.start.x, slope.start.z);
     skier.backToTop();
-    history.clear();
-    playback = [];
+    rewind.clear();
     popup.hide();
     tracker.cancel();
     feel.reset();
     feel.clearTracks();
     spray.clear();
     menus.keeper.resetRun();
-    crashRewind.hide();
     cam.snap();
   }
 
@@ -224,7 +190,7 @@ function start() {
         `skis     ${s.turn}  slip ${(s.slip * 57.3).toFixed(0)}°  powder ${(s.powder * 100).toFixed(0)}%\n` +
         `trick    ${s.airClass}${s.airStyle ? ' ' + s.airStyle : ''}${s.switch ? '  SWITCH' : ''}${s.press > 0 ? '  press' : ''}  score ${tracker.total}\n` +
         `landing  ${events.lastGrade}${s.lastErrors ? `  tilt ${s.lastErrors.tiltDeg.toFixed(0)}° yaw ${s.lastErrors.yawDeg.toFixed(0)}°` : ''}\n` +
-        `rewind   ${history.seconds.toFixed(1)} s saved\n` +
+        `rewind   ${rewind.seconds.toFixed(1)} s saved\n` +
         `poles    L ${poles.status.left}  R ${poles.status.right}\n` +
         `camera   ${cam.view} ${cam.zoom}\n` +
         `draws    ${renderer.info.render.calls}  tris ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n` +
@@ -308,13 +274,13 @@ function start() {
     step(dt, time) {
       if (failed) return;
       try {
-        if (menus.starting || playback.length || mapOpen || lab.isOpen || graphicsTest.holding || play?.riding.lift) {
+        if (menus.starting || rewind.playing || mapOpen || lab.isOpen || graphicsTest.holding || play?.riding.lift) {
           poles.sample(controls, time, skier.state); // swallow taps made during playback, the map or a ride
           if (!graphicsTest.holding) play?.stepRide(dt);
           return;
         }
         skier.step(dt, poles.sample(controls, time, skier.state));
-        history.record(skier.state, dt);
+        rewind.record(dt);
         const ev = tracker.step(skier.state, dt);
         events.show(ev, menus.keeper.step(ev, skier.state));
         feel.step(skier.state);
@@ -349,7 +315,7 @@ function start() {
           overlay.update(frameTime, screen.info);
           return;
         }
-        if (playback.length) stepPlayback(frameTime);
+        if (rewind.playing) rewind.step(frameTime);
         const waiting = graphicsTest.holding; // the skier waits while the panel is up
         skier.render(waiting ? 1 : alpha, frameTime);
         play?.render();
@@ -360,13 +326,13 @@ function start() {
         const camState = play?.inCabin ? Object.assign(rideView, skier.state, { heading: skier.state.heading + Math.PI }) : skier.state;
         cam.update(skier.mesh.position, camState, frameTime);
         if (fixedView) applyView(cam.camera, fixedView);
-        feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift && !waiting, playback: playback.length > 0 });
+        feel.render(skier.mesh.position, skier.state, frameTime, { skiing: !play?.riding.lift && !waiting, playback: rewind.playing });
         slope.update(cam.camera, frameTime, skier.mesh.position);
         look.update(cam.camera, skier.mesh.position, frameTime, screen.info.pixelRatio);
         upkeep.draw(cam.camera);
         popup.setLive(skier.state.airborne ? tracker.current() : '');
         menus.hud.update(menus.keeper.run, poles.status);
-        crashRewind.update(skier.state.crashed && !playback.length, waiting ? 0 : frameTime);
+        rewind.showButton(waiting ? 0 : frameTime);
         overlay.update(frameTime, screen.info);
         now.lift = !!play?.riding.lift; now.view = cam.view; now.playing = !waiting && !menus.starting;
         upkeep.drawn(frameTime, now);

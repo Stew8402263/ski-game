@@ -146,7 +146,7 @@ async function checkGolden() {
   want(half > 0.3 * added && half < 0.8 * added, `at half strength it changes by ${half.toFixed(1)}`);
   await share(page, 1);
   const c = contrast(off, on);
-  want(c.n > 5 && c.worst >= LEAST_RATIO && c.lost < MOST_LOST, `Chase view, trees against snow: ${say(c)}`);
+  want(c.n > 5 && c.worst >= LEAST_RATIO && c.lost < MOST_LOST, `Front view, trees against snow: ${say(c)}`);
   // The skier, in the middle of the picture: a box round their shape.
   const s = await page.evaluate((size) => {
     const w = /** @type {any} */ (window), p = w.__probe(), v = w.__probeCam().position.clone().set(p.x, p.y + 0.8, p.z).project(w.__probeCam());
