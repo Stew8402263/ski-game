@@ -76,9 +76,9 @@ export const snowlookTuning = {
     hazeOwn: 0.75,
   },
   /** @type {GmaPreset} */
-  gmaMorning: { sunlight: 0.53, sunTint: 0xffe8e6, skylight: 1.11, skyTint: 0xd5f9ff, lean: 0.35, airTint: 0xffd6b0, airLight: 1.65, haze: 1, hazeColor: 0xa6b4bb, dust: 2.4, higher: -4, exposure: 0.8, snowContrast: 0 },
+  gmaMorning: { sunlight: 0.53, sunTint: 0xffe8e6, skylight: 1.11, skyTint: 0xd5f9ff, lean: 0.35, airTint: 0xffd6b0, airLight: 1.65, haze: 1, hazeColor: 0x7b88b1, dust: 2.4, higher: -4, exposure: 0.8, snowContrast: 0 },
   /** @type {GmaPreset} */
-  gmaMidday: { sunlight: 0.81, sunTint: 0xfff2d5, skylight: 1.94, skyTint: 0xe3fffe, lean: 0.45, airTint: 0xffdcb4, airLight: 1.5, haze: 1, hazeColor: 0xb0bfc9, dust: 1.6, higher: -4, exposure: 0.8, snowContrast: 0 },
+  gmaMidday: { sunlight: 0.81, sunTint: 0xfff2d5, skylight: 1.94, skyTint: 0xe3fffe, lean: 0.45, airTint: 0xffdcb4, airLight: 1.5, haze: 1, hazeColor: 0x98a6c8, dust: 1.6, higher: -4, exposure: 0.8, snowContrast: 0 },
   /** @type {GmaPreset} */
   gmaGolden: { sunlight: 1.18, sunTint: 0xfff8e5, skylight: 0.9, skyTint: 0xc6daff, lean: 0.3, airTint: 0xffe4d2, airLight: 1.45, haze: 1, hazeColor: 0xcab3a9, dust: 3, higher: 0, exposure: 0.8, snowContrast: 0 },
 };

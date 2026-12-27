@@ -2,7 +2,7 @@
 // and shade, no pure white, blue shade, glints only near you and towards the
 // sun, no more shimmer than the plain snow, ski tracks lit on one side and
 // dark on the other, and switches that leave nothing behind and make no new
-// shader. About a minute. The tracks are made up here, so this needs nothing
+// shader. Three to six minutes: `--only` runs a part. The tracks are made up here, so this needs nothing
 // from fx/carve/.
 //   node scripts/graphics/snowlook.mjs [picture folder] [--only=colours,glints,shimmer,tracks,live] [--dsf=1]
 import fs from 'node:fs';

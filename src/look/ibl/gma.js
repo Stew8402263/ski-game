@@ -64,7 +64,7 @@ export function createAirTint(air, tuning, graphics) {
       if (!G) return;
       color.setHex(G.airTint);
       for (const v of seen) { v.x *= color.r * G.airLight; v.y *= color.g * G.airLight; v.z *= color.b * G.airLight; }
-      // The colour the haze leans to: GMA's haze is one flat grey-green, whichever way you look.
+      // The colour the haze leans to: GMA's haze is one flat colour, whichever way you look.
       color.setHex(G.hazeColor);
       u.uAirBlue.value.set(color.r, color.g, color.b);
       tinted = true;
