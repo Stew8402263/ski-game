@@ -6,24 +6,24 @@
 export const carveTuning = {
   carve: {
     /** One ski's groove going straight: how wide (m), and how deep (× the carve depth). */
-    width: 0.26,
+    width: 0.24,
     straightDepth: 0.65,
     /** How far the groove's walls lean out (m). The map can't show anything steeper than about 0.12. */
     wall: 0.13,
     /** How much snow is pushed up beside it going straight (× the berm height), and how wide that spreads (m). */
     straightBerm: 0.5,
-    bermWidth: 0.36,
+    bermWidth: 0.26,
     /** The ridge left between the two skis: how wide (m), how much snow is pushed up along it (× the berm height), and how much of it a full carve leaves standing (0 = none, 1 = all). */
-    ridgeWidth: 0.32,
+    ridgeWidth: 0.3,
     ridge: 0.4,
-    carveRidge: 0.5,
+    carveRidge: 0.55,
     /** A carved turn: turning this fast (radians a second) at this speed (m/s) presses a groove all the way down. */
     turnFull: 1.5,
-    speedFull: 9,
+    speedFull: 7,
     /** How much wider the grooves get in a full carve (× their width). */
-    carveWiden: 0.45,
+    carveWiden: 0.5,
     /** How much of the snow goes to the outside of a turn, or the lower side of a skid (0 = even, 1 = all of it). */
-    outside: 0.75,
+    outside: 0.8,
     /** Skis sliding sideways scrape the snow flat: where that starts and where it's full (0 = straight ahead, 1 = fully sideways), and how deep it scrapes (× the carve depth). */
     skidFrom: 0.4,
     skidFull: 0.85,
@@ -36,8 +36,8 @@ export const carveTuning = {
     landingAir: 1.2,
     landingWiden: 0.16,
     /** Crumbly edges: how uneven (0 = smooth), and the size of the crumbs (m). */
-    rough: 0.45,
-    roughSize: 0.3,
+    rough: 0.7,
+    roughSize: 0.24,
     /** Fading: the share of a track's life it stays crisp, and the share by which the pushed-up snow has sunk away. */
     fadeStart: 0.3,
     bermLife: 0.85,

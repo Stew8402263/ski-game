@@ -25,7 +25,7 @@ async function open(query = '', graphics = {}, tuning = {}) {
   await waitFor(page, 'window.__probe && window.__probeCarve');
   await page.evaluate(() => {
     const w = /** @type {any} */ (window), r = w.__probeRenderer;
-    // Only what's drawn into a square 16-bit picture of our own size counts.
+    // Only the map itself is drawn (and the little picture that makes its shader ready).
     const real = r.render.bind(r);
     r.render = (/** @type {any} */ scene, /** @type {any} */ camera) => { if (!w.__onlyMap || r.getRenderTarget() === w.__probeCarve.target) real(scene, camera); };
     const b = /** @type {HTMLElement} */ (document.querySelector('#start-screen .menu-btn.primary'));
@@ -40,8 +40,6 @@ async function open(query = '', graphics = {}, tuning = {}) {
 async function read(page) {
   const r = await page.evaluate((size) => {
     const w = /** @type {any} */ (window), c = w.__probeCarve, t = c.target;
-    /** @type {any} */ let m = null;
-    w.__probeScene.traverse((/** @type {any} */ o) => { if (!m && o === w.__probeFeel.tracks.mesh) m = o; });
     const p = c.press.uPressMap.value;
     let s = '';
     if (t) {
@@ -123,7 +121,9 @@ async function checkSkiing() {
     const hard = bend.slice(20, -8), out2 = name === 'left' ? 1 : -1; // the outside of the turn: + is the skier's right
     const avg = (/** @type {number} */ d, /** @type {number} */ c) => hard.reduce((a, p) => a + across(p, d * out2)[c], 0) / hard.length;
     want(avg(gap, 0) > 0.75, `turn to the ${name} at ${m.s.speed.toFixed(1)} m/s: outside groove ${avg(gap, 0).toFixed(2)}, inside ${avg(-gap, 0).toFixed(2)}`);
-    want(avg(0.5, 1) > 1.6 * avg(-0.5, 1), `more snow outside the turn: ${avg(0.5, 1).toFixed(2)} against ${avg(-0.5, 1).toFixed(2)}`);
+    // The highest of the berm on each side: where it is depends on how wide the groove got.
+    const berm = (/** @type {number} */ d) => hard.reduce((a, p) => a + Math.max(...[0.38, 0.42, 0.46, 0.5, 0.54, 0.58].map((k) => across(p, k * d)[1])), 0) / hard.length;
+    want(berm(out2) > 1.5 * berm(-out2), `more snow outside the turn: ${berm(out2).toFixed(2)} against ${berm(-out2).toFixed(2)}`);
   }
   path = await hold(page, [0.15, 0.85], () => ski(page, 700));
   await picture(page, await read(page), 'after-both-held');

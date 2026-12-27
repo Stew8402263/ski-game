@@ -159,7 +159,7 @@ export function createTracks(scene, groundAt, grooves) {
       lift();
     } else {
       const moved = Math.hypot(at.x - lastX, at.z - lastZ);
-      if (moved > 3 + tr.segmentLength * 4) lift(); // a teleport, not a slide
+      if (moved > 3 + tr.segmentLength * 4) hasEnds = false; // a teleport, not a slide
       if (!hasEnds || moved >= tr.segmentLength) {
         const sp = Math.hypot(s.vx, s.vz);
         // Across the way you're going (or the skis, when nearly stopped).

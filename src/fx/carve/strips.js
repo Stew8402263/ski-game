@@ -11,10 +11,10 @@ import { PRESS_SPAN, PRESS_TEXEL } from './press.js';
 
 /** Pieces in the ring, one every 30 cm or so. */
 export const PIECES = 2400;
-/** Numbers a corner in each list: `place` has x, z, metres across from the middle and when it was laid; `shape` half the width, the depth, and the berms on the left and right; `ridge` the snow left standing in the middle. */
-export const SIZES = { place: 4, shape: 4, ridge: 1 };
+/** Numbers a corner in each list: `place` has x, z, metres across from the middle and when it was laid; `shape` half the width, the depth, and the berms on the left and right; `ridge` the snow left standing in the middle, and how much of a track there is at all (0 at its soft ends). */
+export const SIZES = { place: 4, shape: 4, ridge: 2 };
 /** All of them together. */
-const N = 9;
+const N = 10;
 /** Seconds of skiing Rewind can look back over. */
 const LOOK_BACK = 45;
 /** A teleport can't look back further than one Rewind and a bit. */
@@ -24,12 +24,12 @@ const JUMP_BACK = 6;
 export function createStrips(tuning) {
   const C = tuning.carve, T = tuning.tracks;
   /** Corners: 0 = old left, 1 = old right, 2 = new left, 3 = new right. */
-  const place = new Float32Array(PIECES * 4 * 4), shape = new Float32Array(PIECES * 4 * 4), ridge = new Float32Array(PIECES * 4);
+  const place = new Float32Array(PIECES * 4 * 4), shape = new Float32Array(PIECES * 4 * 4), ridge = new Float32Array(PIECES * 4 * 2);
   // Piece number n sits at n % PIECES. [oldest, head) are laid; `live` more after head are laid afresh each frame.
   let head = 0, oldest = 0, live = 0, highest = 0;
   // Changed since they were last sent to the graphics chip.
   let from = Infinity, to = -Infinity, version = 0;
-  /** The last edge, the newest, and the soft end's: for the left corner then the right, its nine numbers in the lists' order. */
+  /** The last edge, the newest, and the soft end's: for the left corner then the right, its ten numbers in the lists' order. */
   const ends = new Float32Array(2 * N), fresh = new Float32Array(2 * N), tip = new Float32Array(2 * N);
   let open = false, seeking = false, rewinding = false, wasAir = false;
   let lastX = 0, lastZ = 0, beforeX = 0, beforeZ = 0, ax = 1, az = 0, drop = 0;
@@ -44,7 +44,7 @@ export function createStrips(tuning) {
 
   /**
    * An edge across the track.
-   * @param {Float32Array} out @param {number} x @param {number} z its middle @param {number} time @param {number} share of its full depth
+   * @param {Float32Array} out @param {number} x @param {number} z its middle @param {number} time @param {number} share 1, or 0 at a soft end
    */
   function edge(out, x, z, time, share) {
     skiPress(now, C, tuning.lookSnow.grooveGap, T.skidWidth, press);
@@ -52,8 +52,8 @@ export function createStrips(tuning) {
     for (let k = 0; k < 2; k++) {
       const u = k ? e : -e, p = k * N;
       out[p] = x + ax * u; out[p + 1] = z + az * u; out[p + 2] = u; out[p + 3] = time;
-      out[p + 4] = press.half; out[p + 5] = press.depth * share; out[p + 6] = press.left * share; out[p + 7] = press.right * share;
-      out[p + 8] = press.ridge;
+      out[p + 4] = press.half; out[p + 5] = press.depth; out[p + 6] = press.left; out[p + 7] = press.right;
+      out[p + 8] = press.ridge; out[p + 9] = share;
     }
   }
 
@@ -64,7 +64,7 @@ export function createStrips(tuning) {
       for (let i = 0; i < 4; i++) {
         if (back) { e[p + i] = place[c * 4 + i]; e[p + 4 + i] = shape[c * 4 + i]; } else { place[c * 4 + i] = e[p + i]; shape[c * 4 + i] = e[p + 4 + i]; }
       }
-      if (back) e[p + 8] = ridge[c]; else ridge[c] = e[p + 8];
+      if (back) { e[p + 8] = ridge[c * 2]; e[p + 9] = ridge[c * 2 + 1]; } else { ridge[c * 2] = e[p + 8]; ridge[c * 2 + 1] = e[p + 9]; }
     }
   }
 

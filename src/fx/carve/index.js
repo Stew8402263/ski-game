@@ -12,9 +12,9 @@ import { PRESS_SIZE, PRESS_SPAN, PRESS_TEXEL, pressCorner } from './press.js';
 const FADE_STEP = 0.2;
 
 const vertexShader = /* glsl */ `
-  attribute vec4 place, shape; attribute float ridge;
+  attribute vec4 place, shape; attribute vec2 ridge;
   uniform vec2 uCorner, uSink; uniform float uTime, uLife, uFadeStart;
-  varying float vAcross, vRidge; varying vec4 vShape;
+  varying float vAcross; varying vec2 vRidge; varying vec4 vShape;
   void main() {
     float age = (uTime - place.w) / uLife;
     vAcross = place.z;
@@ -24,7 +24,7 @@ const vertexShader = /* glsl */ `
   }`;
 const fragmentShader = /* glsl */ `
   uniform vec2 uCorner; uniform float uWall, uBermWidth, uRough, uCrumb, uRidgeWidth, uRidgeUp;
-  varying float vAcross, vRidge; varying vec4 vShape;
+  varying float vAcross; varying vec2 vRidge; varying vec4 vShape;
   ${shapeGlsl}
   float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float crumbs(vec2 p) {
@@ -35,11 +35,12 @@ const fragmentShader = /* glsl */ `
     // The crumbs belong to the place in the world, so they stay put as the map moves.
     vec2 wp = uCorner + gl_FragCoord.xy * ${PRESS_TEXEL.toFixed(6)};
     float n = crumbs(wp / uCrumb) * uRough, m = crumbs(wp / uCrumb * 0.61 + 37.0) * uRough;
-    float d = abs(vAcross), h = vShape.x + 0.03 * n;
-    float middle = ridgeAcross(d, uRidgeWidth) * vRidge * (1.0 - 0.35 * abs(n));
-    float groove = vShape.y * grooveAcross(d, h, uWall) * (1.0 - middle);
+    float share = smoothstep(0.0, 1.0, vRidge.y), scrape = 1.0 - vRidge.x; // soft ends; how flat the skis scraped it
+    float d = abs(vAcross), h = vShape.x * mix(1.0 - 0.45 * scrape, 1.0, share) + 0.06 * n;
+    float middle = ridgeAcross(d, uRidgeWidth) * vRidge.x * (1.0 - 0.6 * n * n);
+    float groove = share * vShape.y * grooveAcross(d, h, uWall) * (1.0 - middle) * (1.0 - 1.2 * scrape * m * m);
     float side = vAcross < 0.0 ? vShape.z : vShape.w;
-    float berm = max(bermAcross(d, h, uBermWidth) * side, middle * uRidgeUp * max(vShape.z, vShape.w)) * (1.0 + 0.7 * m);
+    float berm = share * max(bermAcross(d, h, uBermWidth) * side, middle * uRidgeUp * max(vShape.z, vShape.w)) * (1.0 + 0.7 * m);
     gl_FragColor = vec4(clamp(vec2(groove, berm), 0.0, 1.0), 0.0, 1.0);
   }`;
 
