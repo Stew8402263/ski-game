@@ -20,6 +20,9 @@ const ONE_STEP = 0.5;
 /** Slower than this (m/s) a touch is leaning on the thing, not a knock worth a sound. */
 const KNOCK = 0.3;
 
+/** Sliding past slower than this (m/s) you choose which way round. */
+const SLOW = 1;
+
 /** @typedef {{ x: number, z: number, r: number, ox: number, oz: number }} Touch the round post touched, and the way out of it */
 
 /**
@@ -50,11 +53,14 @@ export function treeHit(s, trees) {
 }
 
 /**
- * What the skier is inside: one post, or two standing too close to squeeze between, which count as a wall.
- * @param {SkierState} s @param {Tree[]} trees @param {number} gap
+ * What the skier is inside: one post, or a few standing too close to squeeze
+ * between. Those count as one thing with no pockets in it, so nobody can ski
+ * into a dead end between two trunks.
+ * @param {SkierState} s @param {Tree[]} trees @param {Tuning['bump']} B
  * @returns {Touch | null} the deepest one
  */
-export function touching(s, trees, gap) {
+export function touching(s, trees, B) {
+  const near = trees.filter((tr) => Math.hypot(s.x - tr.x, s.z - tr.z) - thick(tr) < B.pocket && !above(s, tr));
   /** @type {Touch | null} */
   let best = null;
   let deepest = 0;
@@ -64,15 +70,25 @@ export function touching(s, trees, gap) {
     deepest = r - d;
     best = { x, z, r, ox: d > 1e-6 ? dx / d : 1, oz: d > 1e-6 ? dz / d : 0 };
   };
-  for (let i = 0; i < trees.length; i++) {
-    const a = trees[i], ra = thick(a), far = Math.hypot(s.x - a.x, s.z - a.z) - ra;
-    if (far > gap || above(s, a)) continue;
-    look(a.x, a.z, ra);
-    for (let j = 0; j < trees.length; j++) {
-      const b = trees[j], rb = thick(b), lx = b.x - a.x, lz = b.z - a.z, l = Math.hypot(lx, lz);
-      if (j === i || l < 1e-6 || l > ra + rb + gap || above(s, b)) continue;
-      const along = clamp01(((s.x - a.x) * lx + (s.z - a.z) * lz) / (l * l));
-      look(a.x + lx * along, a.z + lz * along, ra + (rb - ra) * along);
+  for (const a of near) look(a.x, a.z, thick(a));
+  // Which clump each one belongs to: joined through any chain of narrow gaps.
+  const clump = near.map((_, i) => i);
+  const between = (/** @type {Tree} */ a, /** @type {Tree} */ b) => Math.hypot(a.x - b.x, a.z - b.z) - thick(a) - thick(b);
+  for (let i = 0; i < near.length; i++) {
+    for (let j = i + 1; j < near.length; j++) {
+      if (clump[i] === clump[j] || between(near[i], near[j]) > B.gap) continue;
+      const [from, to] = [clump[j], clump[i]];
+      for (let k = 0; k < clump.length; k++) if (clump[k] === from) clump[k] = to;
+    }
+  }
+  for (let i = 0; i < near.length; i++) {
+    for (let j = i + 1; j < near.length; j++) {
+      const a = near[i], b = near[j];
+      if (clump[i] !== clump[j] || between(a, b) > B.pocket) continue;
+      const lx = b.x - a.x, lz = b.z - a.z, l2 = lx * lx + lz * lz;
+      if (l2 < 1e-6) continue;
+      const along = clamp01(((s.x - a.x) * lx + (s.z - a.z) * lz) / l2);
+      look(a.x + lx * along, a.z + lz * along, thick(a) + (thick(b) - thick(a)) * along);
     }
   }
   return best;
@@ -91,18 +107,17 @@ function backOut(s, hit) {
 
 /**
  * Which way the skis swing to get round it: with the slide if there is one,
- * otherwise away from its middle, then as you're steering, then downhill.
+ * otherwise away from its middle, then the way you're turning, then downhill.
  * @param {SkierState} s @param {Touch} hit @param {number} tx @param {number} tz speed past it
  * @returns {number} -1 left, 1 right
  */
 function wayRound(s, hit, tx, tz) {
   const face = facing(s), fx = Math.sin(face), fz = -Math.cos(face);
   const right = (/** @type {number} */ x, /** @type {number} */ z) => fx * z - fz * x;
-  if (Math.hypot(tx, tz) > 1) return right(tx, tz) >= 0 ? 1 : -1;
-  if (Math.abs(s.turnIn) > 0.2) return Math.sign(s.turnIn);
-  if (Math.abs(s.turnRate) > 0.5) return Math.sign(s.turnRate);
+  if (Math.hypot(tx, tz) > SLOW) return right(tx, tz) >= 0 ? 1 : -1;
   const aside = right(hit.ox, hit.oz);
-  if (Math.abs(aside) > 0.25) return Math.sign(aside);
+  if (Math.abs(aside) > 0.1) return Math.sign(aside);
+  if (Math.abs(s.turnRate) > 0.5) return Math.sign(s.turnRate);
   return wrap(Math.atan2(s.nx, -s.nz) - face) >= 0 ? 1 : -1;
 }
 
@@ -112,7 +127,7 @@ function wayRound(s, hit, tx, tz) {
  */
 export function hitObstacles(s, terrain, t) {
   const B = t.bump, trees = treesAround(terrain, s.x, s.z, NEAR);
-  const hit = trees.length ? touching(s, trees, B.gap) : null;
+  const hit = trees.length ? touching(s, trees, B) : null;
   if (!hit) return false;
   backOut(s, hit);
   if (!s.airborne) s.y = terrain.heightAt(s.x, s.z);
@@ -127,18 +142,19 @@ export function hitObstacles(s, terrain, t) {
   // Past it: slowed by rubbing, sped up a little by being turned aside.
   let tx = s.vx + hit.ox * into, tz = s.vz + hit.oz * into;
   const past = Math.hypot(tx, tz), hard = smooth(B.softSpeed, B.crashSpeed, into), side = wayRound(s, hit, tx, tz);
-  if (past > 1e-3) { tx /= past; tz /= past; } else {
-    // Straight into it: off to the chosen side.
-    const face = facing(s), way = side * (Math.sin(face) * -hit.ox + Math.cos(face) * hit.oz) >= 0 ? 1 : -1;
+  const face = facing(s), fx = Math.sin(face), fz = -Math.cos(face), facingIt = -(fx * hit.ox + fz * hit.oz);
+  let on = Math.max(0, past - into * (B.rub + (B.hardRub - B.rub) * hard)) + B.slideRound * into * (into / flat) * (1 - 0.5 * hard);
+  if (past > SLOW) { tx /= past; tz /= past; } else {
+    // Leaning on it: off to the chosen side, at least shuffling round, so even a pocket between two things lets you out.
+    const way = facingIt > 0 ? side : fx * hit.oz - fz * hit.ox >= 0 ? 1 : -1;
     tx = hit.oz * way; tz = -hit.ox * way;
+    if (!s.airborne) on = Math.max(on, B.shuffle * clamp01(facingIt * 2));
   }
-  const on = Math.max(0, past - into * (B.rub + (B.hardRub - B.rub) * hard)) + B.slideRound * into * (into / flat) * (1 - 0.5 * hard);
   const back = B.bounce * into;
   const vx = tx * on + hit.ox * back, vz = tz * on + hit.oz * back;
   if (s.airborne) { s.vx = vx; s.vz = vz; return false; }
   layOnSnow(s, terrain, vx, vz, Math.hypot(vx, vz));
   // Swing the skis until they no longer point into it.
-  const face = facing(s), facingIt = -(Math.sin(face) * hit.ox - Math.cos(face) * hit.oz);
   if (facingIt > -0.1) {
     const swing = side * B.swing * clamp01(0.25 + facingIt);
     if (s.turnRate * side < Math.abs(swing)) s.turnRate = swing;

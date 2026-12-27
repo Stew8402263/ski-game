@@ -10,8 +10,8 @@ import { DEG, clamp, clamp01, easeStep, wrap } from '../vec.js';
 const SLOW = 0.4, MOVING = 2;
 /** Slope (rise per metre) from which a drift knows which way is across the hill. */
 const HILL = 0.1;
-/** No limit on turning at all, radians per second. */
-const FREE = 20;
+/** As good as no limit on turning, and the fastest the skis ever swing, radians per second. */
+const FREE = 20, FASTEST = 5;
 
 /** 0 below lo, 1 above hi, and a smooth curve between. @param {number} lo @param {number} hi @param {number} x */
 export const smooth = (lo, hi, x) => { const u = clamp01((x - lo) / (hi - lo)); return u * u * (3 - 2 * u); };
@@ -69,13 +69,14 @@ export function swingSkis(s, t, dt, travelTurn, speed, n) {
   const drift = Math.min(1, Math.abs(s.driftIn));
   if (drift > 0.02) {
     const side = Math.sign(s.driftIn), fall = Math.atan2(n.x, -n.z);
-    const room = Math.PI / 2 - side * wrap(facing(s) - fall);
-    const slack = travelTurn * side + T.angleHold * (T.gentleSlip * DEG - off * side);
+    const turned = side * wrap(facing(s) - fall), gone = side * wrap(facing(s) + s.slip - fall);
+    // Already heading up the hill: the drift may still slide the skis a little.
+    const slack = smooth(Math.PI / 2, Math.PI / 2 + 0.3, gone) * Math.max(0, Math.min(1, travelTurn * side + T.angleHold * (T.gentleSlip * DEG - off * side)));
     const open = FREE * (1 - drift * smooth(0, HILL, Math.hypot(n.x, n.z) / n.y));
-    const cap = Math.max(T.angleHold * room, Math.min(slack, 1)) + open;
+    const cap = Math.max(T.angleHold * (Math.PI / 2 - turned), slack) + open;
     if (side > 0) hi = Math.min(hi, cap); else lo = Math.max(lo, -cap);
   }
-  const rate = lo > hi ? (lo + hi) / 2 : clamp(want, lo, hi);
+  const rate = clamp(lo > hi ? (lo + hi) / 2 : clamp(want, lo, hi), -FASTEST, FASTEST);
   s.turnRate += (rate - s.turnRate) * easeStep(T.swingTime * softness(s, t), dt);
   if (Math.abs(s.turnRate) < 1e-5 && want === 0) s.turnRate = 0;
   s.heading = wrap(s.heading + s.turnRate * dt);

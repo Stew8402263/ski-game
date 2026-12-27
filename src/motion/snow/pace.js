@@ -40,13 +40,13 @@ export function slowing(s, t, speed, level) {
 }
 
 /**
- * Speed a pole push adds the way you face. Facing up the hill, it also steps the skis round toward downhill.
+ * Speed a pole push adds the way you face; nothing while the skis are sliding sideways. Facing up the hill, it also steps the skis round toward downhill.
  * @param {SkierState} s @param {number} push @param {Tuning} t @param {number} speed
  * @param {import('../vec.js').Vec} n the averaged slope
  * @returns {number} m/s
  */
 export function polePush(s, push, t, speed, n) {
-  const P = t.push, fresh = clamp01(1 - speed / P.fadeSpeed);
+  const P = t.push, fresh = clamp01(1 - speed / P.fadeSpeed) * (1 - s.skid);
   if (push <= 0 || fresh <= 0) return 0;
   const off = wrap(Math.atan2(n.x, -n.z) - facing(s)), hill = Math.hypot(n.x, n.z);
   const uphill = clamp01(0.4 - Math.cos(off) * 3) * smooth(0, 0.08, hill) * clamp01(1 - speed / P.stepBelow);

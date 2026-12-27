@@ -99,8 +99,10 @@ export const feelRanges = {
   'bump.hardRub': [0, 3, 0.05, 'Hard knock slows'],
   'bump.bounce': [0, 1, 0.01, 'Bounce back'],
   'bump.slideRound': [0, 1, 0.01, 'Carried round'],
+  'bump.shuffle': [0, 3, 0.1, 'Shuffles round at (m/s)'],
   'bump.swing': [0, 15, 0.5, 'Skis swing round it'],
   'bump.gap': [0, 2, 0.1, 'No squeezing between (m)'],
+  'bump.pocket': [0, 4, 0.1, 'Close dead ends under (m)'],
   'bump.crashKeep': [0, 1, 0.01, 'Speed kept in a crash'],
 
   'jump.pop': [0, 10, 0.1, 'Jump pop (m/s)'],

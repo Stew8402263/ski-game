@@ -97,8 +97,8 @@ export const feelTuning = {
     driftScrub: 7.5,
     scrubFade: 5,
     /** Slip angles where a skid starts to show and is full, degrees, and the sideways speed it needs (m/s). */
-    skidFrom: 3,
-    skidFull: 45,
+    skidFrom: 2,
+    skidFull: 38,
     skidSpeed: 1.5,
     /** In powder: grip and turn rate are multiplied by these, and turns build and settle this many times slower. */
     powderGrip: 0.65,
@@ -124,7 +124,7 @@ export const feelTuning = {
     fadeSpeed: 11,
     /** Stopped facing up the hill, each push steps the skis round toward downhill: how hard (radians per second), below a speed (m/s). */
     stepRound: 4,
-    stepBelow: 4,
+    stepBelow: 6,
     /** The best time between taps, and how far off it still helps, seconds. */
     idealInterval: 0.37,
     rhythmWindow: 0.22,
@@ -144,14 +144,18 @@ export const feelTuning = {
     crashStraight: 0.7,
     /** Speed lost rubbing past, for each m/s straight into it: a light touch, and a hard knock. */
     rub: 0.35,
-    hardRub: 0.9,
+    hardRub: 0.6,
     /** Share of the speed into it that bounces back, and that carries you round it. */
     bounce: 0.15,
     slideRound: 0.4,
+    /** Leaning on something, you shuffle round it at least this fast, m/s. */
+    shuffle: 1,
     /** How quickly a knock swings the skis round the thing, radians per second. */
     swing: 5,
     /** Things closer together than this (m) count as one: there's no squeezing between them. */
     gap: 0.5,
+    /** Dead ends narrower than this (m) between things in one clump are closed off. */
+    pocket: 3,
     /** Share of the speed kept in a tree crash. */
     crashKeep: 0.15,
   },

@@ -15,6 +15,8 @@ const HALF_WIDTH = 0.5;
 const JUST_BEHIND = 0.15;
 /** Spots checked on the way when deciding whether the skier takes off. */
 const LOOKS = 4;
+/** Lengths of ground behind compared, up to the ski length. */
+const RUN_UPS = 3;
 
 /**
  * The slope's normal under the skis: the best-fitting flat board through ten
@@ -65,16 +67,26 @@ export function layOnSnow(s, terrain, vx, vz, speed) {
 
 /**
  * Does the snow really fall away here? The legs soak up small bumps, so the
- * skier only takes off if flying on would leave a gap they can't reach across.
+ * skier only takes off if flying on would leave a gap they can't reach across,
+ * and only if the ground behind has been throwing them that way for more than
+ * the length of a bump. (They then leave at the true angle, whatever this
+ * test measured.)
  * @param {SkierState} s its velocity lies along the surface
  * @param {Terrain} terrain
  * @param {import('../state.js').Tuning} t
  * @param {number} dt
  */
 export function takesOff(s, terrain, t, dt) {
-  const gap = (/** @type {number} */ time) =>
-    s.y + (s.vy - 0.5 * t.sim.gravity * time) * time - terrain.heightAt(s.x + s.vx * time, s.z + s.vz * time);
-  if (gap(dt) <= 0) return false;
-  for (let i = 1; i <= LOOKS; i++) if (gap((t.glide.legTime * i) / LOOKS) > t.glide.legReach) return true;
+  const gap = (/** @type {number} */ rise, /** @type {number} */ time) =>
+    s.y + (rise - 0.5 * t.sim.gravity * time) * time - terrain.heightAt(s.x + s.vx * time, s.z + s.vz * time);
+  if (gap(s.vy, dt) <= 0) return false;
+  const flat = Math.hypot(s.vx, s.vz);
+  if (flat < 1e-6) return false;
+  let rise = s.vy;
+  for (let i = 1; i <= RUN_UPS; i++) {
+    const back = (t.glide.skiLength * i) / RUN_UPS;
+    rise = Math.min(rise, ((s.y - terrain.heightAt(s.x - (s.vx / flat) * back, s.z - (s.vz / flat) * back)) / back) * flat);
+  }
+  for (let i = 1; i <= LOOKS; i++) if (gap(rise, (t.glide.legTime * i) / LOOKS) > t.glide.legReach) return true;
   return false;
 }
