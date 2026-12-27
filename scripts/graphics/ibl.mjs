@@ -4,7 +4,7 @@
 // right way round, and the switch leaves nothing behind. About a minute.
 //   node scripts/graphics/ibl.mjs [picture folder]
 import fs from 'node:fs';
-import { serveRepo, launch, openPage, waitFor, advance } from '../look/browser.mjs';
+import { serveRepo, launch, openPage, waitFor, advance, holdStill } from '../look/browser.mjs';
 import { TECHNIQUES } from '../../src/core/graphics.js';
 
 if (!TECHNIQUES.find((t) => t.id === 'ibl')?.ready) {
@@ -15,7 +15,7 @@ const out = process.argv[2];
 if (out) fs.mkdirSync(out, { recursive: true });
 /** The settings group of each sky (IBL_GROUPS); `plain` is the sliders' sky, with "Real sky" off. */
 const SKIES = { morning: 'iblMorning', midday: 'iblMidday', golden: 'iblGolden', plain: 'iblPlain' };
-const quiet = { 'lookFlakes.count': 0, 'lookBlur.amount': 0 };
+const quiet = { 'lookFlakes.count': 0, 'lookBlur.amount': 0, 'mountain.cabinSpeed': 0 };
 const server = await serveRepo(), browser = await launch();
 /** @type {string[]} */ const problems = [];
 const want = (/** @type {boolean} */ ok, /** @type {string} */ what) => { console.log(ok ? 'ok     ' : 'PROBLEM', what); if (!ok) problems.push(what); };
@@ -63,7 +63,7 @@ const lights = (page) => page.evaluate(() => {
 
 /** One sky: lights, captures, and the snow's colours in sun and shade. @param {string} sky @param {string} group */
 async function checkSky(sky, group) {
-  const { page, errors } = await open({ sky: sky !== 'plain', ibl: true, ...(sky === 'plain' ? {} : { skyPreset: sky }) });
+  const { page, errors } = await open({ sky: sky !== 'plain', ibl: true, ...(sky === 'plain' ? { hills: false } : { skyPreset: sky }) }); // plain = the look from before the upgrades, on the ground from then
   // Among the trees, from the high camera: snow in sun and in shade, and no sky in view.
   await page.evaluate(() => {
     const w = /** @type {any} */ (window);
@@ -117,7 +117,7 @@ async function checkLive() {
   await page.mouse.down();
   await new Promise((r) => setTimeout(r, 800));
   await page.mouse.up();
-  await advance(page, 80, 16);
+  await holdStill(page, { skier: false });
   const press = async (/** @type {string} */ sel) => { await q(`document.querySelector('${sel}').click()`); await advance(page, 40, 16); return pixels(page); };
   const off = await pixels(page), before = await lights(page);
   want(before.on === 'DirectionalLight + HemisphereLight' && before.version === 0, `switched off: lit by ${before.on}, never captured`);

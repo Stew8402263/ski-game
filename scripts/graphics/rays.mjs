@@ -4,7 +4,7 @@
 // and trees and the skier keep their contrast. About a minute.
 //   node scripts/graphics/rays.mjs [picture folder]
 import fs from 'node:fs';
-import { serveRepo, launch, openPage, waitFor, advance } from '../look/browser.mjs';
+import { serveRepo, launch, openPage, waitFor, advance, holdStill } from '../look/browser.mjs';
 import { TECHNIQUES } from '../../src/core/graphics.js';
 
 if (!TECHNIQUES.find((t) => t.id === 'rays')?.ready) {
@@ -27,7 +27,7 @@ const want = (/** @type {boolean} */ ok, /** @type {string} */ what) => { consol
 async function open(sky, at, view) {
   const own = await browser.createBrowserContext();
   const { page, errors } = await openPage(/** @type {any} */ (own), `${server.url}index.html?probe`, {
-    width: SIZE, height: SIZE, hideVersion: true, graphics: { sky: true, ibl: true, rays: true, skyPreset: sky }, tuning: { 'lookFlakes.count': 0 },
+    width: SIZE, height: SIZE, hideVersion: true, graphics: { sky: true, ibl: true, rays: true, skyPreset: sky }, tuning: { 'lookFlakes.count': 0, 'mountain.cabinSpeed': 0 },
   });
   await waitFor(page, 'window.__probePlay');
   await page.evaluate((x, z, v) => {
@@ -48,7 +48,7 @@ async function open(sky, at, view) {
   await new Promise((r) => setTimeout(r, 800));
   await page.mouse.up();
   await page.addStyleTag({ content: 'body > :not(canvas) { visibility: hidden !important; }' });
-  await advance(page, 700, 100);
+  await holdStill(page, { camera: true });
   return { page, errors };
 }
 
@@ -228,7 +228,7 @@ async function checkShafts() {
   want(shafts > 0, `${shafts} shafts on the mountain${shafts ? '' : ' (main.js must call look.useWorld(mountain))'}`);
   for (const [i, spot] of [[-60, 230], [21, 142], [-30, 385]].entries()) {
     await page.evaluate((x, z) => /** @type {any} */ (window).__probePlay.goTo(x, z), -spot[0], -spot[1]);
-    await advance(page, 1000, 100);
+    await holdStill(page, { camera: true });
     const on = await pixels(page, `shafts-${i}-on`), a = await state(page);
     await share(page, 0);
     const off = await pixels(page, `shafts-${i}-off`), b = await state(page);

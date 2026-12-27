@@ -135,3 +135,22 @@ export function flags(argv) {
   }
   return { opts: out, rest };
 }
+
+/**
+ * Holds the picture still, for comparing: nothing may change but what the
+ * check changes. Needs the skier waiting (the Graphics Test panel up). By
+ * themselves the camera eases on by hair's breadths, the skier shifts their
+ * arms and the ski tracks fade all the while.
+ * @param {import('puppeteer-core').Page} page @param {{ camera?: boolean, skier?: boolean }} [o] camera: hold the game's own camera too; skier: false = leave them out of the picture
+ */
+export async function holdStill(page, { camera = false, skier = true } = {}) {
+  if (camera) await page.evaluate(() => /** @type {any} */ (window).__probeView(null));
+  await advance(page, 1000, 100);
+  await page.evaluate((hold, seen) => {
+    const w = /** @type {any} */ (window), c = w.__probeCam(), s = w.__probe();
+    if (hold) w.__probeView({ from: c.position.toArray(), at: c.getWorldDirection(c.position.clone()).add(c.position).toArray(), fov: c.fov });
+    w.__probeFeel.tracks.clear();
+    for (const o of w.__probeScene.children) if (o.children.length && Math.hypot(o.position.x - s.x, o.position.y - s.y, o.position.z - s.z) < 0.5) o.traverse((/** @type {any} */ b) => { b.matrixAutoUpdate = false; if (!seen) b.layers.disableAll(); });
+  }, camera, skier);
+  await advance(page, 20, 20);
+}

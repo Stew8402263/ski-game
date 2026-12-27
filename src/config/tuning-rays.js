@@ -41,7 +41,7 @@ export const raysTuning = {
   /** @type {RaysPreset} */
   raysMidday: { beams: 0.05, shafts: 0, tint: 0xffffff },
   /** @type {RaysPreset} */
-  raysGolden: { beams: 3.6, shafts: 0.22, tint: 0xf4ffe0 },
+  raysGolden: { beams: 3.6, shafts: 0.2, tint: 0xf4ffe0 },
 };
 
 /** @type {Record<string, [number, number, number, string]>} */
