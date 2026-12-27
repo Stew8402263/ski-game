@@ -43,21 +43,27 @@ describe('storage helpers', () => {
 });
 
 describe('settings', () => {
-  it('defaults to the tuning panel shown', () => {
-    expect(loadSettings(fakeStorage())).toEqual({ showTuning: true });
+  it('defaults to the tuning panel shown and the controls not flipped', () => {
+    expect(loadSettings(fakeStorage())).toEqual({ showTuning: true, flipControls: false });
   });
   it('saves and loads', () => {
     const s = fakeStorage();
-    saveSettings({ showTuning: false }, s);
-    expect(loadSettings(s).showTuning).toBe(false);
+    saveSettings({ showTuning: false, flipControls: true }, s);
+    expect(loadSettings(s)).toEqual({ showTuning: false, flipControls: true });
+  });
+  it('a save from before the flip setting still loads', () => {
+    const s = fakeStorage();
+    s.setItem(SETTINGS_KEY, '{"showTuning":false}');
+    expect(loadSettings(s)).toEqual({ showTuning: false, flipControls: false });
+    expect(cleanSettings({ flipControls: 'yes' }).flipControls).toBe(false);
   });
   it('ignores bad or unknown data', () => {
-    expect(cleanSettings({ showTuning: 'no', extra: 1 })).toEqual({ showTuning: true });
-    expect(cleanSettings(42)).toEqual({ showTuning: true });
+    expect(cleanSettings({ showTuning: 'no', extra: 1 })).toEqual({ showTuning: true, flipControls: false });
+    expect(cleanSettings(42)).toEqual({ showTuning: true, flipControls: false });
     const s = fakeStorage();
     s.setItem(SETTINGS_KEY, 'garbage');
-    expect(loadSettings(s)).toEqual({ showTuning: true });
-    expect(loadSettings(brokenStorage)).toEqual({ showTuning: true });
+    expect(loadSettings(s)).toEqual({ showTuning: true, flipControls: false });
+    expect(loadSettings(brokenStorage)).toEqual({ showTuning: true, flipControls: false });
   });
 });
 

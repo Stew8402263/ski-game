@@ -2,6 +2,14 @@
 // no pinch zoom, no double-tap zoom, no long-press menus, no text selection,
 // no pull-to-refresh or bounce. Also registers the service worker (sw.js),
 // which keeps the game working offline while letting updates win.
+// The game surface blocks more on its own touches (input/poles.js).
+
+/** Parts of the page that scroll with a finger, or hold text to select and copy. */
+const SCROLLS = '.menu-screen, #tune-panel, #copy-box, #credits, #graphics-test, #error-box';
+const TEXT = 'textarea, input';
+
+/** @param {EventTarget | null} at @param {string} where */
+const inside = (at, where) => at instanceof Element && at.closest(where) !== null;
 
 /** Call once at startup. */
 export function setupAppShell() {
@@ -13,10 +21,14 @@ export function setupAppShell() {
   document.addEventListener('gesturechange', block, opts);
   document.addEventListener('gestureend', block, opts);
   document.addEventListener('dblclick', block, opts);
-  document.addEventListener('contextmenu', block, opts);
-  document.addEventListener('selectstart', block, opts);
-  // Stops scrolling, bounce and pull-to-refresh. Pointer events still fire.
-  document.addEventListener('touchmove', block, opts);
+  const blockButText = (/** @type {Event} */ e) => { if (!inside(e.target, TEXT)) e.preventDefault(); };
+  document.addEventListener('contextmenu', blockButText, opts);
+  document.addEventListener('selectstart', blockButText, opts);
+  // Stops scrolling, bounce and pull-to-refresh, except one finger scrolling a
+  // menu (their CSS stops the bounce). Pointer events still fire.
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1 || !inside(e.target, SCROLLS)) e.preventDefault();
+  }, opts);
 
   registerServiceWorker();
 }
