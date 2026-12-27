@@ -5,12 +5,12 @@ export const groundingTuning = {
   grounding: {
     /** Contact shadows: what the snow's colour is multiplied by at their darkest (a shade blue, never black), and how much of that (0 to 1). */
     color: 0x5f86b4,
-    strength: 0.75,
+    strength: 0.9,
     /** How far round a tree's trunk it reaches (m, for a big tree), and the share of its strength left in the wide, faint hollow round the trunk. */
-    tree: 1.5,
-    well: 0.4,
-    /** How far past a rock's edge (× the rock's size), and past a building's walls (m). */
-    rock: 0.55,
+    tree: 1.8,
+    well: 0.45,
+    /** How far out from a rock's edge (m, for a rock 1 m across each way), and from a building's walls (m). */
+    rock: 0.8,
     building: 2.6,
     /** They fade out over this distance from the camera, metres. */
     fadeFrom: 45,
@@ -71,7 +71,7 @@ export const groundingRanges = {
   'grounding.strength': [0, 1, 0.01, 'Contact shadow strength'],
   'grounding.tree': [0.3, 4, 0.05, 'Round trees (m)'],
   'grounding.well': [0, 1, 0.01, 'Round trees: faint outer part'],
-  'grounding.rock': [0.1, 2, 0.05, 'Round rocks (× their size)'],
+  'grounding.rock': [0.1, 2, 0.05, 'Round rocks (m)'],
   'grounding.building': [0.5, 6, 0.1, 'Round buildings (m)'],
   'grounding.fadeFrom': [5, 150, 1, 'Fade starts at (m)'],
   'grounding.fadeTo': [10, 160, 1, 'Gone at (m)'],
