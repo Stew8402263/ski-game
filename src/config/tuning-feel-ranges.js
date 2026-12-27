@@ -233,7 +233,6 @@ export const feelRanges = {
   'body.tuckFrom': [0, 30, 0.5, 'Tuck from (m/s)'],
   'body.pushSwing': [0, 3, 0.05, 'Pole push arm swing'],
   'body.middleHeight': [0, 1.5, 0.05, 'Flips turn about (m up)'],
-  'body.lyingHeight': [0, 1, 0.05, 'Lying height after a crash (m)'],
   'body.wobbleDeg': [0, 40, 1, 'Sketchy wobble (°)'],
   'body.wobbleRate': [0.5, 10, 0.1, 'Wobbles per second'],
   'body.headTurnDeg': [0, 180, 1, 'Switch head turn (°)'],

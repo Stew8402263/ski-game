@@ -22,6 +22,8 @@ const JOLT = 0.17;
 const MOST_PULL = 45;
 /** How quickly the step-by-step pull is averaged (per second). */
 const PULL_RATE = 25;
+/** How quickly the turning point moves up to the hips after take-off and back down on landing, and how quickly the slope below is followed (per second). */
+const FLOAT_RATE = 14, UNDER_RATE = 5;
 
 /**
  * @param {THREE.Scene} scene
@@ -64,12 +66,16 @@ export function createSkier(scene, slope, tuning, model) {
   /** What's left of a jolt, easing out: `jolt` turned by `left` of its size. */
   const jolt = new THREE.Quaternion(), none = new THREE.Quaternion(), left = createSpring();
   const pull = { right: 0, forward: 0 }, stepPull = { right: 0, forward: 0 };
-  /** How much the body turns about its middle: 0 on the snow, 1 flying. */
-  const float = createSpring();
+  /** How much the body turns about its middle: `float` 0 on the snow, 1 flying. `fallen` 1 while crashed, when the physics itself swings the feet round the middle. */
+  const float = createSpring(), fallen = createSpring();
+  /** How far above the feet that middle is in a crash, metres. */
+  const crashMiddle = () => /** @type {{ pivot?: number }} */ (tuning.fall).pivot ?? 0.5;
   let nextPush = 0;
 
   const up = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), basis = new THREE.Matrix4();
-  const q = new THREE.Quaternion(), middle = new THREE.Vector3(), under = new THREE.Vector3(0, 1, 0), n = { x: 0, y: 1, z: 0 };
+  const q = new THREE.Quaternion(), n = { x: 0, y: 1, z: 0 };
+  /** `under`: up from the slope below, smoothed. `swing`: from the drawn spot to the feet in a crash. */
+  const middle = new THREE.Vector3(), under = new THREE.Vector3(0, 1, 0), swing = new THREE.Vector3();
 
   /** Which way the body is turned at a state. @param {SkierState} s @param {THREE.Quaternion} out */
   function facing(s, out) {
@@ -94,14 +100,16 @@ export function createSkier(scene, slope, tuning, model) {
     savePrev();
     nowQ.copy(prevQ);
     left.snap(0);
+    float.snap(state.airborne ? 1 : 0);
+    fallen.snap(state.crashed ? 1 : 0);
+    slope.shape.normalAt(state.x, state.z, n);
+    under.set(n.x, n.y, n.z);
   }
 
   /** Standing still in a new place. */
   function settle() {
     cutHere();
     pull.right = pull.forward = 0;
-    float.snap(state.airborne ? 1 : 0);
-    under.set(state.nx, state.ny, state.nz);
     loose.hide();
     body.settle(state.y, state.switch);
   }
@@ -181,36 +189,40 @@ export function createSkier(scene, slope, tuning, model) {
    */
   function render(alpha, frameTime) {
     const x = prev.x + (state.x - prev.x) * alpha, y = prev.y + (state.y - prev.y) * alpha, z = prev.z + (state.z - prev.z) * alpha;
-    mesh.position.set(x, y, z);
     drawnQ.slerpQuaternions(prevQ, nowQ, alpha);
+    up.set(0, 1, 0).applyQuaternion(drawnQ);
     if (left.value > 0.0005) {
       drawnQ.premultiply(q.slerpQuaternions(none, jolt, left.value));
       left.update(0, t.settleRate, 1, frameTime);
     }
     mesh.quaternion.copy(drawnQ);
 
-    const ground = slope.shape.heightAt(x, z), height = Math.max(0, y - ground);
-    // Flips and tumbles turn about the body's middle, which flies on evenly;
-    // on the snow the skis are what stays put.
-    const loft = float.update(state.airborne || state.crashed ? 1 : 0, 14, 1, frameTime);
-    if (loft > 0.001) {
+    // Flips turn about the hips, which fly on evenly under the feet's path. In
+    // a tumble the feet circle the body's middle, so the figure is placed (and
+    // the camera and the spray follow) by the middle instead.
+    const flying = float.update(state.airborne ? 1 : 0, FLOAT_RATE, 1, frameTime);
+    const down = fallen.update(state.crashed ? 1 : 0, FLOAT_RATE, 1, frameTime);
+    if (flying > 0.001 || down > 0.001) {
       if (state.airborne) slope.shape.normalAt(x, z, n);
       else { n.x = state.nx; n.y = state.ny; n.z = state.nz; }
-      under.lerp(middle.set(n.x, n.y, n.z), 1 - Math.exp(-5 * frameTime)).normalize();
-      const high = state.crashed ? t.lyingHeight : t.middleHeight;
-      middle.copy(under).multiplyScalar(high * loft).applyQuaternion(q.copy(drawnQ).invert());
-      pivot.position.set(middle.x, middle.y - t.middleHeight * loft, middle.z);
+      under.lerp(middle.set(n.x, n.y, n.z), 1 - Math.exp(-UNDER_RATE * frameTime)).normalize();
+      swing.subVectors(up, under).multiplyScalar(crashMiddle() * down);
+      middle.copy(under).sub(up.set(0, 1, 0).applyQuaternion(drawnQ)).multiplyScalar(t.middleHeight * flying);
+      pivot.position.copy(middle.sub(swing)).applyQuaternion(q.copy(drawnQ).invert());
     } else {
+      swing.set(0, 0, 0);
       pivot.position.set(0, 0, 0);
       under.set(state.nx, state.ny, state.nz);
     }
+    mesh.position.set(x, y, z).add(swing);
+    const at = mesh.position, ground = slope.shape.heightAt(at.x, at.z), height = Math.max(0, at.y - ground);
     // Switching back to forwards: swing round from facing backwards.
     turn.rotation.y = Math.PI * (1 - ramp(0, tuning.rotate.switchBackTime, state.switchBack));
 
-    body.update(state, pull, state.airborne || state.crashed ? 0 : skiAngle(state.vx, state.vz, state.heading, state.switch), y, height, frameTime);
+    body.update(state, pull, state.airborne || state.crashed ? 0 : skiAngle(state.vx, state.vz, state.heading, state.switch), at.y, height, frameTime);
     skis.visible = !state.skisOff;
     loose.update(state, skis, frameTime);
-    shadow.update(x, z, ground, height);
+    shadow.update(at.x, at.z, ground, height);
   }
 
   /**

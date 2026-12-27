@@ -52,7 +52,7 @@ export function createTracks(scene, groundAt, grooves, tuning) {
   const ends = [new Float32Array(12), new Float32Array(12)], fresh = new Float32Array(12);
   let hasEnds = false, lastX = 0, lastZ = 0, lastDirX = 0, lastDirZ = -1, wasWide = false;
   let stamp = 0, wasDown = false;
-  const mark = { width: 0, gap: 0, strength: 1 };
+  const mark = { width: 0, gap: 0, strength: 1 }, eased = { width: 0, gap: 0, strength: 1 };
 
   /** Stop the current track; the next one starts fresh (after a jump, teleport or Rewind). */
   function lift() { hasEnds = false; }
@@ -130,8 +130,14 @@ export function createTracks(scene, groundAt, grooves, tuning) {
       wide = true;
       addPiece(ends[0], wide, strong * (0.8 + 0.2 * rough(pieces, 3)));
     } else {
-      if (tuning) markFor(s, T, tuning.brake, stamp, mark);
-      else { mark.width = T.width; mark.gap = T.gap; mark.strength = 1; }
+      if (tuning) {
+        // A smear opens up and closes over about a ski's length.
+        markFor(s, T, tuning.brake, stamp, eased);
+        const k = hasEnds ? 1 - Math.exp(-moved / 0.7) : 1;
+        mark.width += (eased.width - mark.width) * k;
+        mark.gap += (eased.gap - mark.gap) * k;
+        mark.strength += (eased.strength - mark.strength) * k;
+      } else { mark.width = T.width; mark.gap = T.gap; mark.strength = 1; }
       stamp *= Math.exp(-moved / 1.2); // the landing's dent narrows within a few metres
       wide = mark.width > WALL * 2.4;
       const ragged = tuning && wide ? 0.12 : 0;

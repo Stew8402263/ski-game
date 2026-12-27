@@ -48,6 +48,8 @@ export function createBody(model, lean, head, skis, tuning) {
   function bendLegs(drop, turned) {
     for (const n of /** @type {const} */ ([0, 1])) {
       top.copy(joints.legTop[n]).sub(joints.hip).applyAxisAngle(Y, turned * 0.5).add(hip);
+      // Folded up tight, the seat stays inside the jacket.
+      top.z -= Math.max(0, drop) * 0.7;
       ankle.copy(joints.ankle[n]).applyAxisAngle(Y, turned);
       const thigh = v.subVectors(joints.knee[n], joints.legTop[n]).length(), shin = w.subVectors(joints.ankle[n], joints.knee[n]).length();
       // Knees point along the skis, a little up and apart as they fold.

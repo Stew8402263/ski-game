@@ -367,9 +367,8 @@ export const feelTuning = {
     tuckFrom: 11,
     /** How far the arms swing on a pole push (radians). */
     pushSwing: 1.5,
-    /** Flips and tumbles turn about a point this far above the skis (metres), and a fallen skier lies with it this high. */
+    /** Flips turn about a point this far above the skis (metres). */
     middleHeight: 0.75,
-    lyingHeight: 0.3,
     /** Sketchy landing: how far it rocks (degrees) and wobbles per second. */
     wobbleDeg: 14,
     wobbleRate: 3,
@@ -378,7 +377,7 @@ export const feelTuning = {
     pressTiltDeg: 12,
     /** The round shadow straight below in the air: size (m), darkness (0 to 1), and how quickly it pales with height. */
     shadowSize: 0.75,
-    shadowOpacity: 0.55,
-    shadowFade: 0.12,
+    shadowOpacity: 0.6,
+    shadowFade: 0.07,
   },
 };
