@@ -175,6 +175,8 @@ export function createPoles(el, tuning) {
     setTapFilter(fn) { tapFilter = fn; },
     /** Where the left and right halves meet, in CSS pixels. @param {number} x */
     setSplit(x) { splitX = x; },
+    /** @param {boolean} on */
+    setFlip(on) { void on; },
     /** Forget every held finger, e.g. when the phone is folded or rotated. */
     cancelAll() {
       fingers.clear();

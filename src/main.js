@@ -29,7 +29,7 @@ import { createCameraRig } from './camera/camera-rig.js';
 import { loadCameraPrefs, saveCameraPrefs } from './camera/camera-prefs.js';
 import { createCameraButton } from './ui/camera-button.js';
 import { createRewindHistory, playbackFrame } from './motion/rewind.js';
-import { createRewindButton } from './ui/rewind-button.js';
+import { createRewindButton, createCrashRewind } from './ui/rewind-button.js';
 import { createLandingPopup } from './ui/landing-popup.js';
 import { createTrickTracker } from './tricks/tracker.js';
 import { createTuningPanel } from './ui/tuning-panel.js';
@@ -142,6 +142,7 @@ function start() {
     tracker.cancel();
     poles.cancelAll();
     feel.reset();
+    crashRewind.hide();
   }
   let mapOpen = false;
   const play = mountain ? setupMountainPlay({
@@ -155,7 +156,8 @@ function start() {
   }) : null;
   /** @type {HTMLElement} */ (document.getElementById('map-btn')).style.display = play ? 'flex' : 'none';
 
-  createRewindButton(() => {
+  /** @param {() => import('./motion/state.js').SkierState[]} go where to go back to */
+  function rewind(go) {
     if (play?.busy) return;
     poles.cancelAll();
     popup.hide();
@@ -163,12 +165,15 @@ function start() {
     // Tapping again during playback carries on further back from where it has got to.
     const shown = playbackFrame(playbackTime, tuning.rewind.playbackTime, playback.length);
     const before = playback.length ? playback.slice(shown.index) : [];
-    const more = history.rewind(tuning.rewind.seconds);
+    const more = go();
     if (!more.length) return;
     feel.reset();
     playback = before.length ? before.concat(more.slice(1)) : more;
     playbackTime = 0;
-  });
+    crashRewind.hide();
+  }
+  createRewindButton(() => rewind(() => history.rewind(tuning.rewind.seconds)));
+  const crashRewind = createCrashRewind(() => rewind(() => history.rewindCrash(tuning.fall.rewindBefore)));
 
   /** @param {number} frameTime */
   function stepPlayback(frameTime) {
@@ -194,6 +199,7 @@ function start() {
     feel.clearTracks();
     spray.clear();
     menus.keeper.resetRun();
+    crashRewind.hide();
     cam.snap();
   }
 
@@ -237,6 +243,7 @@ function start() {
   const menus = setupMenus({
     tuning, ranges, version: VERSION, cam, tuningPanel, play,
     onCameraChange() { savePrefs(); camButton.refresh(); },
+    onFlip(on) { poles.setFlip(on); },
     onRestart: backToTop,
     onPauseChange: applyPause,
     // Closing the lab goes back to the pause menu, over a fresh picture of the run.
@@ -359,6 +366,7 @@ function start() {
         upkeep.draw(cam.camera);
         popup.setLive(skier.state.airborne ? tracker.current() : '');
         menus.hud.update(menus.keeper.run, poles.status);
+        crashRewind.update(skier.state.crashed && !playback.length, waiting ? 0 : frameTime);
         overlay.update(frameTime, screen.info);
         now.lift = !!play?.riding.lift; now.view = cam.view; now.playing = !waiting && !menus.starting;
         upkeep.drawn(frameTime, now);

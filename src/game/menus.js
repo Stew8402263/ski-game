@@ -15,8 +15,9 @@ import { createPauseMenu } from '../ui/pause-menu.js';
  * @param {string} o.version
  * @param {{ view: 'behind' | 'front', setView: (v: 'behind' | 'front') => void }} o.cam
  * @param {() => void} o.onCameraChange save the camera choice and update its button
- * @param {{ setOpen: (o: boolean) => void, refresh: () => void, persist: () => void }} o.tuningPanel
+ * @param {{ setOpen: (o: boolean) => void, refresh: () => void, persist: () => void, copy: (copied?: () => void) => void }} o.tuningPanel
  * @param {ReturnType<typeof import('./mountain-play.js').setupMountainPlay> | null} o.play
+ * @param {(on: boolean) => void} o.onFlip left and right swapped or put back
  * @param {() => void} o.onRestart back to the top
  * @param {() => void} o.onPauseChange the pause menu opened or closed
  * @param {() => void} o.onLookLab open the look lab
@@ -37,12 +38,24 @@ export function setupMenus(o) {
     if (!on) o.tuningPanel.setOpen(false);
   }
   setTuning(settings.showTuning);
+  o.onFlip(settings.flipControls);
 
   const pause = createPauseMenu({
     version: o.version,
     bests,
     getView: () => o.cam.view,
     setView(v) { o.cam.setView(v); o.onCameraChange(); },
+    getFlip: () => settings.flipControls,
+    setFlip(on) {
+      settings.flipControls = on;
+      saveSettings(settings);
+      o.onFlip(on);
+    },
+    feel: {
+      knobs: o.tuning.knobs, ranges: o.ranges,
+      onSave() { o.tuningPanel.refresh(); o.tuningPanel.persist(); },
+      onCopy: o.tuningPanel.copy,
+    },
     getTuning: () => settings.showTuning,
     setTuning,
     onRestart: o.onRestart,

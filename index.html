@@ -98,6 +98,19 @@
     }
     #rewind-btn svg { width: 36px; height: 36px; }
     #rewind-btn:active { background: rgba(255, 240, 180, 0.45); }
+    /* One-tap Rewind after a crash: low in the middle, between the thumbs and off the crease. */
+    #crash-rewind {
+      position: fixed; z-index: 21; display: none; align-items: center; gap: 8px;
+      left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%);
+      min-width: 148px; height: 56px; padding: 0 22px 0 16px; justify-content: center;
+      border: none; border-radius: 28px; background: #ffd94a; color: #26304a; touch-action: none;
+      font: italic 700 22px/1 Georgia, 'Times New Roman', serif; box-shadow: 0 3px 12px rgba(20, 30, 60, 0.35);
+    }
+    #crash-rewind svg { width: 30px; height: 30px; }
+    #crash-rewind.show { display: flex; animation: cr-in 0.22s ease-out; }
+    #crash-rewind:active { background: #ffe88a; }
+    @keyframes cr-in { 0% { opacity: 0; } 100% { opacity: 1; } }
+    html[data-layout="inner-sideways"] #crash-rewind { left: 27%; }
     /* Landing grade: yellow italic serif with a white label, upper middle (above the
        inner screen's fold). Sideways on the inner screen it sits in the left half. */
     #landing-popup {
@@ -169,7 +182,7 @@
     }
     #map-btn svg { width: 32px; height: 32px; }
     #map-btn.on { background: rgba(255, 255, 255, 0.3); }
-    html.map-open #rewind-btn, html.map-open #cam-btn, html.map-open #tune-btn, html.map-open #map-btn, html.map-open #trick-live { display: none !important; }
+    html.map-open #crash-rewind, html.map-open #rewind-btn, html.map-open #cam-btn, html.map-open #tune-btn, html.map-open #map-btn, html.map-open #trick-live { display: none !important; }
     #map-ui { position: fixed; inset: 0; z-index: 21; display: none; }
     #map-ui .map-surface { position: absolute; inset: 0; touch-action: none; }
     #map-ui .map-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -328,6 +341,9 @@
       <path d="M13 8.5v11L5 14z"/><path d="M23 8.5v11L15 14z"/>
     </svg>
   </button>
+  <button id="crash-rewind" aria-label="Rewind to before the crash">
+    <svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M13 8.5v11L5 14z"/><path d="M23 8.5v11L15 14z"/></svg>Rewind
+  </button>
   <button id="cam-btn" aria-label="Camera view">
     <svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round">
       <rect x="3" y="8" width="16" height="12" rx="3"/>
@@ -381,10 +397,22 @@
         <div class="seg"><button data-cam="behind">Behind</button><button data-cam="front">In front</button></div></div>
       <div class="menu-row"><span class="menu-label">Tuning panel</span>
         <div class="seg"><button data-tune="on">On</button><button data-tune="off">Off</button></div></div>
+      <button class="menu-btn" data-act="feel">Controls &amp; feel</button>
       <button class="menu-btn" data-act="restart">Restart at the top</button>
       <div class="menu-foot"><button class="menu-link" data-act="credits">Credits</button><button class="menu-link" data-act="looklab">Look lab</button><span class="menu-version"></span></div>
     </div>
     <div class="menu-card menu-bests"><div class="menu-subtitle">Your bests</div><div class="bests-list"></div></div>
+    <!-- Controls & feel: the ten big sliders, five each side of the crease. -->
+    <div class="menu-card menu-main menu-feel">
+      <div class="menu-row feel-head"><span class="menu-subtitle">Controls &amp; feel</span><button class="menu-link on" data-act="feel-done">Done</button></div>
+      <div class="knob-list"></div>
+    </div>
+    <div class="menu-card menu-bests menu-feel">
+      <div class="knob-list"></div>
+      <div class="menu-row"><span class="menu-label">Flip left and right</span>
+        <div class="seg"><button data-flip="off">Off</button><button data-flip="on">On</button></div></div>
+      <div class="feel-foot"><button class="menu-link" data-act="feel-reset">Reset</button><button class="menu-link" data-act="feel-copy">Copy settings</button></div>
+    </div>
   </div>
   <div id="map-ui">
     <div class="map-surface"></div>
