@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createExplored, recordJump, loadSecrets, saveSecrets } from '../src/world/mountain/explore.js';
-import { treeHit, hitObstacles, treesAround } from '../src/motion/snow/obstacles.js';
+import { touching, hitObstacles, treesAround } from '../src/motion/snow/obstacles.js';
 import { createSkierState } from '../src/motion/state.js';
 import { planeTerrain } from '../src/world/terrain-shape.js';
 import { tuningDefaults } from '../src/config/tuning.js';
@@ -82,11 +82,11 @@ describe('trees', () => {
   it('hits a trunk at ground level, not when flying over the top', () => {
     const terrain = planeTerrain(0);
     const s = createSkierState(terrain, 0.2, -10);
-    expect(treeHit(s, [tree])).toBe(tree);
+    expect(touching(s, [tree], t().bump)).not.toBe(null);
     s.y = 5;
-    expect(treeHit(s, [tree])).toBe(null);
+    expect(touching(s, [tree], t().bump)).toBe(null);
     const far = createSkierState(terrain, 3, -10);
-    expect(treeHit(far, [tree])).toBe(null);
+    expect(touching(far, [tree], t().bump)).toBe(null);
   });
   it('a light touch only nudges you round; a hard hit crashes', () => {
     const terrain = { ...planeTerrain(0), trees: [tree] };

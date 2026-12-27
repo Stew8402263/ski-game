@@ -91,6 +91,13 @@ export const feelTuning = {
     sharpGrip: 5.5,
     driftGrip: 1.1,
     mostGrip: 42,
+    /** Slip angles between which the edges stop biting and just slide, degrees. */
+    letGoFrom: 26,
+    letGoTo: 58,
+    /** Sliding slower than this (m/s) the edges bite whatever the angle, so standing across the hill doesn't slip. */
+    standSpeed: 2.5,
+    /** The fastest the skis ever swing, radians per second. */
+    mostSwing: 5,
     /** Share of the bent-away speed the skis give back (1 = loses nothing). */
     carveKeep: 0.97,
     sharpKeep: 0.8,
@@ -159,6 +166,9 @@ export const feelTuning = {
     gap: 0.5,
     /** Dead ends narrower than this (m) between things in one clump are closed off. */
     pocket: 3,
+    /** A park rail or box this much (m) above the snow is in the way, and this close (m) to its side you touch it. */
+    barStep: 0.2,
+    barMargin: 0.15,
     /** Share of the speed kept in a tree crash. */
     crashKeep: 0.15,
   },

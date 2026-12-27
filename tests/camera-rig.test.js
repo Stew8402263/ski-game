@@ -230,3 +230,28 @@ describe('the hill never gets in the way', () => {
     }
   });
 });
+
+describe('the two camera sliders', () => {
+  it.each(VIEWS)('from %s: Camera height moves it away, Camera turn speed makes it follow sooner', (view) => {
+    /** @param {'cameraHeight' | 'cameraTurnSpeed'} knob @param {number} v */
+    const after = (knob, v) => {
+      const own = structuredClone(tuning), rig = (own.knobs[knob] = v, createCameraRig(hill, own, { view, zoom: 'far' }));
+      rig.resize(669, 869, 'inner-upright');
+      const s = createSkierState(hill.shape, 0, 0, 14), at = new THREE.Vector3();
+      let x = 0, z = 0;
+      put(hill, s, 0, 0, 0, -14);
+      rig.update(at.set(s.x, s.y, s.z), s, 0);
+      const from = lookYaw(rig.camera);
+      // Off across the hill for good, not just a turn.
+      for (let f = 0; f < 180; f++) {
+        x += 14 * Math.sin(1) / 60; z -= 14 * Math.cos(1) / 60;
+        put(hill, s, x, z, 14 * Math.sin(1), -14 * Math.cos(1));
+        s.heading = 1;
+        rig.update(at.set(s.x, s.y, s.z), s, 1 / 60);
+      }
+      return { turned: Math.abs(wrap(lookYaw(rig.camera) - from)), away: rig.camera.position.distanceTo(at) };
+    };
+    expect(after('cameraHeight', 1.5).away).toBeGreaterThan(after('cameraHeight', 0.5).away * 1.5);
+    expect(after('cameraTurnSpeed', 1.5).turned).toBeGreaterThan(after('cameraTurnSpeed', 0.5).turned * 1.2);
+  });
+});

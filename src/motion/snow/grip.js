@@ -10,11 +10,6 @@ import { mixTurn, smooth } from './steer.js';
 /** @typedef {import('../state.js').SkierState} SkierState */
 /** @typedef {import('../state.js').Tuning} Tuning */
 
-/** Slip angles between which the edges stop biting and just slide, degrees. */
-const LET_GO = [26, 58];
-/** Sliding slower than this (m/s) the edges bite fully, whatever the angle: standing across the hill doesn't slip. */
-const STANDING = 2.5;
-
 /**
  * One step of the edges at work.
  * @param {SkierState} s @param {Tuning} t @param {number} dt
@@ -27,7 +22,7 @@ export function edgeGrip(s, t, dt, v) {
   if (before < 1e-6) return 0;
   const angle = Math.atan2(Math.abs(v.side), Math.abs(v.along)) / DEG;
   // The more sideways the skis are, the less they bite.
-  const loose = smooth(LET_GO[0], LET_GO[1], angle) * clamp01(before / STANDING);
+  const loose = smooth(T.letGoFrom, T.letGoTo, angle) * clamp01(before / T.standSpeed);
   const mix = (/** @type {number} */ gentle, /** @type {number} */ sharp, /** @type {number} */ drift) => {
     const m = mixTurn(s, gentle, sharp, drift);
     return m + (drift - m) * loose;
@@ -38,7 +33,7 @@ export function edgeGrip(s, t, dt, v) {
   v.side += change;
   const after = Math.hypot(v.along, v.side);
   // A carve or a sharp turn gives speed back only while the edges bite.
-  const bite = 1 - smooth(LET_GO[0], LET_GO[1], angle);
+  const bite = 1 - smooth(T.letGoFrom, T.letGoTo, angle);
   const keep = s.ease > 0 ? bite : mixTurn(s, T.carveKeep * bite, T.sharpKeep * bite, T.driftKeep);
   const kept = after + (before - after) * keep;
   if (after > 1e-6) { v.along *= kept / after; v.side *= kept / after; }

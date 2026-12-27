@@ -21,6 +21,7 @@ export function stepSkier(s, input, terrain, t, dt) {
   clearEvents(s);
   s.switchBack += dt;
   s.wobble = Math.max(0, s.wobble - dt);
+  s.press = Math.max(0, s.press - dt);
   // A jump pressed a moment too early is remembered and used at the first chance.
   s.jumpWanted = input.jump > 0 ? Math.max(t.jump.earlyWindow, dt) : Math.max(0, s.jumpWanted - dt);
   if (s.fallTimer > 0) stepCrash(s, terrain, t, dt);

@@ -2,9 +2,10 @@
 // steer the momentum through their grip, and nothing ever sets the direction
 // of travel directly. The parts: contact.js (the ground), steer.js (turning
 // the skis), grip.js (carve, skid and drift), pace.js (friction, brake and
-// push) and obstacles.js. Pure maths.
+// push), obstacles.js and bars.js. Pure maths.
 import { leaveSnow, jumpFromSnow } from '../air/flight.js';
 import { DEG, alongSlope, clamp, easeStep, wrap } from '../vec.js';
+import { hitBars } from './bars.js';
 import { layOnSnow, slopeUnder, takesOff, travelOn } from './contact.js';
 import { edgeGrip, measureSlip, scrub } from './grip.js';
 import { hitObstacles } from './obstacles.js';
@@ -82,8 +83,9 @@ export function stepSnow(s, input, terrain, t, dt) {
   const lean = Math.atan(push / (t.sim.gravity * n.y)) * (s.switch ? -1 : 1), most = t.turn.mostEdge * DEG;
   s.edge += (clamp(lean, -most, most) - s.edge) * easeStep(t.turn.edgeTime, dt);
 
+  const x = s.x, z = s.z;
   move(s, terrain, v.along * f.x + v.side * r.x, v.along * f.z + v.side * r.z, speed, dt);
-  hitObstacles(s, terrain, t);
+  if (!hitObstacles(s, terrain, t)) hitBars(s, x, z, terrain, t);
 }
 
 /**

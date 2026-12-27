@@ -18,6 +18,8 @@ import { createLooseSkis } from './loose-skis.js';
 
 /** A turn bigger than this in one step (radians) is a jolt, not a spin: it's eased out over the next moments. */
 const JOLT = 0.17;
+/** A sideways or upward shift bigger than this in one step (metres, beyond what the speed explains) is eased out too. */
+const SHIFT = 0.06;
 /** The most sideways pull believed in one step (m/s²): more is a knock, not a turn. */
 const MOST_PULL = 45;
 /** How quickly the step-by-step pull is averaged (per second). */
@@ -65,6 +67,8 @@ export function createSkier(scene, slope, tuning, model) {
   const prevQ = new THREE.Quaternion(), nowQ = new THREE.Quaternion(), drawnQ = new THREE.Quaternion();
   /** What's left of a jolt, easing out: `jolt` turned by `left` of its size. */
   const jolt = new THREE.Quaternion(), none = new THREE.Quaternion(), left = createSpring();
+  /** What's left of a shift, easing out: `shift` by `back` of its size. */
+  const shift = new THREE.Vector3(), step3 = new THREE.Vector3(), back = createSpring();
   const pull = { right: 0, forward: 0 }, stepPull = { right: 0, forward: 0 };
   /** How much the body turns about its middle: `float` 0 on the snow, 1 flying. `fallen` 1 while crashed, when the physics itself swings the feet round the middle. */
   const float = createSpring(), fallen = createSpring();
@@ -100,6 +104,7 @@ export function createSkier(scene, slope, tuning, model) {
     savePrev();
     nowQ.copy(prevQ);
     left.snap(0);
+    back.snap(0);
     float.snap(state.airborne ? 1 : 0);
     fallen.snap(state.crashed ? 1 : 0);
     slope.shape.normalAt(state.x, state.z, n);
@@ -127,6 +132,19 @@ export function createSkier(scene, slope, tuning, model) {
     jolt.copy(prevQ).multiply(q.copy(nowQ).invert());
     left.snap(1);
     prevQ.copy(nowQ);
+  }
+
+  /** Eases out a move that happened all at once in the last step (knocked off a rail, caught by one). @param {number} dt */
+  function smoothShift(dt) {
+    // What neither the speed before nor the speed after explains.
+    const mx = state.x - prev.x, my = state.y - prev.y, mz = state.z - prev.z;
+    step3.set(mx - was.x * dt, my - was.y * dt, mz - was.z * dt);
+    const after = Math.hypot(mx - state.vx * dt, my - state.vy * dt, mz - state.vz * dt);
+    if (after < step3.length()) step3.set(mx - state.vx * dt, my - state.vy * dt, mz - state.vz * dt);
+    if (step3.length() < SHIFT) return;
+    shift.multiplyScalar(back.value).sub(step3);
+    back.snap(1);
+    prev.x += step3.x; prev.y += step3.y; prev.z += step3.z;
   }
 
   /**
@@ -163,6 +181,8 @@ export function createSkier(scene, slope, tuning, model) {
     // Pulling down in switch flips the skis round at once; the figure swings round by itself (`turn`).
     if (wasSwitch && !state.switch && state.switchBack < dt * 0.5) prevQ.copy(nowQ);
     else smoothJolt();
+
+    smoothShift(dt);
 
     // What the skier leans against.
     const snow = !state.airborne && !state.crashed && state.rail < 0;
@@ -215,6 +235,10 @@ export function createSkier(scene, slope, tuning, model) {
       under.set(state.nx, state.ny, state.nz);
     }
     mesh.position.set(x, y, z).add(swing);
+    if (back.value > 0.0005) {
+      mesh.position.addScaledVector(shift, back.value);
+      back.update(0, t.settleRate, 1, frameTime);
+    }
     const at = mesh.position, ground = slope.shape.heightAt(at.x, at.z), height = Math.max(0, at.y - ground);
     // Switching back to forwards: swing round from facing backwards.
     turn.rotation.y = Math.PI * (1 - ramp(0, tuning.rotate.switchBackTime, state.switchBack));

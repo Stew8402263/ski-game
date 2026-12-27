@@ -41,18 +41,6 @@ const thick = (tr) => tr.trunk ?? tr.radius;
 const above = (s, tr) => s.y > tr.top - tr.height * 0.35;
 
 /**
- * The tree the skier is running into, if any: inside its trunk and below its upper branches.
- * @param {SkierState} s @param {Tree[]} trees
- * @returns {Tree | null}
- */
-export function treeHit(s, trees) {
-  for (const tr of trees) {
-    if (Math.hypot(s.x - tr.x, s.z - tr.z) <= thick(tr) && !above(s, tr)) return tr;
-  }
-  return null;
-}
-
-/**
  * What the skier is inside: one post, or a few standing too close to squeeze
  * between. Those count as one thing with no pockets in it, so nobody can ski
  * into a dead end between two trunks.

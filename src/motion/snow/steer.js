@@ -10,8 +10,8 @@ import { DEG, clamp, clamp01, easeStep, wrap } from '../vec.js';
 const SLOW = 0.4, MOVING = 2;
 /** Slope (rise per metre) from which a drift knows which way is across the hill. */
 const HILL = 0.1;
-/** As good as no limit on turning, and the fastest the skis ever swing, radians per second. */
-const FREE = 20, FASTEST = 5;
+/** As good as no limit on turning, radians per second. */
+const FREE = 20;
 
 /** 0 below lo, 1 above hi, and a smooth curve between. @param {number} lo @param {number} hi @param {number} x */
 export const smooth = (lo, hi, x) => { const u = clamp01((x - lo) / (hi - lo)); return u * u * (3 - 2 * u); };
@@ -22,8 +22,8 @@ export function mixTurn(s, gentle, sharp, drift) {
   return (gentle + (sharp - gentle) * a) * (1 - b) + drift * b;
 }
 
-/** Turns and settles take longer in powder and with the smoothness slider up. @param {SkierState} s @param {Tuning} t */
-const softness = (s, t) => t.knobs.turnSmoothness * (1 + (t.turn.powderSlow - 1) * s.powder);
+/** Turns and settles take longer in powder and with the smoothness slider up (squared, so its ends can really be felt). @param {SkierState} s @param {Tuning} t */
+const softness = (s, t) => t.knobs.turnSmoothness ** 2 * (1 + (t.turn.powderSlow - 1) * s.powder);
 
 /** The way the skier faces along the snow: the tips, or the tails in switch. @param {SkierState} s */
 export const facing = (s) => s.heading + (s.switch ? Math.PI : 0);
@@ -76,7 +76,7 @@ export function swingSkis(s, t, dt, travelTurn, speed, n) {
     const cap = Math.max(T.angleHold * (Math.PI / 2 - turned), slack) + open;
     if (side > 0) hi = Math.min(hi, cap); else lo = Math.max(lo, -cap);
   }
-  const rate = clamp(lo > hi ? (lo + hi) / 2 : clamp(want, lo, hi), -FASTEST, FASTEST);
+  const rate = clamp(lo > hi ? (lo + hi) / 2 : clamp(want, lo, hi), -T.mostSwing, T.mostSwing);
   s.turnRate += (rate - s.turnRate) * easeStep(T.swingTime * softness(s, t), dt);
   if (Math.abs(s.turnRate) < 1e-5 && want === 0) s.turnRate = 0;
   s.heading = wrap(s.heading + s.turnRate * dt);

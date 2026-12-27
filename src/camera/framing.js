@@ -7,16 +7,6 @@
 const RAD = Math.PI / 180;
 
 /**
- * How far to move toward a target this frame for a given follow rate
- * (per second). Frame-rate independent: two half frames equal one full frame.
- * @param {number} rate per second
- * @param {number} dt seconds
- */
-export function smoothFactor(rate, dt) {
-  return 1 - Math.exp(-rate * dt);
-}
-
-/**
  * Follows a target that moved evenly from `from` to `to` during this frame.
  * Exact for that movement, so 30, 60 and 120 frames a second end up in the
  * same place even while the target is moving.

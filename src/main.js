@@ -151,7 +151,7 @@ function start() {
   const rewind = createRewindPlayer({
     tuning, skier, busy: () => !!play?.busy,
     onPress() { poles.cancelAll(); popup.hide(); tracker.cancel(); },
-    onStart() { feel.reset(); },
+    onStart() { feel.reset(); play?.forgetJump(); },
   });
 
   function backToTop() {

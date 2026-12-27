@@ -62,7 +62,7 @@ async function hitches() {
     const w = /** @type {any} */ (window);
     w.__probePlay.goTo(60, -230);
     const s = w.__probe();
-    Object.assign(s, { y: s.y + 8, vx: 0, vy: 0, vz: -14, airborne: true, airTime: 0.3, qx: 1, qy: 0, qz: 0, qw: 0 });
+    Object.assign(s, { y: s.y + 8, vx: 0, vy: 0, vz: -14, airborne: true, tricked: true, airTime: 0.3, qx: 1, qy: 0, qz: 0, qw: 0 });
     let down = 0;
     for (let i = 0; i < 300; i++) { w.__frame('crash'); if (w.__probe().fallTimer > 0) down++; }
     return down;

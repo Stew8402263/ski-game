@@ -17,7 +17,7 @@ A new session can carry on from this file. Corey's full brief is below in short 
 - Engine: Three.js 0.187 (in `vendor/`), WebGL 2, plain ES modules, published by GitHub Pages from `main`. Corey publishes: Create PR, then merge.
 - The ground: `terrain-build.js` sculpts a 191 × 281 grid, 4 m apart, from `layout.js`, read with Catmull-Rom curves (`heightfield.js`). Jumps are added on top (`shape.heightAt`).
 - World axes: downhill is −z, x = −across, z = −down. The map is x −360 to 400, z −1000 to 120.
-- Cameras: Mountain view (looking steeply down, about 30 m away), Chase view and the gondola (both see the horizon).
+- Cameras: Behind and In front (both high up, looking down), and the gondola (sees the horizon).
 
 ## Shared data formats
 

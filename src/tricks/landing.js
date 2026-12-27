@@ -54,8 +54,8 @@ export function landingErrors(skiForward, skiUp, normal, velocity, minSpeed = 0.
   return { tiltDeg, yawDeg, upsideDown: upDot < 0 };
 }
 
-/** True when a landing hits the slope too hard to stay up. @param {number} impact m/s @param {Pick<Tuning, 'land' | 'knobs'>} t */
-export const tooHard = (impact, t) => impact / t.knobs.landingForgiveness > t.land.crashImpact;
+/** True when a landing hits the slope too hard to stay up. The forgiveness slider moves this only part of the way, so plain skiing off a drop never crashes you. @param {number} impact m/s @param {Pick<Tuning, 'land' | 'knobs'>} t */
+export const tooHard = (impact, t) => impact / Math.sqrt(t.knobs.landingForgiveness) > t.land.crashImpact;
 
 /**
  * The grade for a landing, or null for a hop too short to count.

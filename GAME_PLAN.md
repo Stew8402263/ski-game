@@ -347,6 +347,8 @@ I'm a beginner. I don't read code, I have no computer, and I work only from an i
 
 ## Milestone prompts
 
+These are the prompts as first used. Version 0.20.0 replaced some of what they ask for: edge catches, the chase camera and camera shake are gone, and must not come back.
+
 Paste each prompt into a new session in the Code tab, with `ski-game` picked and the permission mode set to **Plan**. If the plan looks wrong, say what to change before you approve it. Publish, tick the checklist on your phone, and make sure the final round is published before the next milestone.
 
 ### Milestone 0: Project setup and first publish

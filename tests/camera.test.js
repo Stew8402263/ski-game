@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import {
-  smoothFactor, followMoving, createGlide, createTracker, wrapAngle, slopeAlongDeg, orbitOffset, aimTilt, speedPull, layoutFraming, hitsSkier, placeCamera, drawnAt,
+  followMoving, createGlide, createTracker, wrapAngle, slopeAlongDeg, orbitOffset, aimTilt, speedPull, layoutFraming, hitsSkier, placeCamera, drawnAt,
 } from '../src/camera/framing.js';
 import { travelYaw } from '../src/camera/direction.js';
 import { landingSpot } from '../src/camera/landing-spot.js';
@@ -17,8 +17,6 @@ const deg = (/** @type {number} */ d) => (d * Math.PI) / 180;
 
 describe('smooth following', () => {
   it('is frame-rate independent', () => {
-    const one = smoothFactor(2, 1 / 60), half = smoothFactor(2, 1 / 120);
-    expect(1 - (1 - half) * (1 - half)).toBeCloseTo(one, 10);
     // Chasing something that moves evenly, two half frames land where one whole one does.
     const whole = followMoving(0, 1, 2, 3, 1 / 30);
     expect(followMoving(followMoving(0, 1, 1.5, 3, 1 / 60), 1.5, 2, 3, 1 / 60)).toBeCloseTo(whole, 10);

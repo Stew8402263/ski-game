@@ -15,7 +15,8 @@ const HOLDS_HILL = 0.2;
  * @param {SkierState} s @param {number} pulled 0..1 @param {Tuning} t @param {number} dt
  */
 export function easeBrake(s, pulled, t, dt) {
-  let brake = s.press > 0 ? 0 : pulled;
+  let brake = pulled;
+  if (brake > 0) s.press = 0; // braking ends a press
   if (brake <= 0) s.switchLock = false;
   if (s.switch && brake > 0 && !s.switchLock) {
     s.switch = false; s.switchLock = true; s.switchBack = 0;
