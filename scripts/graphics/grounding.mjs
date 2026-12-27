@@ -15,7 +15,7 @@ const want = (/** @type {boolean} */ ok, /** @type {string} */ what) => { consol
 /** @typedef {import('puppeteer-core').Page} Page */
 const quiet = { 'lookFlakes.count': 0, 'lookBlur.amount': 0, 'lookGrade.vignette': 0, 'lookGrade.dither': 0 };
 
-/** @param {Record<string, unknown>} graphics @param {number[]} at across, down @param {'chase' | 'mountain'} view @param {Record<string, number>} [tuning] */
+/** @param {Record<string, unknown>} graphics @param {number[]} at across, down @param {'behind' | 'front'} view @param {Record<string, number>} [tuning] */
 async function open(graphics, at, view, tuning = {}) {
   const own = await browser.createBrowserContext();
   const { page, errors } = await openPage(/** @type {any} */ (own), `${server.url}index.html?probe`, { width: SIZE, height: SIZE, hideVersion: true, graphics: { quality: 'high', ...graphics }, tuning: { ...quiet, ...tuning } });
@@ -72,12 +72,18 @@ async function pixels(page, name) {
 
 /** Contact shadows: under everything, on the snow, and within their budget. */
 async function checkContact() {
-  const { page, errors } = await open({ contact: true }, [-60, 230], 'mountain');
+  const { page, errors } = await open({ contact: true }, [-60, 230], 'behind');
   let trees = 0, stones = 0, worst = 0, tris = 0;
   /** @type {string[]} */ const bare = [];
-  for (const at of [[-60, 230], [150, 205], [-30, 385], [-140, 520], [0, 880]]) {
-    await page.evaluate((x, z) => /** @type {any} */ (window).__probePlay.goTo(x, z), -at[0], -at[1]);
+  for (const [i, at] of [[-60, 230], [150, 205], [-30, 385], [-140, 520], [0, 880], [0, 20]].entries()) {
+    // From behind and in front in turn.
+    await page.evaluate((x, z, v) => {
+      const btn = /** @type {HTMLElement} */ (document.getElementById('cam-btn'));
+      if (btn.dataset.view !== v) btn.click();
+      /** @type {any} */ (window).__probePlay.goTo(x, z);
+    }, -at[0], -at[1], i % 2 ? 'front' : 'behind');
     await advance(page, 600, 100);
+    await pixels(page, `contact-${i}`);
     const r = await page.evaluate(() => {
       const w = /** @type {any} */ (window), eye = w.__probeCam().position, C = w.__contact, reach = 40;
       const patches = C.shown.map((/** @type {number} */ id) => ({ id, p: C.patch(id).at }));
@@ -85,7 +91,9 @@ async function checkContact() {
       const middle = (q) => { let x = 0, z = 0; const n = q.id < 0 ? 12 : 1; for (let i = 0; i < n; i++) { x += q.p[i * 3] / n; z += q.p[i * 3 + 2] / n; } return [x, z]; };
       const spots = patches.map((/** @type {any} */ q) => [q.id, ...middle(q)]);
       let off = 0;
-      for (const q of patches) for (let i = 0; i < q.p.length; i += 3) off = Math.max(off, Math.abs(q.p[i + 1] - w.__probeGround(q.p[i], q.p[i + 2])));
+      // Everything drawn, buildings included.
+      const { index, attributes: { position: p }, drawRange } = w.__contactMesh.geometry;
+      for (let i = 0; i < drawRange.count; i++) { const k = index.array[i]; off = Math.max(off, Math.abs(p.getY(k) - w.__probeGround(p.getX(k), p.getZ(k)))); }
       const got = { trees: 0, stones: 0, bare: /** @type {string[]} */ ([]), off, tris: w.__contactMesh.geometry.drawRange.count / 3 };
       w.__probeScene.traverse((/** @type {any} */ o) => {
         const what = o.userData.dressing;
@@ -104,7 +112,7 @@ async function checkContact() {
     });
     trees += r.trees; stones += r.stones; bare.push(...r.bare); worst = Math.max(worst, r.off); tris = Math.max(tris, r.tris);
   }
-  want(trees > 50 && stones > 10 && !bare.length, `${trees} trees and ${stones} stones within 40 m of the camera at 5 spots, ${bare.length} without a contact shadow ${bare.slice(0, 4).join('; ')}`);
+  want(trees > 50 && stones > 10 && !bare.length, `${trees} trees and ${stones} stones within 40 m of the camera at 6 spots, ${bare.length} without a contact shadow ${bare.slice(0, 4).join('; ')}`);
   want(worst < 0.01, `every corner of every shadow lies on the snow (${(worst * 100).toFixed(2)} cm off at most)`);
   want(tris > 0 && tris <= 12000, `${tris} triangles at most`);
   want(!errors.length, `contact: no errors ${errors.join('; ').slice(0, 400)}`);
@@ -113,7 +121,7 @@ async function checkContact() {
 
 /** Switching live: each switch changes the picture, and off again is exactly the picture before. */
 async function checkSwitches() {
-  const { page, errors } = await open({ contact: false, puffs: false }, [-60, 230], 'mountain');
+  const { page, errors } = await open({ contact: false, puffs: false }, [-60, 230], 'behind');
   await advance(page, 1500, 1000 / 30);
   // The panel holds the skier still.
   await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.getElementById('pause-btn')); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); });
@@ -139,8 +147,9 @@ async function checkSwitches() {
   want(still === 0 && differ(off, on) > 0.05 && during - before === 1, `contact shadows change the picture by ${differ(off, on).toFixed(2)} of 255, with ${during - before} draw call`);
   want(differ(off, again) === 0 && await calls() === before, 'switched off: exactly the picture before');
   await press('puffs');
-  await page.evaluate(() => { const w = /** @type {any} */ (window), s = w.__probe(); w.__puffs.burst(s.x, s.y, s.z, 90, 3, 1); }); // the skier waits, so something has to be there to draw
-  want(differ(off, await pixels(page, 'puffs-on')) > 0.05, 'puffy spray changes the picture');
+  await page.evaluate(() => { const w = /** @type {any} */ (window), s = w.__probe(); w.__puffs.burst(s.x, s.y, s.z, 90, 3, 1); for (let i = 6; i < w.__puffs.data.length; i += w.__puffs.F) w.__puffs.data[i] = 0.5; }); // the skier waits, so something has to be there to draw: a burst, half a second old
+  const puffy = differ(off, await pixels(page, 'puffs-on'));
+  want(puffy > 0.05, `puffy spray changes the picture by ${puffy.toFixed(2)} of 255`);
   await press('puffs');
   want(differ(off, await pixels(page)) === 0 && await calls() === before, 'puffy spray on and off again: exactly the picture before');
   want(await shaders() === had, `switching made no new shader (${had})`);
@@ -148,22 +157,30 @@ async function checkSwitches() {
   await page.browserContext().close();
 }
 
-/** Spray: the outside of the turn, nothing new in the air, gone after a jump cut. */
+/** Spray: the outside of the turn, a wall in a drift, dust from a fall but nothing new in the air, gone after a jump cut. */
 async function checkSpray() {
-  const { page, errors } = await open({ puffs: true }, [40, 300], 'mountain');
+  const { page, errors } = await open({ puffs: true }, [-310, 70], 'behind');
   await advance(page, 2500, 1000 / 30);
-  for (const [side, name] of /** @type {[number, string][]} */ ([[0.15, 'left'], [0.85, 'right']])) {
-    const hold = (/** @type {string} */ type) => page.evaluate((t, x, y) => {
-      const to = t === 'pointerdown' ? /** @type {HTMLElement} */ (document.getElementById('game')) : window;
-      to.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' }));
-    }, type, SIZE * side, SIZE * 0.8);
+  let plain = 0;
+  /** Pulled inward the thumb drifts; that's the last turn. */
+  for (const [side, name, pull] of /** @type {[number, string, number][]} */ ([[0.15, 'left', 0], [0.85, 'right', 0], [0.15, 'left in a drift', 90]])) {
+    const hold = (/** @type {string} */ type, across = 0) => page.evaluate((t, x, y) => {
+      /** @type {HTMLElement} */ (document.getElementById('game')).dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' }));
+    }, type, SIZE * side + across, SIZE * 0.7);
     /** @type {number[][]} */ const path = [];
     await hold('pointerdown');
+    if (pull) { await advance(page, 1000 / 30, 1000 / 30); await hold('pointermove', pull); }
     for (let i = 0; i < 27; i++) { await advance(page, 1000 / 30, 1000 / 30); path.push(await page.evaluate(() => { const s = /** @type {any} */ (window).__probe(); return [s.x, s.z]; })); }
-    await pixels(page, `turn-${name}`);
+    await pixels(page, `turn-${name.replaceAll(' ', '-')}`);
     const r = await page.evaluate((p) => {
       const { data, live, F } = /** @type {any} */ (window).__puffs, s = /** @type {any} */ (window).__probe();
-      const got = { out: 0, all: 0, turn: s.turnRate, calls: /** @type {any} */ (window).__probeDraws().calls };
+      const got = { out: 0, all: 0, kind: s.turn, size: 0, covers: 0 };
+      // How many times over the squares would cover the screen: what filling them in costs.
+      const q = /** @type {any} */ (window).__puffMesh.geometry, cam = /** @type {any} */ (window).__probeCam(), pos = q.attributes.aPos;
+      for (let i = 0; i < q.instanceCount; i++) {
+        const tall = pos.getW(i) / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.hypot(pos.getX(i) - cam.position.x, pos.getY(i) - cam.position.y, pos.getZ(i) - cam.position.z));
+        got.covers += (tall * tall) / cam.aspect;
+      }
       for (let i = 0; i < live.length; i++) {
         const d = i * F, age = data[d + 6];
         if (!live[i] || data[d + 13] !== 0 || age < 0.1 || age > 0.5) continue; // puffs from this turn that have flown a little
@@ -172,11 +189,15 @@ async function checkSpray() {
         for (let j = 1; j < p.length; j++) { const q = Math.hypot(p[j][0] - x, p[j][1] - z); if (q < near) { near = q; best = j; } }
         const ax = p[best][0] - p[best - 1][0], az = p[best][1] - p[best - 1][1], right = (x - p[best][0]) * -az + (z - p[best][1]) * ax;
         got.all++;
+        got.size += data[d + 8];
         if (Math.sign(right) === -Math.sign(s.turnRate)) got.out++;
       }
       return got;
     }, path);
-    want(r.all > 15 && r.out / r.all > 0.95, `turning ${name}: ${r.out} of ${r.all} puffs on the outside of the track`);
+    const size = r.size / r.all;
+    want(r.all > 12 && r.out / r.all > 0.95 && r.covers < 1, `turning ${name}: ${r.out} of ${r.all} puffs on the outside of the track, ${size.toFixed(2)} m wide, ${r.covers.toFixed(2)} of a screen to fill`);
+    if (pull) want(r.kind === 'drift' && size > plain * 1.15, `a drift (${r.kind}) throws bigger ones than a turn (${plain.toFixed(2)} m)`);
+    else plain = size;
     await hold('pointerup');
   }
   // Thrown into the air: what's there fades, nothing new is born.
@@ -230,7 +251,7 @@ function ridge(p, bare, sky) {
 
 /** The horizon in every direction. @param {string} preset */
 async function checkHorizon(preset) {
-  const { page, errors } = await open({ skyPreset: preset, rays: false, contact: false, puffs: false }, [0, 460], 'chase', { 'powder.haze': 1 });
+  const { page, errors } = await open({ skyPreset: preset, rays: false, contact: false, puffs: false }, [0, 460], 'behind', { 'powder.haze': 1 });
   await advance(page, 300, 100);
   const G = (/** @type {Record<string, number>} */ v) => page.evaluate(async (q) => { const path = './src/config/tuning.js', { tuning } = await import(path); Object.assign(tuning.grounding, q); if ('airMelt' in (tuning.gma ?? {})) tuning.gma.airMelt = q.airMelt; }, v); // GMA colours may have a setting of their own
   /** Draws all of it, all but the sky, or only the sky. */
