@@ -266,8 +266,70 @@ async function checkJump() {
   want(maps[0].every((v, i) => v === maps[1][i]), 'the same run gives exactly the same map');
 }
 
+/** The rarer kinds, laid with made-up moves side by side: a sideways skid, braking, a hard landing, a fall, a crossing. And the cost of a long, fast run. */
+async function checkKinds() {
+  const { page, errors } = await open('&testslope');
+  const m = await page.evaluate(() => {
+    const w = /** @type {any} */ (window), tracks = w.__probeFeel.tracks, idle = { ...w.__probe(), airborne: false, crashed: false, rail: -1, fallTimer: 0, turnRate: 0, sideSpeed: 0, brake: 0 };
+    tracks.clear();
+    /** @param {number} x @param {number} z @param {number} way @param {number} frames @param {(i: number) => any} moves */
+    const line = (x, z, way, frames, moves) => {
+      tracks.lift();
+      for (let i = 0; i < frames; i++) {
+        const { slip = 0, ...o } = moves(i), s = { ...idle, vx: Math.sin(way) * 10, vz: -Math.cos(way) * 10, heading: way + slip, sideSpeed: 10 * Math.abs(Math.sin(slip)), ...o };
+        x += s.vx / 60; z += s.vz / 60;
+        s.x = x; s.z = z;
+        tracks.update({ x, y: 0, z }, s, 1 / 60, true);
+      }
+    };
+    line(-7, 5, 0, 60, () => ({}));
+    line(-3, 5, 0, 60, () => ({ slip: 1.2 }));
+    line(1, 5, 0, 60, () => ({ brake: 1 }));
+    line(4, 5, 0, 60, (i) => ({ airborne: i > 15 && i < 35, airTime: i > 15 ? 1.2 : 0 }));
+    line(7, 5, 0, 60, (i) => ({ fallTimer: 1, crashed: i > 45 }));
+    line(-9, 2, Math.PI / 2, 60, () => ({}));
+    w.__probeCarve.update({ x: 0, z: 0 }, true);
+  }).then(() => read(page));
+  m.s.x = m.s.z = 0;
+  await picture(page, m, 'kinds', 18);
+  /** Deepest groove, highest berm on each side, and width, across a track at x. @param {number} x @param {number} z */
+  const cut = (x, z) => {
+    const rows = [z - 0.2, z - 0.1, z, z + 0.1, z + 0.2], over = (/** @type {number} */ d, /** @type {number} */ c) => rows.reduce((a, q) => a + at(m, x + d, q)[c], 0) / rows.length;
+    const ds = Array.from({ length: 61 }, (_, i) => (i - 30) / 25), deep = Math.max(...ds.map((d) => over(d, 0)));
+    const side = (/** @type {number} */ k) => Math.max(...ds.filter((d) => d * k > 0.35).map((d) => over(d, 1)));
+    return { deep, middle: over(0, 0), wide: ds.filter((d) => over(d, 0) > deep / 2 || over(d, 0) > 0.2).length / 25, left: side(-1), right: side(1) };
+  };
+  const plain = cut(-7, 0), skid = cut(-3, 0), brake = cut(1, 0), land = cut(4, -1.6), fall = cut(7, 0);
+  want(skid.wide > 1.4 * plain.wide && skid.deep < plain.deep && skid.middle > 0.15 && skid.left > 1.5 * skid.right, `sideways skid: ${skid.wide.toFixed(2)} m wide (straight ${plain.wide.toFixed(2)}), ${skid.deep.toFixed(2)} deep (${plain.deep.toFixed(2)}), snow ${skid.left.toFixed(2)} on the side it's pushed to, ${skid.right.toFixed(2)} on the other`);
+  want(brake.wide > 1.4 * plain.wide && brake.middle > 0.15 && brake.deep < plain.deep, `braking: ${brake.wide.toFixed(2)} m wide, ${brake.deep.toFixed(2)} deep, no ridge`);
+  want(land.deep > 1.2 * plain.deep && at(m, 4, 1)[0] + at(m, 4.2, 1)[0] === 0, `a hard landing presses deeper: ${land.deep.toFixed(2)}`);
+  want(fall.wide > 1.4 * plain.wide && at(m, 7, -3.6)[0] + at(m, 7.3, -3.6)[0] === 0, 'a fall scrapes one wide mark, which stops where the tumbling starts');
+  want(at(m, -6.8, 2)[0] > 0.5 && at(m, -7, 1.8)[0] > 0.5, 'where tracks cross, both are still there');
+
+  // What a frame costs once the track reaches right across the map.
+  const long = await page.evaluate(() => {
+    const w = /** @type {any} */ (window), tracks = w.__probeFeel.tracks, c = w.__probeCarve, s = { ...w.__probe(), airborne: false, crashed: false, rail: -1, vx: 0, vz: -15, heading: 0 };
+    tracks.clear();
+    for (let i = 0; i < 360; i++) {
+      s.z -= 0.25; s.x = Math.sin(i / 25) * 6;
+      tracks.update({ x: s.x, y: 0, z: s.z }, s, 1 / 60, true);
+    }
+    c.update({ x: s.x, z: s.z }, true);
+    const drawn = { ...c.cost };
+    c.update({ x: s.x, z: s.z }, true); // the same moment again
+    return { drawn, again: { ...c.cost } };
+  });
+  const full = await read(page);
+  let points = 0;
+  for (let i = 0; i < full.tex.length; i += 2) if (full.tex[i] || full.tex[i + 1]) points++;
+  want(long.drawn.draws === 1 && long.drawn.tris < 600 && long.again.draws === 0, `a long run costs 1 draw, ${long.drawn.tris} triangles and about ${(points / 1000).toFixed(0)} thousand points; nothing when nothing changed`);
+  want(!errors.length, `kinds: no errors ${errors.join('; ').slice(0, 400)}`);
+  await page.browserContext().close();
+}
+
 try {
   await checkSkiing();
+  await checkKinds();
   await checkComings();
   await checkJump();
 } catch (err) { problems.push(String(err)); console.error(err); } finally { await browser.close(); server.close(); }
