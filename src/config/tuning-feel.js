@@ -315,7 +315,7 @@ export const feelTuning = {
     /** Fitting the landing on screen: at most this many metres further out, how near the screen's edge the landing may be (share of the screen), and how quickly it eases out and back (per second). */
     airPullMax: 26,
     airMargin: 0.1,
-    airRate: 5,
+    airRate: 6.5,
     airBackRate: 1.8,
     /** Aim this many metres above the skier's feet. */
     aimHeight: 0.8,
@@ -333,7 +333,7 @@ export const feelTuning = {
     tapHeight: 0.8,
     /** The camera stays this far above the snow (metres), and rises this quickly over a hill in the way (per second). */
     clearance: 3,
-    raiseRate: 3,
+    raiseRate: 4.5,
     /** Below this speed (m/s) there's no real direction, so it holds the last one. */
     minSpeed: 1,
     /** Moving further than this in one frame (metres) cuts instead of gliding. */
