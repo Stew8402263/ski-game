@@ -59,11 +59,13 @@ export const dressingSettings = {
     follow: 0.8 },
 
   kickers: {
-    count: 8, apart: 60,
+    count: 8, apart: 45,
+    /** Likely spots tried, sharpest first. The snow is soft and round, so most of them hardly throw you: many are needed. */
+    tries: 1900,
     /** Speed at the lip in the tests, m/s, and metres of straight run-in. */
-    speeds: [9.5, 12, 14.5], runIn: 22,
+    speeds: [10, 13, 15.5], runIn: 22,
     /** Air time wanted, seconds, and the steepest and flattest landing, degrees. */
-    leastAir: 0.55, mostAir: 1.7, landing: [12, 43],
+    leastAir: 0.5, mostAir: 1.7, landing: [12, 43],
     /** Metres kept clear to each side, and past the landing. */
     clear: 5, after: 22,
     /** The two small trees that mark it: metres to each side of the lip. */

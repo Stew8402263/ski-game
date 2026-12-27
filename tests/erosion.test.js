@@ -245,7 +245,9 @@ describe('the bake', () => {
     const at = (/** @type {number} */ i, /** @type {number} */ j) => d[Math.round(j) * 200 + Math.round(i)], wx = Math.sin(turn), wz = -Math.cos(turn);
     for (let j = 10; j < 190; j++) for (let i = 10; i < 190; i++) { along += Math.abs(at(i + 4 * wx, j + 4 * wz) - at(i, j)); across += Math.abs(at(i + 4 * wz, j - 4 * wx) - at(i, j)); }
     expect(across).toBeGreaterThan(along * 1.6);
-    expect(windDrifts(wide, sampleGrid(wide, (_, z) => z * 1.2), all, 5, S).every((v) => Math.abs(v) < 0.02)).toBe(true);
+    // (Away from the border, where the slope can't be told.)
+    const cliff = windDrifts(wide, sampleGrid(wide, (_, z) => z * 1.2), all, 5, S);
+    for (let j = 15; j < 185; j++) for (let i = 15; i < 185; i++) expect(Math.abs(cliff[j * 200 + i])).toBeLessThan(0.02);
     expect(windDrifts(wide, new Float32Array(n), new Float32Array(n), 5, S).every((v) => v === 0)).toBe(true);
   });
   it('fills dips but leaves protected ones alone', () => {

@@ -104,7 +104,7 @@ export function plant(S, tiles, T, o, seed, lines, kickers, protectedAt) {
       const x = K.x - K.dz * side - K.dx * 1.5, z = K.z + K.dx * side - K.dz * 1.5;
       if (protectedAt(x, z) > 0 || trunks.room(x, z, 3) < 3) continue;
       const size = 0.62 + 0.12 * chance();
-      if (S.slopeAt(x, z) > o.land.treeTooSteep) continue;
+      if (S.slopeAt(x, z) > o.land.treeTooSteep || timber(o.land, seed, x, z, S.high[S.at(x, z)]) <= 0) continue;
       out.trees.push(tree(x, z, size, PINE));
       trunks.add(x, z, 0.4, -100 - i);
     }

@@ -34,7 +34,7 @@ export function findKickers(M, world, tracks, o) {
   }
   spots.sort((a, b) => b.roll - a.roll);
   /** @type {typeof spots} */ const good = [];
-  for (const s of spots.slice(0, 700)) {
+  for (const s of spots.slice(0, o.tries)) {
     let land = 0, total = 0;
     for (const speed of o.speeds) {
       const from = { x: s.x - s.dx * o.runIn, z: s.z - s.dz * o.runIn, heading: Math.atan2(s.dx, -s.dz), speed };
