@@ -178,7 +178,7 @@ The cloud computer has no graphics chip, so its timings say nothing about the ph
 Picture: `reference/look/09-mountain.jpg` (before and after). The look lives in `src/look/`, its settings in `src/config/tuning-look.js`, and the old look was removed. What the mountain needed beyond the lab:
 
 - **Light.** The runs go the same way as the lab's slope, so the lab's sun and colours are used unchanged.
-- **Sky and far haze** (`sky.js`, **Look › Haze & blur**). The lab's camera looks down; Chase view and the gondola see the horizon. The haze changes from the lab's to a longer grey-green one as the camera looks up, with a sky in the same colour (measured from GMA's `play-village-groomed-run.png`).
+- **Sky and far haze** (`sky.js`, **Look › Haze & blur**). The game's cameras look down; the gondola sees the horizon. The haze changes from the lab's to a longer grey-green one as the camera looks up, with a sky in the same colour (measured from GMA's `play-village-groomed-run.png`).
 - **Snow** (`snow.js`). Groomed runs have corduroy that follows the run in patches of straight lines, as a groomer leaves it. Steep ground is dark, streaky rock with a ragged snow edge.
 - **Trees** (`pine.js`). Three versions: 406 triangles within 45 m, about 76 further off, about 30 for the far forest. Heights now run from about 4 m to 14 m (they were 5 to 9 m), and the crash and tree-tap heights match.
 - **Stones and twigs** (`rocks.js`) replace the old boulders and add dead scrub beside the runs.

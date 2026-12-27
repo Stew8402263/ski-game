@@ -1,5 +1,5 @@
 // The matched look's sky and far haze, for cameras that see the horizon
-// (Chase view and the gondola ride): a soft grey-green dome, and haze in the
+// (the gondola ride): a soft grey-green dome, and haze in the
 // same colour that far slopes fade into. The lab's own haze (light.js) suits
 // a camera looking down at the snow, so the two blend by how steeply the
 // camera looks.

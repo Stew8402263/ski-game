@@ -10,17 +10,17 @@ import { LAYOUTS, serveRepo, launch, openPage, waitFor, advance, flags } from '.
 /**
  * Where to stand [across, down] (see layout.js), which camera, and for the
  * whole-mountain views, a fixed camera instead of the game's.
- * @type {Record<string, { at: number[], view: 'mountain' | 'chase', cam?: { from: number[], at: number[], fov: number } }>}
+ * @type {Record<string, { at: number[], view: 'behind' | 'front', cam?: { from: number[], at: number[], fov: number } }>}
  */
 export const SPOTS = {
-  top: { at: [0, 10], view: 'chase' },
-  midrun: { at: [-230, 170], view: 'mountain' },
-  trees: { at: [-60, 230], view: 'mountain' },
-  jump: { at: [102, 640], view: 'chase' },
-  cliff: { at: [150, 205], view: 'chase' },
+  top: { at: [0, 10], view: 'front' },
+  midrun: { at: [-230, 170], view: 'behind' },
+  trees: { at: [-60, 230], view: 'behind' },
+  jump: { at: [102, 640], view: 'front' },
+  cliff: { at: [150, 205], view: 'front' },
   // The widest a player sees is out of the gondola; these two see at least as far.
-  wide: { at: [0, 460], view: 'chase', cam: { from: [40, 330, -20], at: [-40, 60, -560], fov: 50 } },
-  mountain: { at: [0, 460], view: 'chase', cam: { from: [-330, 420, -1080], at: [30, 90, -380], fov: 48 } },
+  wide: { at: [0, 460], view: 'front', cam: { from: [40, 330, -20], at: [-40, 60, -560], fov: 50 } },
+  mountain: { at: [0, 460], view: 'front', cam: { from: [-330, 420, -1080], at: [30, 90, -380], fov: 48 } },
 };
 
 const { opts, rest } = flags(process.argv.slice(2));

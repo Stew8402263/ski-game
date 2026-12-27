@@ -11,7 +11,7 @@ import { buildLayout } from './lab-layout.js';
 import { createLabUi } from './lab-ui.js';
 import { createKit } from './lab-kit.js';
 import { labShape } from './lab-ground.js';
-import { createSkierState } from '../skier/physics.js';
+import { createSkierState } from '../motion/state.js';
 import { disposeScene, keepRendererState } from './lab-dispose.js';
 
 /** Seconds of skiing simulated before the reference pose (tracks, spray, lean). */

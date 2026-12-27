@@ -61,10 +61,10 @@ export function jumpHeight(j, x, z) {
  * @param {Layout} L
  * @param {import('./lift-line.js').LiftLine} lift
  * @param {(x: number, z: number) => number} heightAt
- * @returns {import('../../skier/air.js').Tree[]}
+ * @returns {import('../../motion/state.js').Tree[]}
  */
 export function buildObstacles(L, lift, heightAt) {
-  /** @type {import('../../skier/air.js').Tree[]} */
+  /** @type {import('../../motion/state.js').Tree[]} */
   const out = [];
   const post = (/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ r, /** @type {number} */ tall) =>
     out.push({ x, z, top: heightAt(x, z) + tall, height: tall, radius: r, trunk: r });

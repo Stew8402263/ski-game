@@ -16,10 +16,11 @@ import { pineGeometry, pineMaterial } from '../look/pine.js';
  * @typedef {object} WorldShape
  * @property {(x: number, z: number) => number} heightAt
  * @property {(x: number, z: number, out: {x: number, y: number, z: number}) => {x: number, y: number, z: number}} normalAt
+ * @property {(x: number, z: number) => number} [powderAt] 0 = groomed .. 1 = deep powder (missing = all groomed)
  * @property {import('./kickers.js').Kicker[]} [kickers]
  * @property {import('./park.js').RailFeature[]} [rails]
- * @property {import('../skier/air.js').Tree[]} [trees] a fixed list of trees (test slope)
- * @property {(x: number, z: number, r: number) => import('../skier/air.js').Tree[]} [treesNear] trees near a point (the mountain)
+ * @property {import('../motion/state.js').Tree[]} [trees] a fixed list of trees (test slope)
+ * @property {(x: number, z: number, r: number) => import('../motion/state.js').Tree[]} [treesNear] trees near a point (the mountain)
  */
 
 /**
@@ -28,7 +29,7 @@ import { pineGeometry, pineMaterial } from '../look/pine.js';
  * @property {import('./terrain-shape.js').TerrainShape} shape the current shape (replaced on rebuild)
  * @property {() => void} rebuild re-reads tuning.slope and rebuilds the meshes
  * @property {{ x: number, z: number, heading: number }} start where a run starts
- * @property {(s: import('../skier/physics.js').SkierState) => boolean} keepInside keeps the skier on the snow; true = back to the top
+ * @property {(s: import('../motion/state.js').SkierState) => boolean} keepInside keeps the skier on the snow; true = back to the top
  * @property {(camera: THREE.PerspectiveCamera, dt: number) => void} update
  * @property {(x: number, z: number) => void} prepare
  */
@@ -192,7 +193,7 @@ export function createSlope(scene, tuning, snowMat) {
       x: k.x + side * (k.halfWidth + 3), s: k.lip + k.back + 14, size: 0.45,
     })));
     const trees = new THREE.InstancedMesh(treeGeo, treeMat, treeCount + tapTrees.length);
-    /** @type {import('../skier/air.js').Tree[]} */
+    /** @type {import('../motion/state.js').Tree[]} */
     const list = [];
     /** @param {number} x @param {number} z @param {number} size */
     const place = (x, z, size) => {

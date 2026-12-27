@@ -11,8 +11,10 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tuningDefaults as t } from '../../src/config/tuning.js';
 import { buildMountain } from '../../src/world/mountain/mountain-build.js';
-import { createSkierState, stepSkier, noInput } from '../../src/skier/physics.js';
-import { classifyPole, combinePoles } from '../../src/input/gestures.js';
+import { createSkierState } from '../../src/motion/state.js';
+import { stepSkier } from '../../src/motion/step.js';
+import { noInput } from '../../src/motion/input.js';
+import { holdTurn } from '../../src/input/gestures.js';
 import { createPilot } from '../mountain/pilot.mjs';
 import { ROUTES, routeLine } from '../mountain/lines.mjs';
 
@@ -21,7 +23,7 @@ export const BASELINE = fileURLToPath(new URL('../../tests/data/feel-baseline.js
 const EVERY = 30;
 const DT = 1 / 120;
 /** The inputs that are recorded, in order. */
-const KEYS = /** @type {const} */ (['steer', 'sharp', 'brake', 'brakeTurn', 'push', 'jump', 'lHeld', 'rHeld', 'lx', 'ly', 'rx', 'ry']);
+const KEYS = /** @type {const} */ (['turn', 'sharp', 'drift', 'brake', 'push', 'jump', 'lHeld', 'rHeld', 'lx', 'ly', 'rx', 'ry']);
 
 /** @typedef {{ steps: number, inputs: number[][], track: number[][], crashes: number }} Run */
 
@@ -30,12 +32,12 @@ const round = (v) => Math.round(v * 1e5) / 1e5;
 
 /** @param {ReturnType<typeof buildMountain>} M */
 function start(M) {
-  const s = createSkierState(M.shape, M.lift.exit.x, M.lift.exit.z, t.speed.restartSpeed);
+  const s = createSkierState(M.shape, M.lift.exit.x, M.lift.exit.z, t.sim.startSpeed);
   s.heading = M.lift.exitHeading;
   return s;
 }
 
-/** @param {import('../../src/skier/physics.js').SkierState} s */
+/** @param {import('../../src/motion/state.js').SkierState} s */
 const spot = (s) => [s.x, s.y, s.z, s.heading, s.speed, s.airborne ? 1 : 0].map(round);
 
 /**
@@ -54,10 +56,8 @@ export function recordRun(M, name, tricks) {
     held += DT;
     const want = pilot.steer(s);
     if (want !== side) { side = want; held = 0; }
-    const acts = side ? [classifyPole(/** @type {any} */ (side), 0, 0, held, t.controls)] : [];
-    const c = combinePoles(acts, side ? [/** @type {any} */ (side)] : []);
     Object.assign(input, noInput());
-    input.steer = c.steer; input.sharp = c.sharp;
+    input.turn = side ? holdTurn(/** @type {any} */ (side), held, t) : 0;
     if (s.speed < 5 && !s.airborne && (pushT -= DT) <= 0) { input.push = 1; pushT = 0.4; }
     if (tricks) {
       const beat = time % 9;
@@ -73,7 +73,7 @@ export function recordRun(M, name, tricks) {
     if (changed.length) inputs.push([steps, ...changed]);
     last = now;
     stepSkier(s, input, M.shape, t, DT);
-    if (s.landed?.grade === 'Crash' || s.edgeCaught) crashes++;
+    if (s.crash) crashes++;
     if (Math.hypot(s.x - M.lift.bottom.x, s.z - M.lift.bottom.z) < t.mountain.boardRadius) { steps++; break; }
   }
   track.push(spot(s));

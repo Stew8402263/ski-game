@@ -3,14 +3,16 @@
 //   node scripts/mountain/rocks.mjs
 import { tuningDefaults as t } from '../../src/config/tuning.js';
 import { buildMountain } from '../../src/world/mountain/mountain-build.js';
-import { createSkierState, stepSkier, noInput } from '../../src/skier/physics.js';
+import { createSkierState } from '../../src/motion/state.js';
+import { stepSkier } from '../../src/motion/step.js';
+import { noInput } from '../../src/motion/input.js';
 
 /** @typedef {{ shape: import('../../src/world/slope.js').WorldShape }} World */
 const DT = 1 / 120, AWAY = 16;
 
 /**
  * Pushes on from a spot, turning after each crash, until it's well away from (x, z).
- * @param {World} M @param {import('../../src/skier/physics.js').SkierState} s @param {number} x @param {number} z
+ * @param {World} M @param {import('../../src/motion/state.js').SkierState} s @param {number} x @param {number} z
  * @param {number} far metres @param {number} limit seconds
  * @returns {{ away: boolean, hits: number }}
  */

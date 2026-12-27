@@ -5,8 +5,10 @@
 // starts and reaction times, and counts the crashes instead.
 import { tuningDefaults as t } from '../../src/config/tuning.js';
 import { buildMountain } from '../../src/world/mountain/mountain-build.js';
-import { createSkierState, stepSkier, noInput } from '../../src/skier/physics.js';
-import { classifyPole, combinePoles } from '../../src/input/gestures.js';
+import { createSkierState } from '../../src/motion/state.js';
+import { stepSkier } from '../../src/motion/step.js';
+import { noInput } from '../../src/motion/input.js';
+import { holdTurn } from '../../src/input/gestures.js';
 import { createPilot } from './pilot.mjs';
 import { ROUTES, routeLine } from './lines.mjs';
 
@@ -17,7 +19,7 @@ import { ROUTES, routeLine } from './lines.mjs';
  */
 export function skiRoute(M, name, react = 1 / 120, aside = 0) {
   const pilot = createPilot(routeLine(name));
-  const s = createSkierState(M.shape, M.lift.exit.x + aside, M.lift.exit.z, t.speed.restartSpeed);
+  const s = createSkierState(M.shape, M.lift.exit.x + aside, M.lift.exit.z, t.sim.startSpeed);
   s.heading = M.lift.exitHeading;
   const input = noInput(), dt = 1 / 120;
   /** @type {string[]} */
@@ -30,18 +32,15 @@ export function skiRoute(M, name, react = 1 / 120, aside = 0) {
       const want = pilot.steer(s);
       if (want !== side) { side = want; held = 0; }
     }
-    const acts = side ? [classifyPole(/** @type {any} */ (side), 0, 0, held, t.controls)] : [];
-    const c = combinePoles(acts, side ? [/** @type {any} */ (side)] : []);
-    input.steer = c.steer; input.sharp = c.sharp;
+    input.turn = side ? holdTurn(/** @type {any} */ (side), held, t) : 0;
     input.push = 0;
     if (s.speed < 5 && !s.airborne && (pushT -= dt) <= 0) { input.push = 1; pushT = 0.4; }
     if (s.airborne && !air) air = { x: s.x, y: s.y, z: s.z, t: time, v: s.speed };
     stepSkier(s, input, M.shape, t, dt);
     time += dt;
     const where = `${(-s.x).toFixed(0)},${(-s.z).toFixed(0)}`;
-    if (s.hitTree) log.push(`TREE at ${where} t${time.toFixed(0)}`);
-    if (s.edgeCaught) log.push(`EDGE at ${where} t${time.toFixed(0)}`);
-    if (s.landed?.grade === 'Crash' || s.edgeCaught) crashes++;
+    if (s.crash && s.crash.cause !== 'landing') log.push(`${s.crash.cause.toUpperCase()} at ${where} t${time.toFixed(0)}`);
+    if (s.crash) crashes++;
     if (s.landed) {
       const d = air ? Math.hypot(s.x - air.x, s.z - air.z) : 0;
       if (d > 6 || s.landed.grade === 'Crash') log.push(`${s.landed.grade} ${d.toFixed(0)}m drop ${(air ? air.y - s.y : 0).toFixed(0)} v${(air?.v ?? 0).toFixed(0)} from ${(-(air?.x ?? 0)).toFixed(0)},${(-(air?.z ?? 0)).toFixed(0)}`);
@@ -72,7 +71,7 @@ if (argv[1]?.endsWith('sim.mjs')) {
         crashes += r.crashes;
         if (r.time >= 200) stuck++;
         lo = Math.min(lo, r.time); hi = Math.max(hi, r.time);
-        for (const l of r.log) if (/^(TREE|EDGE|Crash [1-9])/.test(l)) where[l.replace(/ t\d+$/, '')] = 1;
+        for (const l of r.log) if (/^(TREE|RAIL|IMPACT|Crash [1-9])/.test(l)) where[l.replace(/ t\d+$/, '')] = 1;
       }
       console.log(`${name}: ${many} skiers, ${crashes} crashes, ${stuck} never finished, ${lo.toFixed(0)}–${hi.toFixed(0)} s  ${Object.keys(where).join(' | ')}`);
       continue;

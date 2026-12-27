@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { tuningDefaults } from '../src/config/tuning.js';
 import { createTerrainShape, planeTerrain } from '../src/world/terrain-shape.js';
 import { parkFeatures, railTop } from '../src/world/park.js';
-import { nextBalance, crookedness } from '../src/skier/rail.js';
-import { createSkierState, stepSkier, noInput } from '../src/skier/physics.js';
-import { takeOff } from '../src/skier/air.js';
+import { nextBalance, crookedness } from '../src/motion/air/rail.js';
+import { createSkierState } from '../src/motion/state.js';
+import { stepSkier } from '../src/motion/step.js';
+import { noInput } from '../src/motion/input.js';
+import { takeOff } from '../src/motion/air/flight.js';
 import { createTrickTracker } from '../src/tricks/tracker.js';
 
 const DT = 1 / 120;
@@ -26,8 +28,8 @@ describe('balance', () => {
   it('drifts off without help, and holding the tipping side pulls it back', () => {
     let free = 0.2, held = 0.2;
     for (let i = 0; i < 240; i++) {
-      free = nextBalance(free, 0, i * DT, 0, T.rails, DT);
-      held = nextBalance(held, Math.max(-1, Math.min(1, held * 3)), i * DT, 0, T.rails, DT);
+      free = nextBalance(free, 0, i * DT, 0, T.bars, DT);
+      held = nextBalance(held, Math.max(-1, Math.min(1, held * 3)), i * DT, 0, T.bars, DT);
     }
     expect(Math.abs(free)).toBeGreaterThan(1);
     expect(Math.abs(held)).toBeLessThan(0.5);
@@ -44,14 +46,14 @@ const plane = planeTerrain(15);
 const top = (/** @type {number} */ s) => plane.heightAt(0, -s) + 0.7;
 const terrain = { ...plane, rails: [/** @type {import('../src/world/park.js').RailFeature} */ ({ kind: 'rail', name: 'Rail', x: 0, s0: 10, s1: 30, y0: top(10), y1: top(30), halfWidth: 0.06 })] };
 
-/** @param {number} heading @param {(s: any) => Partial<import('../src/skier/physics.js').SkierInput>} [control] */
+/** @param {number} heading @param {(s: any) => Partial<import('../src/motion/input.js').SkierInput>} [control] */
 function dropOn(heading, control = () => ({})) {
   const t = tun();
   const s = createSkierState(plane, 0.1, -11, 8);
   s.heading = heading;
   s.y = top(11) + 0.3;
   s.vy = 0;
-  takeOff(s);
+  takeOff(s, false, 0);
   const tracker = createTrickTracker(t, () => terrain.rails);
   let caught = false;
   /** @type {any} */
@@ -66,7 +68,7 @@ function dropOn(heading, control = () => ({})) {
 
 describe('sliding', () => {
   it('lands on a rail, balances to the end and scores the slide', () => {
-    const { caught, event } = dropOn(0, (s) => ({ steer: Math.max(-1, Math.min(1, s.railBalance * 3)) }));
+    const { caught, event } = dropOn(0, (s) => ({ turn: Math.max(-1, Math.min(1, s.railBalance * 3)) }));
     expect(caught).toBe(true);
     expect(event?.grade).not.toBe('Crash');
     expect(event?.name).toMatch(/m Rail/);
@@ -78,7 +80,7 @@ describe('sliding', () => {
     expect(s.crashed).toBe(true);
   });
   it('losing balance knocks you off', () => {
-    const { event } = dropOn(0, (s) => ({ steer: s.rail >= 0 ? -1 : 0 }));
+    const { event } = dropOn(0, (s) => ({ turn: s.rail >= 0 ? -1 : 0 }));
     expect(event?.grade).toBe('Crash');
   });
 });

@@ -25,22 +25,36 @@
 #run-score.bump { animation: rs-bump 0.35s ease-out; }
 @keyframes rs-bump { 0% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
-/* Ski-pole grips marking the touch zones; brighter while that side is held. */
+/* Ski poles marking the touch zones, where the thumbs rest. Each one shows what
+   it's doing (data-do, set by ui/hud.js): it pivots on its tip, so pressing
+   leans it out a little, a sharp turn a lot, a drift leans it in, braking digs
+   it down and lifting a thumb in the air raises it. Only transform and opacity
+   change, which is cheap. */
 .pole-icon {
-  position: fixed; z-index: 14; pointer-events: none; width: 38px; height: 66px;
-  bottom: calc(env(safe-area-inset-bottom) + 30px); opacity: 0.4;
-  filter: drop-shadow(0 1px 2px rgba(30, 40, 80, 0.4)); transition: opacity 0.12s, transform 0.12s;
+  --out: 1; --lean: 0deg; --lift: 0px; --grow: 1;
+  position: fixed; z-index: 14; pointer-events: none; width: 42px; height: 96px;
+  bottom: calc(env(safe-area-inset-bottom) + 52px); opacity: 0.5;
+  transform-origin: 62% 92%; will-change: transform, opacity;
+  transform: translateY(var(--lift)) scaleX(var(--out)) rotate(var(--lean)) scale(var(--grow));
+  transition: opacity 0.14s ease-out, transform 0.14s ease-out;
 }
-#pole-left { left: calc(env(safe-area-inset-left) + 22px); }
-#pole-right { right: calc(env(safe-area-inset-right) + 22px); }
-#pole-right.flip { transform: scaleX(-1); }
-#pole-left.held { opacity: 0.85; transform: scale(1.12); }
-#pole-right.held { opacity: 0.85; transform: scaleX(-1) scale(1.12); }
+#pole-left { left: calc(env(safe-area-inset-left) + 30px); }
+#pole-right { right: calc(env(safe-area-inset-right) + 30px); --out: -1; transform-origin: 38% 92%; }
+.pole-icon[data-do] { opacity: 0.85; --grow: 1.05; --lean: -10deg; }
+.pole-icon[data-do="asleep"] { opacity: 0.6; --grow: 1; --lean: 0deg; }
+.pole-icon[data-do="sharp"], .pole-icon[data-do="out"] { --lean: -27deg; }
+.pole-icon[data-do="drift"], .pole-icon[data-do="in"] { --lean: 24deg; }
+.pole-icon[data-do="brake"], .pole-icon[data-do="down"] { --lean: 0deg; --lift: 20px; }
+.pole-icon[data-do="up"] { --lean: 0deg; --lift: -20px; }
+html[data-layout="inner-upright"] .pole-icon { width: 48px; height: 110px; bottom: calc(env(safe-area-inset-bottom) + 96px); }
+html[data-layout="inner-sideways"] .pole-icon { width: 48px; height: 110px; bottom: calc(env(safe-area-inset-bottom) + 84px); }
+html[data-layout="inner-upright"] #pole-left, html[data-layout="inner-sideways"] #pole-left { left: calc(env(safe-area-inset-left) + 52px); }
+html[data-layout="inner-upright"] #pole-right, html[data-layout="inner-sideways"] #pole-right { right: calc(env(safe-area-inset-right) + 52px); }
 
 /* Hidden while the map or a menu is up. */
 html.map-open #pause-btn, html.map-open #run-score, html.map-open .pole-icon,
 html.menu-open #pause-btn, html.menu-open #run-score, html.menu-open .pole-icon,
-html.menu-open #rewind-btn, html.menu-open #cam-btn, html.menu-open #tune-btn,
+html.menu-open #crash-rewind, html.menu-open #rewind-btn, html.menu-open #cam-btn, html.menu-open #tune-btn,
 html.menu-open #map-btn, html.menu-open #trick-live, html.menu-open #landing-popup,
 html.menu-open #version-tag { display: none !important; }
 
@@ -88,14 +102,27 @@ html.menu-open #version-tag { display: none !important; }
 .menu-label { flex-shrink: 0; }
 .seg { display: flex; gap: 6px; }
 .seg button { min-width: 64px; min-height: 42px; padding: 0 10px; }
-.seg button.on, .stepper button.on { background: #fff; color: #26304a; border-color: #fff; }
-.stepper { display: flex; align-items: center; gap: 6px; }
-.stepper button { width: 46px; height: 42px; font-size: 22px; padding: 0; }
-.stepper button[disabled] { opacity: 0.3; }
-.sens-val { min-width: 54px; text-align: center; font: italic 700 19px/1 Georgia, 'Times New Roman', serif; color: #ffd94a; }
+.seg button.on, .menu-link.on { background: #fff; color: #26304a; border-color: #fff; }
 .menu-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .menu-link { min-height: 40px; padding: 0 16px; }
 .menu-version { font-size: 12px; color: rgba(255, 255, 255, 0.6); font-weight: 500; }
+
+/* Controls & feel: takes the place of the menu and bests cards while it's open. */
+.menu-screen .menu-feel, .menu-screen.feel .menu-card:not(.menu-feel) { display: none; }
+.menu-screen.feel .menu-feel { display: block; }
+.feel-head .menu-subtitle { margin: 0; }
+.menu-screen .menu-feel .menu-row { min-height: 44px; }
+.feel-foot { display: flex; gap: 8px; margin-top: 6px; }
+.feel-foot button { flex: 1; min-height: 46px; }
+.knob { display: block; padding: 5px 0 3px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.knob:first-child { border-top: none; }
+.knob-top { display: flex; justify-content: space-between; font-size: 16px; }
+.knob-value { font: italic 700 16px/1.2 Georgia, 'Times New Roman', serif; color: rgba(255, 255, 255, 0.7); }
+.knob-value.changed { color: #ffd94a; }
+.knob-ends { display: flex; justify-content: space-between; font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.6); margin-top: -3px; }
+.knob input { display: block; -webkit-appearance: none; appearance: none; width: 100%; height: 34px; margin: 0; background: transparent; touch-action: pan-y; }
+.knob input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); }
+.knob input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 14px; background: #ffd94a; box-shadow: 0 1px 4px rgba(10, 14, 30, 0.5); }
 
 .best-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .best-row:first-child { border-top: none; }
@@ -185,8 +212,12 @@ html[data-layout="inner-sideways"] #look-lab-bar {
   flex-basis: 100%; font: 12px/1.3 ui-monospace, Menlo, monospace; color: #fff;
   text-shadow: 0 1px 3px rgba(10, 14, 30, 0.7);
 }
-html.lab-open #rewind-btn, html.lab-open #cam-btn, html.lab-open #map-btn, html.lab-open #pause-btn,
+html.lab-open #crash-rewind, html.lab-open #rewind-btn, html.lab-open #cam-btn, html.lab-open #map-btn, html.lab-open #pause-btn,
 html.lab-open #run-score, html.lab-open .pole-icon, html.lab-open #landing-popup,
 html.lab-open #trick-live, html.lab-open #ride-banner { display: none !important; }
 /* Opened with ?looklab at start: the lab covers the start screen until it's closed. */
 html.lab-open #start-screen.open { display: none; }
+/* Inner screen upright: room to spare sideways, so the sliders sit in two columns above and below the crease. */
+html[data-layout="inner-upright"] .menu-screen.feel .menu-feel { width: min(600px, calc(100% - 28px)); }
+html[data-layout="inner-upright"] .knob-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; }
+html[data-layout="inner-upright"] .knob:nth-child(2) { border-top: none; }

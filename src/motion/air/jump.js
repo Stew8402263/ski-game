@@ -1,8 +1,10 @@
 // Jump maths: finding a lip ahead and how hard a jump pops. Pure, unit tested.
 // "Tap both sides at the same time to jump. Jumping right at the lip goes farther."
 
-/** @typedef {Pick<import('../world/terrain-shape.js').TerrainShape, 'heightAt'>} Heights */
-/** @typedef {typeof import('../config/tuning.js').tuning.air} AirTuning */
+/** @typedef {Pick<import('../../world/terrain-shape.js').TerrainShape, 'heightAt'>} Heights */
+/** @typedef {typeof import('../../config/tuning.js').tuning} Tuning */
+
+/** @typedef {import('../state.js').SkierState} SkierState */
 
 const DEG = 180 / Math.PI;
 const STEP = 0.25; // metres between samples
@@ -58,19 +60,25 @@ export function lateTiming(airTime, window) {
 /**
  * Upward speed a jump adds, metres per second.
  * @param {number} timing 0..1
- * @param {AirTuning} a
+ * @param {Tuning} t
  */
-export function popSpeed(timing, a) {
-  return a.popSpeed + a.lipPopSpeed * Math.max(0, Math.min(1, timing));
+export function popSpeed(timing, t) {
+  return t.knobs.jumpHeight * (t.jump.pop + t.jump.lipPop * Math.max(0, Math.min(1, timing)));
 }
 
 /**
- * True when a press at `now` pairs with the other side's press at `other` as a jump.
- * @param {number} now seconds
- * @param {number} other seconds (−Infinity if never)
- * @param {number} window seconds
+ * Adds a jump to the skier's own momentum: square to the way they're going
+ * (up out of the ramp), so it never eats into the speed they brought.
+ * @param {SkierState} s @param {number} amount m/s
  */
-export function isJumpPair(now, other, window) {
-  const gap = now - other;
-  return gap >= 0 && gap <= window;
+export function pop(s, amount) {
+  let x = s.nx, y = s.ny, z = s.nz;
+  const v = Math.hypot(s.vx, s.vy, s.vz);
+  if (v > 1e-6) {
+    const along = (x * s.vx + y * s.vy + z * s.vz) / (v * v);
+    x -= along * s.vx; y -= along * s.vy; z -= along * s.vz;
+  }
+  const l = Math.hypot(x, y, z);
+  if (l < 1e-6) { s.vy += amount; return; }
+  s.vx += (x / l) * amount; s.vy += (y / l) * amount; s.vz += (z / l) * amount;
 }

@@ -67,7 +67,7 @@ async function checkSky(sky, group) {
   // Among the trees, from the high camera: snow in sun and in shade, and no sky in view.
   await page.evaluate(() => {
     const w = /** @type {any} */ (window);
-    if (/** @type {HTMLElement} */ (document.getElementById('cam-btn')).dataset.view !== 'mountain') document.getElementById('cam-btn')?.click();
+    if (/** @type {HTMLElement} */ (document.getElementById('cam-btn')).dataset.view !== 'behind') document.getElementById('cam-btn')?.click();
     w.__probePlay.goTo(60, -230);
   });
   await advance(page, 1000, 100);

@@ -6,7 +6,7 @@ import { isRotating } from './air-gestures.js';
 import { tricksFrom, comboName } from './naming.js';
 import { scoreJump } from './scoring.js';
 
-/** @typedef {import('../skier/physics.js').SkierState} SkierState */
+/** @typedef {import('../motion/state.js').SkierState} SkierState */
 /** @typedef {import('./naming.js').Segment} Segment */
 /** @typedef {typeof import('../config/tuning.js').tuning} Tuning */
 
@@ -33,6 +33,10 @@ export function createTrickTracker(tuning, rails) {
   let segs = [];
   /** @type {Segment | null} */
   let cur = null;
+  /** This flight's grabs, each kind with its longest hold. They go on top of whatever turn is going. @type {Segment[]} */
+  let grabs = [];
+  let grabTime = 0;
+  let grabbing = '';
   let flying = false;
   let takeoffSwitch = false;
   /** @type {string[]} */
@@ -46,6 +50,23 @@ export function createTrickTracker(tuning, rails) {
 
   /** @param {Segment['cls']} cls @returns {Segment} */
   const segment = (cls) => ({ cls, yaw: 0, pitch: 0, roll: 0, time: 0, layout: 0 });
+
+  /** @param {SkierState} s @param {number} dt */
+  function followGrab(s, dt) {
+    if (s.grab !== grabbing) { grabbing = s.grab; grabTime = 0; }
+    if (!grabbing) return;
+    grabTime += dt;
+    let g = grabs.find((x) => x.label === grabbing);
+    if (!g) { g = { ...segment('grab'), label: grabbing }; grabs.push(g); }
+    g.time = Math.max(g.time, grabTime);
+  }
+
+  function clearFlight() {
+    segs = [];
+    cur = null;
+    grabs = [];
+    grabbing = '';
+  }
 
   function resetChain() {
     chain = [];
@@ -65,8 +86,7 @@ export function createTrickTracker(tuning, rails) {
       const inCombo = s.airborne || s.rail >= 0;
       if (inCombo && !flying) {
         flying = true;
-        segs = [];
-        cur = null;
+        clearFlight();
         takeoffSwitch = s.takeoffSwitch;
         if (!wasPressing) resetChain();
       }
@@ -82,6 +102,7 @@ export function createTrickTracker(tuning, rails) {
         cur.time += dt;
       } else if (flying && s.airborne) {
         if (cur && cur.cls === 'rail') cur = null;
+        followGrab(s, dt);
         if (s.spinTap) { cur = segment('spintap'); segs.push(cur); }
         const cls = s.airClass;
         if ((isRotating(cls) || cls === 'shifty') && s.tapSpin <= 0 && (!cur || cur.cls !== cls)) {
@@ -104,7 +125,7 @@ export function createTrickTracker(tuning, rails) {
         const grade = s.landed ? s.landed.grade : segs.some((g) => g.cls === 'rail') && s.fallTimer <= 0 ? 'Good' : null;
         const airTime = s.landed ? s.landed.airTime : s.airTime;
         if (grade) {
-          const tricks = tricksFrom(segs, tuning.tricks);
+          const tricks = tricksFrom([...segs, ...grabs], tuning.tricks);
           const names = tricks.map((t) => t.name);
           if (grade === 'Crash') {
             resetChain();
@@ -127,8 +148,7 @@ export function createTrickTracker(tuning, rails) {
           }
           lastJump = names;
         }
-        segs = [];
-        cur = null;
+        clearFlight();
       }
       // The chain ends once you're on the snow without a press.
       if (!s.airborne && s.rail < 0 && s.press <= 0 && !wasPressing) resetChain();
@@ -138,13 +158,12 @@ export function createTrickTracker(tuning, rails) {
     /** The tricks done so far in this flight, for the live label. */
     current() {
       if (!flying) return '';
-      return comboName(tricksFrom(segs, tuning.tricks), takeoffSwitch);
+      return comboName(tricksFrom([...segs, ...grabs], tuning.tricks), takeoffSwitch);
     },
     /** Forget the flight and the chain (Rewind, back to top). */
     cancel() {
       flying = false;
-      segs = [];
-      cur = null;
+      clearFlight();
       wasPressing = false;
       resetChain();
     },

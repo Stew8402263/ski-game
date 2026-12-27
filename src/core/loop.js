@@ -27,7 +27,7 @@ export function planSteps(accumulator, frameTime, stepTime, maxSteps) {
  * @typedef {object} LoopOptions
  * @property {number} stepsPerSecond
  * @property {number} maxStepsPerFrame
- * @property {(dt: number) => void} step one physics step
+ * @property {(dt: number, time: number) => void} step one physics step; `time` is the moment it stands for, in seconds on performance.now()'s clock
  * @property {(alpha: number, frameTime: number) => void} render draw a frame
  * @property {() => void} [idle] cheap check run every frame, even while paused
  * @property {() => number} [maxFps] frame cap, read every screen refresh (0: none)
@@ -66,7 +66,9 @@ export function startLoop(opts) {
     last = now;
     const plan = planSteps(accumulator, frameTime, stepTime, opts.maxStepsPerFrame);
     accumulator = plan.accumulator;
-    for (let i = 0; i < plan.steps; i++) opts.step(stepTime);
+    // Each step gets its own moment, so a touch lands on the same step however often the screen draws.
+    const end = now / 1000 - accumulator;
+    for (let i = 0; i < plan.steps; i++) opts.step(stepTime, end - (plan.steps - 1 - i) * stepTime);
     lastAlpha = plan.alpha;
     opts.render(plan.alpha, frameTime);
   }

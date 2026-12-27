@@ -156,7 +156,7 @@ describe('clipmap ground', () => {
     }
   });
 
-  it.each(/** @type {const} */ (['chase', 'mountain']))('is within 2 cm of the skis on every route (%s view)', (view) => {
+  it.each(/** @type {const} */ (['front', 'behind']))('is within 2 cm of the skis on every route (%s view)', (view) => {
     let worst = 0, where = '';
     for (const zoom of /** @type {const} */ (['near', 'far'])) {
       for (const name of Object.keys(ROUTES)) {

@@ -20,7 +20,8 @@ export function setupAudioUnlock() {
       console.warn('Audio could not start', err);
     }
   };
-  window.addEventListener('pointerdown', unlock, { capture: true });
+  // iPhones only count the lift of a finger as a tap; other browsers the press.
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(type, unlock, { capture: true, passive: true });
   // iPhone can suspend audio when the app goes to the background.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});

@@ -14,11 +14,11 @@ const layouts = /** @type {(keyof typeof LAYOUTS)[]} */ (opts.layouts ? opts.lay
 const kinds = (opts.only || 'map,places').split(',');
 const wanted = opts.places ? opts.places.split(',') : null;
 
-/** Where to stand: [across, down], then which camera. @type {[string, number[], 'mountain' | 'chase'][]} */
+/** Where to stand: [across, down], then which camera. @type {[string, number[], 'behind' | 'front'][]} */
 const PLACES = [
-  ['summit', [0, 10], 'chase'], ['homeward', [-230, 170], 'mountain'], ['timber', [-60, 230], 'chase'], ['cliff', [150, 205], 'chase'],
-  ['below-cliff', [165, 285], 'mountain'], ['hollow', [-140, 312], 'mountain'], ['keyhole', [236, 250], 'mountain'],
-  ['park', [L.park.start[0], L.park.start[1]], 'chase'], ['park-top', [102, 655], 'mountain'], ['lodge', [0, 845], 'chase'],
+  ['summit', [0, 10], 'front'], ['homeward', [-230, 170], 'behind'], ['timber', [-60, 230], 'front'], ['cliff', [150, 205], 'front'],
+  ['below-cliff', [165, 285], 'behind'], ['hollow', [-140, 312], 'behind'], ['keyhole', [236, 250], 'behind'],
+  ['park', [L.park.start[0], L.park.start[1]], 'front'], ['park-top', [102, 655], 'behind'], ['lodge', [0, 845], 'front'],
 ];
 
 const server = await serveRepo();

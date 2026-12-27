@@ -65,7 +65,7 @@ export const lookTuning = {
     /** The sky where it meets the mountains (also the far haze's colour) and overhead. */
     horizon: 0x96a4ab,
     top: 0x8499a6,
-    /** Haze when the camera looks out across the mountain (Chase view, the gondola): where it starts and is solid (m). */
+    /** Haze when the camera looks out across the mountain (the gondola): where it starts and is solid (m). */
     near: 40,
     far: 1100,
     /** The camera counts as looking down (the haze above) past this many degrees, and as looking out below this many. */
@@ -131,9 +131,6 @@ export const lookTuning = {
     crouchDeg: 50,
     armsOut: 0.7,
     size: 1.15,
-    /** Leaning into turns: the most (degrees), and how quickly it builds with speed and turning. */
-    maxLeanDeg: 48,
-    leanFactor: 0.06,
   },
   lookSpray: {
     /** Snow spray on (1) or off (0). */
@@ -157,8 +154,26 @@ export const lookTuning = {
     chunkRate: 9,
     chunkSize: 0.3,
     chunkStay: 1.2,
-    /** Landing and crash puffs (how many: Landing puffs): how much longer they last than the tail, and chunks per puff. */
-    burstLasts: 2.2,
+    /** Puffs thrown off the skis' edges: how many per second in a hard turn, their size (m), how long they last (s), and how solid they look (0 to 1). */
+    throwRate: 60,
+    thrownSize: 1.05,
+    thrownLasts: 0.95,
+    thrownOpacity: 0.8,
+    thrownColor: 0xf6f1f8,
+    thrownShade: 0xb9bbdc,
+    /** How fast they fly out and up (m/s), and how quickly they sink again (share of gravity). */
+    throwOut: 3.4,
+    throwUp: 2.1,
+    puffFall: 0.4,
+    /** Edge angle (radians) that throws all the snow, share of a full turn before any flies, and sideways speed (m/s) for a full wall of it. */
+    edgeFull: 0.35,
+    biteFrom: 0.35,
+    slideFull: 7,
+    /** How much more flies in a full slide or hard stop, and in deep powder (×). */
+    slideBoost: 2.2,
+    powderBoost: 0.8,
+    /** Landing and crash puffs (how many: Landing puffs): how much longer they last than thrown ones, and chunks per puff. */
+    burstLasts: 1.2,
     burstChunks: 0.2,
   },
   lookFlakes: {
@@ -300,8 +315,6 @@ export const lookRanges = {
   'lookSkier.crouchDeg': [0, 80, 1, 'Skier: crouch (°)'],
   'lookSkier.armsOut': [0, 1, 0.01, 'Skier: arms held out'],
   'lookSkier.size': [0.5, 2, 0.01, 'Skier: size'],
-  'lookSkier.maxLeanDeg': [0, 80, 1, 'Skier: most lean in a turn (°)'],
-  'lookSkier.leanFactor': [0, 0.2, 0.005, 'Skier: lean per speed and turn'],
   'lookSpray.enabled': [0, 1, 1, 'Spray on (1) / off (0)'],
   'lookSpray.rate': [0, 400, 5, 'Spray: pieces per second'],
   'lookSpray.lifetime': [0.1, 2, 0.05, 'Spray: lasts (s)'],
@@ -317,7 +330,21 @@ export const lookRanges = {
   'lookSpray.chunkRate': [0, 30, 0.5, 'Snow chunks per second'],
   'lookSpray.chunkSize': [0.02, 1, 0.01, 'Snow chunk size (m)'],
   'lookSpray.chunkStay': [0.2, 10, 0.1, 'Snow chunks stay (s)'],
-  'lookSpray.burstLasts': [0.5, 6, 0.1, 'Landing puffs last (× the tail)'],
+  'lookSpray.throwRate': [0, 300, 5, 'Thrown puffs per second'],
+  'lookSpray.thrownSize': [0.1, 4, 0.05, 'Thrown puffs: size (m)'],
+  'lookSpray.thrownLasts': [0.1, 4, 0.05, 'Thrown puffs: last (s)'],
+  'lookSpray.thrownOpacity': [0, 1, 0.01, 'Thrown puffs: strength'],
+  'lookSpray.thrownColor': [0, 0xffffff, 0, 'Thrown puffs: colour'],
+  'lookSpray.thrownShade': [0, 0xffffff, 0, 'Thrown puffs: shaded side'],
+  'lookSpray.throwOut': [0, 12, 0.1, 'Thrown puffs: sideways speed (m/s)'],
+  'lookSpray.throwUp': [0, 8, 0.1, 'Thrown puffs: upward speed (m/s)'],
+  'lookSpray.puffFall': [0, 1.5, 0.05, 'Puffs sink (× gravity)'],
+  'lookSpray.edgeFull': [0.05, 1.2, 0.05, 'Edge angle that throws it all'],
+  'lookSpray.biteFrom': [0, 0.95, 0.05, 'Turn this hard before any flies'],
+  'lookSpray.slideFull': [1, 20, 0.5, 'Slide speed for a full wall (m/s)'],
+  'lookSpray.slideBoost': [0, 6, 0.1, 'More in a slide or stop (×)'],
+  'lookSpray.powderBoost': [0, 4, 0.1, 'More in powder (×)'],
+  'lookSpray.burstLasts': [0.5, 6, 0.1, 'Landing puffs last (× thrown ones)'],
   'lookSpray.burstChunks': [0, 1, 0.05, 'Snow chunks per landing puff'],
   'lookFlakes.count': [0, 600, 10, 'Falling snow: flakes'],
   'lookFlakes.smallest': [1, 20, 0.5, 'Falling snow: smallest disc (points)'],
