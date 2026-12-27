@@ -176,4 +176,8 @@ Good to know:
 | Fixed spots, all three layouts | up to 56 | up to 216,000 |
 | Skiing powder, open slopes and runs | up to 56 | up to 215,000 |
 
+Reviewer (E2): one look at the finished game in all three layouts, no failures. Small things left: shadows of boulders behind a ridge look cut out, because the ground itself casts none (0.20.0 has them too; clearest in Golden off the runs); icy patches can read as shade; the skier is dim in full shade from In front in Golden; the first picture behind the start screen may take longer. Texture memory: 87 MB on the outer screen, 139 MB on the inner.
+
+Pictures: `reference/graphics/powder/` (before, after and GMA side by side; the three layouts).
+
 Nothing in this upgrade has been measured on the phone yet.
